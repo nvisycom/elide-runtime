@@ -35,10 +35,12 @@ pub use self::pci::{PciDssPart, PciPanRender};
 /// Three separate identity fields, mirroring how elide's
 /// [`Label`] separates identity from display:
 ///
-/// - [`id`]: the machine key (`"hipaa_safe_harbor"`,
+/// - [`id`]: the machine key (`"hipaa_deid_safe_harbor"`,
 ///   snake_case, ASCII, kebab-safe). Stable across template
 ///   version bumps. What audits, registries, and API paths key
-///   on.
+///   on. Not a [`PolicyTemplate`] `kind`:
+///   `hipaa_deid_safe_harbor` is what `{"kind":
+///   "hipaa_deidentification", "method": "safe_harbor"}` builds.
 /// - [`name`]: the short display string
 ///   (`"HIPAA Safe Harbor de-identification"`). What a customer
 ///   sees in a UI or a picker.
@@ -62,6 +64,7 @@ pub use self::pci::{PciDssPart, PciPanRender};
 /// [`LabelScope`]: elide_schema::policy::LabelScope
 /// [`Policy`]: elide_schema::policy::Policy
 /// [`Policy::scopes`]: elide_schema::policy::Policy::scopes
+/// [`PolicyTemplate`]: crate::PolicyTemplate
 /// [`description`]: Self::description
 /// [`effective_date`]: Self::effective_date
 /// [`id`]: Self::id

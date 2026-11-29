@@ -56,7 +56,6 @@ mod anonymize;
 mod decode;
 mod hidden;
 mod report;
-mod wire;
 
 use elide::codec::FormatRegistry;
 use elide_provider::Provider;

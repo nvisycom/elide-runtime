@@ -139,10 +139,13 @@ pub use elide::redaction::operators::KeyProvider;
 /// public fields, so both types have to be nameable to write a
 /// signature over them.
 ///
+/// [`Restorer`] reads an artifact set back from its serialized
+/// form: `Restorer::builtin().restore(&expected, deserializer)`.
+///
 /// [`Audit::report`]: Audit::report
 /// [`Analyzed::artifacts`]: Analyzed::artifacts
 #[doc(inline)]
-pub use elide::{ArtifactSet, Report};
+pub use elide::{ArtifactSet, Report, Restorer};
 pub use elide::{Error, ErrorKind, Result};
 
 /// Rendering an [`Audit`] into a transport format.

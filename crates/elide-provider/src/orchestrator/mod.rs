@@ -342,11 +342,13 @@ impl Provider {
     /// Needs only the modality registry — no pipelines, no scope,
     /// no policies — so it is not an orchestrator, whose analyzers
     /// and anonymizers would be discarded unused.
+    ///
+    /// Every modality elide compiles in, which is what the
+    /// `JsonSchema` impls of [`Report`] and its siblings describe:
+    /// the schema advertises exactly what this reads back.
     #[must_use]
     pub fn restorer(&self) -> Restorer {
-        let mut restorer = Report::restorer();
-        elide_schema::each_modality!(|M| restorer = restorer.with_modality::<M>());
-        restorer
+        Restorer::builtin()
     }
 
     /// Record each entity's operator *pick* onto its audit trail,

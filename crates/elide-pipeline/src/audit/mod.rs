@@ -8,8 +8,7 @@
 //! Hosts hold an [`Audit`] between the two passes and may persist
 //! it however they like: serialize it directly, keep its
 //! [`digest`](Audit::digest) where its carrier cannot change it, and
-//! read it back against that digest with
-//! [`Engine::deserialize_audit`].
+//! read it back against that digest with [`Audit::restore`].
 //!
 //! The enrichment content an analysis produced — an image's OCR
 //! layout, an audio clip's transcript — is *not* on the audit. It
@@ -19,11 +18,11 @@
 //!
 //! [`Engine::analyze`]: crate::Engine::analyze
 //! [`Engine::anonymize`]: crate::Engine::anonymize
-//! [`Engine::deserialize_audit`]: crate::Engine::deserialize_audit
 
 #[cfg(feature = "audit-csv")]
 mod csv;
 mod registered;
+mod restore;
 
 use elide::entity::audit::AuditHash;
 use elide::modality::Modality;
@@ -82,10 +81,9 @@ pub struct Analyzed {
 ///
 /// # Serialization
 ///
-/// [`Serialize`] but deliberately **not** `Deserialize`: a
-/// serialized report tags entity groups by modality *name*, so
-/// rebuilding one needs the registry [`Engine`] holds. Read an
-/// audit back with [`Engine::deserialize_audit`].
+/// [`Serialize`] but deliberately **not** `Deserialize`: reading
+/// one back checks it against its digest, so it returns through
+/// [`Audit::restore`], which takes the digest it had when written.
 ///
 /// # Schema
 ///
@@ -96,8 +94,6 @@ pub struct Analyzed {
 /// required, so a generated client would reject responses this
 /// crate really emits.
 ///
-/// [`Engine`]: crate::Engine
-/// [`Engine::deserialize_audit`]: crate::Engine::deserialize_audit
 /// [`Report`]: elide::Report
 /// [`SchemaSettings::for_serialize`]: schemars::generate::SchemaSettings::for_serialize
 #[derive(Serialize, JsonSchema)]
@@ -157,8 +153,8 @@ impl Audit {
     /// A digest of the whole audit: the report, with every entity's
     /// trail, and what the request asserted about it.
     ///
-    /// What [`Engine::deserialize_audit`] checks an audit against
-    /// when it is read back. Keep it where the audit's carrier
+    /// What [`restore`](Self::restore) checks an audit against when
+    /// it is read back. Keep it where the audit's carrier
     /// cannot change it: on the side that wrote the audit, in a
     /// write-once store, or signed with a key the deployment holds.
     /// The context, vocabularies, decode settings, and component
@@ -167,8 +163,6 @@ impl Audit {
     ///
     /// Changes when the report does, so take it again after
     /// applying a review.
-    ///
-    /// [`Engine::deserialize_audit`]: crate::Engine::deserialize_audit
     #[must_use]
     pub fn digest(&self) -> AuditHash {
         AuditHash::of_fields([

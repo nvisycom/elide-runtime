@@ -26,7 +26,7 @@ mod validate;
 use std::sync::Arc;
 
 use elide::codec::FormatRegistry;
-use elide::{Error, ErrorKind, Orchestrator, Report, Restorer, Result};
+use elide::{Error, ErrorKind, Orchestrator, Report, Result};
 use elide_deployment::Deployment;
 use elide_review::HiddenContentPlan;
 use elide_schema::compile_catalog;
@@ -333,20 +333,6 @@ impl Provider {
         validate_scope_references(policies)?;
         let catalog = compile_catalog(policies, recognition)?;
         Ok(HiddenContentPlan::new(report, &catalog))
-    }
-
-    /// A [`Restorer`] knowing every modality this provider handles,
-    /// for reading a serialized report, review, or artifact set
-    /// back, routing each part to the modality that produced it.
-    ///
-    /// Needs only the modality registry — no pipelines, no scope,
-    /// no policies — so it is not an orchestrator, whose analyzers
-    /// and anonymizers would be discarded unused.
-    #[must_use]
-    pub fn restorer(&self) -> Restorer {
-        let mut restorer = Report::restorer();
-        elide_schema::each_modality!(|M| restorer = restorer.with_modality::<M>());
-        restorer
     }
 
     /// Record each entity's operator *pick* onto its audit trail,

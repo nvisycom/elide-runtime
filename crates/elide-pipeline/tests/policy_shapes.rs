@@ -913,9 +913,7 @@ async fn the_vocabulary_survives_an_audit_round_trip() {
     // The round trip a stateless host makes between the two passes.
     let json = serde_json::to_string(&audit).expect("audit serializes");
     let mut de = serde_json::Deserializer::from_str(&json);
-    let mut restored = engine
-        .deserialize_audit(&audit.digest(), &mut de)
-        .expect("audit deserializes");
+    let mut restored = Audit::restore(&audit.digest(), &mut de).expect("audit deserializes");
     assert!(
         !restored.recognition.is_empty(),
         "the vocabulary rides along with the audit",
@@ -988,7 +986,7 @@ async fn an_audit_without_its_vocabulary_is_refused() {
         .remove("recognition");
     let stripped = serde_json::to_string(&wire).expect("re-serializes");
     let mut de = serde_json::Deserializer::from_str(&stripped);
-    let Err(err) = engine.deserialize_audit(&audit.digest(), &mut de) else {
+    let Err(err) = Audit::restore(&audit.digest(), &mut de) else {
         panic!("an audit stripped of its vocabulary must not read back");
     };
     assert_eq!(err.kind(), ErrorKind::Integrity, "{err}");

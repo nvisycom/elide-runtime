@@ -96,18 +96,14 @@ async fn reviewed(
     let digest = audit.digest();
     let json = serde_json::to_string(&audit).expect("audit serializes");
     let mut de = serde_json::Deserializer::from_str(&json);
-    Ok(engine
-        .deserialize_audit(&digest, &mut de)
-        .expect("audit deserializes"))
+    Ok(Audit::restore(&digest, &mut de).expect("audit deserializes"))
 }
 
 /// `audit` serialized and read back, as a host stores one.
-fn copy(engine: &Engine, audit: &Audit) -> Audit {
+fn copy(audit: &Audit) -> Audit {
     let json = serde_json::to_string(audit).expect("audit serializes");
     let mut de = serde_json::Deserializer::from_str(&json);
-    engine
-        .deserialize_audit(&audit.digest(), &mut de)
-        .expect("audit deserializes")
+    Audit::restore(&audit.digest(), &mut de).expect("audit deserializes")
 }
 
 /// Anonymize `document` under `audit`, returning the output bytes.
@@ -362,9 +358,8 @@ async fn the_latest_review_decides_an_item() {
         .remove(HiddenChoice::new(description))
         .into();
     decide(&mut audit, remove);
-    let html =
-        String::from_utf8(anonymize(&engine, page(), &policy, &mut copy(&engine, &audit)).await)
-            .expect("html output is utf-8");
+    let html = String::from_utf8(anonymize(&engine, page(), &policy, &mut copy(&audit)).await)
+        .expect("html output is utf-8");
     assert!(
         !html.contains("write to"),
         "the later removal wins; got: {html}"

@@ -18,7 +18,7 @@ use elide_pipeline::file::Document;
 use elide_pipeline::provider::{
     CodecParams, Deployment, DocumentContext, OcrBackend, Provider, RequestContext,
 };
-use elide_pipeline::{Audit, Engine};
+use elide_pipeline::{Audit, Engine, Restorer};
 use elide_schema::policy::{LabelScope, Policy};
 use elide_schema::redaction::ModalityRedactions;
 use support::SoleDocument;
@@ -246,11 +246,9 @@ async fn audit_rejects_a_missing_round_trip_field_on_deserialize() {
             .remove(field)
             .unwrap_or_else(|| panic!("`{field}` was serialized"));
 
-        // Deserialization runs through the engine, which holds the
-        // modality registry a serialized report needs to be rebuilt.
         let json = serde_json::to_string(&value).expect("re-serialize");
         let mut de = serde_json::Deserializer::from_str(&json);
-        let Err(err) = engine.deserialize_audit(&analyzed.digest(), &mut de) else {
+        let Err(err) = Audit::restore(&analyzed.digest(), &mut de) else {
             panic!("deserializing without `{field}` must fail");
         };
         assert!(
@@ -332,7 +330,7 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
 
 /// Artifacts ride beside the audit, not on it: an image body's OCR
 /// enrichment reaches the caller through [`Analyzed::artifacts`],
-/// survives a JSON round trip through `Engine::deserialize_artifacts`,
+/// survives a JSON round trip through `Restorer::restore`,
 /// and seeds `re_analyze` — while the serialized audit itself carries
 /// no document content.
 #[tokio::test]
@@ -355,8 +353,8 @@ async fn artifacts_round_trip_beside_the_audit_and_seed_a_re_run() {
     // The artifacts serialize separately and rebuild through the engine.
     let json = serde_json::to_string(&analyzed.artifacts).expect("artifacts serialize");
     let mut de = serde_json::Deserializer::from_str(&json);
-    let restored = engine
-        .deserialize_artifacts(&analyzed.artifacts.digest(), &mut de)
+    let restored = Restorer::builtin()
+        .restore(&analyzed.artifacts.digest(), &mut de)
         .expect("artifacts rebuild from the wire");
 
     // The restored set seeds a re-run, which detects as the first pass did.

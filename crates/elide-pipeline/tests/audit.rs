@@ -113,12 +113,10 @@ async fn write_json_round_trips_via_serde_and_drops_artefact() {
         .expect("write_json_pretty succeeds");
     write_artefact("sample", "audit.json", &buf);
 
-    // `Audit` is Serialize-only: a serialized report names its
-    // modalities but not their types, so the engine rebuilds it.
+    // `Audit` is Serialize-only: it reads back through `restore`,
+    // against the digest it had when written.
     let mut de = serde_json::Deserializer::from_slice(&buf);
-    let round = engine()
-        .deserialize_audit(&audit.digest(), &mut de)
-        .expect("round-trip deserialize");
+    let round = Audit::restore(&audit.digest(), &mut de).expect("round-trip deserialize");
     let original = audit
         .report
         .document::<Text>()

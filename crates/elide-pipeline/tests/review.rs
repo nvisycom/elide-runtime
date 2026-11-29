@@ -86,7 +86,7 @@ async fn review_and_apply(review: impl FnOnce(&Audit, &mut EditSet)) -> (String,
         .apply(&mut audit.report, REVIEWER)
         .expect("edits apply to this report");
 
-    let mut posted_back = round_trip(&engine, &audit);
+    let mut posted_back = round_trip(&audit);
 
     let out = engine
         .anonymize(doc(), std::slice::from_ref(&policy), &mut posted_back, None)
@@ -98,16 +98,13 @@ async fn review_and_apply(review: impl FnOnce(&Audit, &mut EditSet)) -> (String,
     )
 }
 
-/// Serialize `audit` and read it back the way a host does: through
-/// the engine, which holds the modality registry a serialized report
-/// needs to be rebuilt, against the digest kept when it was written.
-fn round_trip(engine: &Engine, audit: &Audit) -> Audit {
+/// Serialize `audit` and read it back the way a host does: against
+/// the digest kept when it was written.
+fn round_trip(audit: &Audit) -> Audit {
     let digest = audit.digest();
     let json = serde_json::to_string(audit).expect("audit serializes");
     let mut de = serde_json::Deserializer::from_str(&json);
-    engine
-        .deserialize_audit(&digest, &mut de)
-        .expect("audit deserializes")
+    Audit::restore(&digest, &mut de).expect("audit deserializes")
 }
 
 /// Body finding ids in document order, so index 0 is the first
@@ -330,7 +327,7 @@ async fn analyze_records_the_policy_pick_for_review() {
         .expect("analyze")
         .audit;
 
-    let posted_back = round_trip(&engine, &audit);
+    let posted_back = round_trip(&audit);
 
     for entity in posted_back
         .report

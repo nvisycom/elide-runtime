@@ -69,14 +69,22 @@ use self::template::{ccpa, gdpr, hipaa, pci};
 ///
 /// Serialises as an internally-tagged object under `kind`,
 /// matching the house pattern for option-bearing enums
-/// (`Predicate`, `TextRedaction`). A caller
-/// wire-picks a template as
-/// `{"kind": "hipaa_safe_harbor"}` or, for variants with
-/// operator options,
-/// `{"kind": "pci_dss_pan", "render": "hmac_sha256"}`.
+/// (`Predicate`, `TextRedaction`); a variant's options sit beside
+/// it, and an option that is itself tagged nests. The schema
+/// carries typed examples, so they track the variants.
+///
+/// `kind` names the posture, not a [`Template::id`]: one posture
+/// yields different templates depending on its options.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schemars(example = PolicyTemplate::HipaaDeidentification {
+    method: HipaaDeidMethod::SafeHarbor,
+    accounts: HipaaAccountNumbers::Standard,
+})]
+#[schemars(example = PolicyTemplate::PciDss {
+    part: PciDssPart::PanRender { render: PciPanRender::HmacSha256 },
+})]
 pub enum PolicyTemplate {
     /// HIPAA §164.514 de-identification.
     HipaaDeidentification {
@@ -142,6 +150,27 @@ impl PolicyTemplate {
             Self::GdprArticle9 { treatment, scope } => gdpr::template(treatment, scope),
             Self::PciDss { part } => pci::template(part),
             Self::Ccpa => ccpa::template(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every schema example reads back as a template. schemars drops
+    /// an example that fails to serialize, so the count is checked
+    /// too.
+    #[test]
+    fn the_schema_examples_read_back() {
+        let schema = schemars::schema_for!(PolicyTemplate).to_value();
+        let examples = schema["examples"]
+            .as_array()
+            .unwrap_or_else(|| panic!("examples: {schema:#}"));
+        assert_eq!(examples.len(), 2, "{examples:#?}");
+        for example in examples {
+            serde_json::from_value::<PolicyTemplate>(example.clone())
+                .unwrap_or_else(|err| panic!("{example} reads back: {err}"));
         }
     }
 }

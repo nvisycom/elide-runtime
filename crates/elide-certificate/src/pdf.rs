@@ -324,7 +324,8 @@ struct View {
     /// Which zone the page's times are in.
     zone: String,
     /// The applied report's digest, the record the certificate was
-    /// read from.
+    /// read from: elide's BLAKE3 audit hash, unlike the files'
+    /// SHA-256, so the page names each algorithm where it applies.
     record: String,
 }
 

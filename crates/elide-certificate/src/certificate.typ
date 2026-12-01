@@ -37,9 +37,9 @@
     grid(
       columns: (1fr, auto),
       row-gutter: 4pt,
-      [Issued by #d.issuer · #d.zone · SHA-256],
+      [Issued by #d.issuer · #d.zone · Files in SHA-256],
       counter(page).display("1 / 1", both: true),
-      grid.cell(colspan: 2)[Record #text(font: "JetBrains Mono", d.record)],
+      grid.cell(colspan: 2)[Record in BLAKE3 #text(font: "JetBrains Mono", d.record)],
     )
   },
 )

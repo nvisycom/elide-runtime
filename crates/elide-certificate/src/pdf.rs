@@ -2,7 +2,11 @@
 //! Typst.
 //!
 //! The layout is `certificate.typ`, compiled in with the fonts it
-//! sets, Inter and JetBrains Mono. Everything it shows is worded and
+//! sets, Inter and JetBrains Mono, which cover Latin, Greek, Cyrillic,
+//! and Vietnamese. The `noto` feature adds Noto Sans for Chinese,
+//! Japanese, Korean, Arabic, Hebrew, Devanagari, Bengali, Tamil, Thai,
+//! Armenian, and Georgian, which Typst falls back to for any character
+//! the first two lack. Everything the page shows is worded and
 //! formatted here and handed over as JSON, so the template only lays
 //! out, and no value a caller or a document supplied is ever read as
 //! markup.
@@ -50,6 +54,25 @@ const FONT_FILES: [&[u8]; 4] = [
     include_bytes!("../assets/fonts/Inter-SemiBold.ttf"),
     include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
 ];
+
+/// The fallbacks for scripts the template's fonts lack, compiled in
+/// with the `noto` feature: Noto Sans, under the SIL Open Font License
+/// (`assets/fonts/noto/*-LICENSE.txt`). The CJK collection is most of
+/// the weight, so it stays opt-in.
+#[cfg(feature = "noto")]
+const NOTO_FILES: &[&[u8]] = &[
+    include_bytes!("../assets/fonts/noto/NotoSansCJK-Regular.ttc"),
+    include_bytes!("../assets/fonts/noto/NotoSansArabic-Regular.ttf"),
+    include_bytes!("../assets/fonts/noto/NotoSansHebrew-Regular.ttf"),
+    include_bytes!("../assets/fonts/noto/NotoSansDevanagari-Regular.ttf"),
+    include_bytes!("../assets/fonts/noto/NotoSansBengali-Regular.ttf"),
+    include_bytes!("../assets/fonts/noto/NotoSansTamil-Regular.ttf"),
+    include_bytes!("../assets/fonts/noto/NotoSansThai-Regular.ttf"),
+    include_bytes!("../assets/fonts/noto/NotoSansArmenian-Regular.ttf"),
+    include_bytes!("../assets/fonts/noto/NotoSansGeorgian-Regular.ttf"),
+];
+#[cfg(not(feature = "noto"))]
+const NOTO_FILES: &[&[u8]] = &[];
 
 /// The elide mark, the default logo.
 const ELIDE_MARK: &[u8] = include_bytes!("../assets/logo.svg");
@@ -732,10 +755,12 @@ fn diagnostics(errors: &[SourceDiagnostic]) -> Error {
     failed(&messages.join("; "))
 }
 
-/// The template's fonts, loaded once.
+/// The template's fonts and any fallbacks, loaded once. A collection
+/// file yields each of its faces.
 static FONTS: LazyLock<(LazyHash<FontBook>, Vec<Font>)> = LazyLock::new(|| {
     let fonts: Vec<Font> = FONT_FILES
         .iter()
+        .chain(NOTO_FILES)
         .flat_map(|data| Font::iter(Bytes::new(*data)))
         .collect();
     (LazyHash::new(FontBook::from_fonts(&fonts)), fonts)
@@ -1103,6 +1128,46 @@ mod tests {
                     .with_verify_url("https://nvisy.com/#panic()"),
             )
             .expect("every value prints as written");
+    }
+
+    /// A file named in each script the `noto` feature adds: every
+    /// character is in some loaded font, so none prints as a box.
+    #[cfg(feature = "noto")]
+    #[test]
+    fn every_bundled_script_prints() {
+        let names = [
+            "契約書.pdf",
+            "合同书.pdf",
+            "合約書.pdf",
+            "계약서.pdf",
+            "عقد.pdf",
+            "חוזה.pdf",
+            "अनुबंध.pdf",
+            "চুক্তি.pdf",
+            "ஒப்பந்தம்.pdf",
+            "สัญญา.pdf",
+            "պայմանագիր.pdf",
+            "ხელშეკრულება.pdf",
+        ];
+        for name in names {
+            let missing: Vec<char> = name
+                .chars()
+                .filter(|&c| {
+                    !FONTS
+                        .1
+                        .iter()
+                        .any(|font| font.info().coverage.contains(u32::from(c)))
+                })
+                .collect();
+            assert!(missing.is_empty(), "{name}: no font has {missing:?}");
+
+            let mut certificate = certificate(1);
+            certificate.document.name = name.into();
+            certificate.redaction.documents[0].name = name.to_owned();
+            certificate
+                .typeset(&letterhead())
+                .unwrap_or_else(|err| panic!("{name}: {err}"));
+        }
     }
 
     #[test]

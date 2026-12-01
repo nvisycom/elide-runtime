@@ -119,6 +119,11 @@ does today rather than how it got here.
   QR code for the full list of findings, events such as an upload,
   and the time zone its readers use; the same certificate always
   renders the same bytes.
+- The certificate's `noto` feature bundles Noto Sans fallbacks, so a
+  name in Chinese, Japanese, Korean, Arabic, Hebrew, Devanagari,
+  Bengali, Tamil, Thai, Armenian, or Georgian prints in its own
+  script rather than as empty boxes. Off by default: it adds about
+  20 MB.
 
 ### Inference
 

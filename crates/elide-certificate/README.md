@@ -27,8 +27,13 @@ code for the full list of findings, events only it saw such as an
 upload, and the time zone its readers use. The same certificate on
 the same letterhead always renders the same bytes.
 
-The page is set in Inter and JetBrains Mono, bundled under the SIL
-Open Font License.
+The page is set in Inter and JetBrains Mono, which cover Latin,
+Greek, Cyrillic, and Vietnamese. The noto feature adds Noto Sans
+fallbacks for Chinese, Japanese, Korean, Arabic, Hebrew, Devanagari,
+Bengali, Tamil, Thai, Armenian, and Georgian, so a file or a person
+named in one of those scripts prints legibly rather than as empty
+boxes; it adds about 20 MB, so it is off by default. Every font is
+bundled under the SIL Open Font License.
 
 ## Project
 

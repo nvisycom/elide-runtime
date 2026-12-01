@@ -29,6 +29,12 @@ default = ["pdf"]
 ## it only issues certificates.
 pdf = ["dep:bytes", "dep:typst", "dep:typst-layout", "dep:typst-pdf", "dep:qrcode"]
 
+## Bundle Noto Sans fallbacks, so a name in Chinese, Japanese, Korean,
+## Arabic, Hebrew, Devanagari, Bengali, Tamil, Thai, Armenian, or
+## Georgian prints in its own script rather than as empty boxes. Off
+## by default: the fonts add about 20 MB, nearly all of it CJK.
+noto = ["pdf"]
+
 [dependencies]
 # Elide crates
 elide = { workspace = true, features = ["schema"] }

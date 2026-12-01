@@ -118,7 +118,7 @@ fn a_doubled_dollar_escapes_the_interpolation() {
     );
 }
 
-/// Both rate limits reach the config, with `intervalSeconds`
+/// Both rate limits reach the config, with `interval_seconds`
 /// defaulting so `requests` alone reads as per-minute.
 #[test]
 fn a_rate_limit_reaches_the_component() {
@@ -145,7 +145,7 @@ fn a_zero_batch_size_is_refused_at_load() {
 
     assert_eq!(err.kind(), ErrorKind::Invalid);
     assert!(
-        err.message().contains("maxBatchSize"),
+        err.message().contains("max_batch_size"),
         "the message must name the field: {err}",
     );
 }
@@ -337,24 +337,6 @@ fn a_misspelled_lineup_key_is_refused() {
         err.message().contains("ocrr") && err.message().contains("ocr"),
         "the message must name the typo and the valid keys: {err}",
     );
-}
-
-/// `rate_limit` is accepted beside `rateLimit`.
-///
-/// Regression: only the camelCase spelling parsed, so the
-/// snake_case one — which matches every other key an operator
-/// writes in this file — was an unknown field on a struct that
-/// could not deny them, and the limit was silently dropped. A
-/// deployment believing it was rate-limited was not.
-#[test]
-fn the_snake_case_rate_limit_key_is_accepted() {
-    let deployment = Deployment::from_toml_resolved(testdata!("snake_rate_limit.toml"), |_| None)
-        .expect("loads");
-
-    let limit = deployment.recognizers().ner[0]
-        .rate_limit
-        .expect("the snake_case spelling must reach the component");
-    assert_eq!(limit.requests, 30);
 }
 
 /// A parse error carries no source text.

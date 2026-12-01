@@ -35,6 +35,9 @@ semver = { workspace = true, features = ["serde"] }
 uuid = { workspace = true, features = ["v7"] }
 hipstr = { workspace = true, features = ["serde"] }
 
+# Hashing
+sha2 = { workspace = true, features = [] }
+
 [dev-dependencies]
 # Wire round-trip assertions for the serde derives above.
 serde_json = { workspace = true }

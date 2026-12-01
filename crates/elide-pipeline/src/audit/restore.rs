@@ -19,6 +19,7 @@ use elide_schema::recognition::Recognition;
 use serde::Deserialize;
 
 use super::Audit;
+use crate::file::Sha256;
 
 impl Audit {
     /// Read an audit back from its serialized form, and check it
@@ -55,6 +56,7 @@ impl Audit {
 
         let audit = Self {
             report,
+            source: wire.source,
             context: wire.context,
             recognition: wire.recognition,
             codec: wire.codec,
@@ -78,17 +80,18 @@ impl Audit {
 /// a modality registry — so it is buffered and handed to a
 /// [`Schema`] afterwards.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct AuditWire {
     report: serde_value::Value,
+    // No `default`, as for `codec`: an audit without it cannot say
+    // which file its entities sit in.
+    source: Sha256,
     context: DocumentContext,
-    // No `default`: unlike `selection`/`recognition` below,
-    // this is always serialized, so a payload omitting it is
-    // malformed rather
-    // than empty. Defaulting it to `RasterMode::Auto` would let a
-    // document re-decode differently than analyze decoded it, and
-    // the entity offsets recorded against the first decode would
-    // land on different content.
+    // No `default`: unlike `selection`/`recognition` below, this is
+    // always serialized, so a payload omitting it is malformed
+    // rather than empty. Defaulting it to `RasterMode::Auto` would
+    // let a document re-decode differently than analyze decoded it,
+    // and the entity offsets recorded against the first decode
+    // would land on different content.
     codec: CodecParams,
     // Defaulted: most requests run every recognizer they have, so
     // an audit omitting this is the common case rather than a

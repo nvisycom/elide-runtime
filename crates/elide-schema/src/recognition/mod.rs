@@ -38,7 +38,6 @@ pub use self::matcher::{CustomMatcher, MatchOn};
 ///
 /// [`Edit::Add`]: https://docs.rs/elide-review
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct Recognition {
     /// Label schemas elide does not ship.
     ///

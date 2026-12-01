@@ -8,13 +8,16 @@
 //! rather than any one layer in isolation.
 
 use bytes::Bytes;
-use elide_pipeline::Engine;
 use elide_pipeline::file::Document;
 use elide_pipeline::provider::{Deployment, KeyConfig, Provider, RequestContext};
+use elide_pipeline::{AnonymizeRequest, Engine};
 use elide_template::{
     GdprArticle9Treatment, GdprSensitiveScope, HipaaAccountNumbers, HipaaDeidMethod, PciDssPart,
     PciPanRender, PolicyTemplate, Template,
 };
+
+/// Who runs every redaction here, as its certificate names them.
+const REDACTOR: &str = "redactor@example.com";
 
 const SAMPLE_TXT: &[u8] = include_bytes!("testdata/sample.txt");
 
@@ -40,7 +43,7 @@ fn default_spec() -> RequestContext {
 
 /// Run `template` through analyze + anonymize against the sample
 /// and return the redacted body as a UTF-8 string.
-async fn apply(engine: &Engine, template: Template, request: &RequestContext) -> String {
+async fn apply(engine: &Engine, template: Template, key: Option<&KeyConfig>) -> String {
     let analyzed = engine
         .analyze(
             raw_txt(),
@@ -53,9 +56,11 @@ async fn apply(engine: &Engine, template: Template, request: &RequestContext) ->
     let redacted = engine
         .anonymize(
             raw_txt(),
-            std::slice::from_ref(&template.policy),
             analyzed,
-            request.key.as_ref(),
+            &AnonymizeRequest {
+                key,
+                ..AnonymizeRequest::new(std::slice::from_ref(&template.policy), REDACTOR)
+            },
         )
         .await
         .expect("anonymize succeeds");
@@ -69,7 +74,7 @@ async fn hipaa_safe_harbor_erases_contact_info_from_sample() {
         accounts: HipaaAccountNumbers::Standard,
     }
     .build();
-    let body = apply(&engine(), template, &RequestContext::new()).await;
+    let body = apply(&engine(), template, None).await;
     // The sample carries an email, a phone, and an SSN: every
     // one falls in a HIPAA identifier category and should be
     // gone from the output. (Address is present too but the
@@ -106,7 +111,7 @@ async fn hipaa_limited_data_set_erases_contact_info_from_sample() {
         accounts: HipaaAccountNumbers::Standard,
     }
     .build();
-    let body = apply(&engine(), template, &RequestContext::new()).await;
+    let body = apply(&engine(), template, None).await;
     assert!(
         !body.contains("jane.doe@example.com"),
         "email must be erased under HIPAA LDS; body was:\n{body}",
@@ -133,7 +138,7 @@ async fn hipaa_expert_determination_pseudonymizes_contact_info_from_sample() {
         accounts: HipaaAccountNumbers::Standard,
     }
     .build();
-    let body = apply(&engine(), template, &RequestContext::new()).await;
+    let body = apply(&engine(), template, None).await;
     assert!(
         !body.contains("jane.doe@example.com"),
         "email must not survive verbatim under HIPAA ED; body was:\n{body}",
@@ -162,7 +167,7 @@ async fn gdpr_article_9_leaves_non_special_categories_alone() {
             scope: GdprSensitiveScope::Article9,
         }
         .build(),
-        &RequestContext::new(),
+        None,
     )
     .await;
     assert!(
@@ -188,7 +193,7 @@ async fn pci_dss_pan_truncate_leaves_non_pan_labels_alone() {
             },
         }
         .build(),
-        &RequestContext::new(),
+        None,
     )
     .await;
     assert!(
@@ -214,7 +219,7 @@ async fn pci_dss_sav_erase_leaves_non_sav_labels_alone() {
             part: PciDssPart::SavErase,
         }
         .build(),
-        &RequestContext::new(),
+        None,
     )
     .await;
     assert!(
@@ -228,8 +233,8 @@ async fn pci_dss_sav_erase_leaves_non_sav_labels_alone() {
 }
 
 #[tokio::test]
-async fn pci_dss_pan_hmac_requires_key_provider() {
-    // Without a key provider on the engine, compiling the HMAC
+async fn pci_dss_pan_hmac_requires_a_key() {
+    // Without a key on the anonymize request, compiling the HMAC
     // template's HmacHash operator fails at anonymize-time with
     // a Configuration error. Proves the template wires the right
     // capability requirement into place.
@@ -251,9 +256,8 @@ async fn pci_dss_pan_hmac_requires_key_provider() {
     let Err(err) = engine()
         .anonymize(
             raw_txt(),
-            std::slice::from_ref(&template.policy),
             analyzed,
-            None,
+            &AnonymizeRequest::new(std::slice::from_ref(&template.policy), REDACTOR),
         )
         .await
     else {
@@ -266,11 +270,11 @@ async fn pci_dss_pan_hmac_requires_key_provider() {
 }
 
 #[tokio::test]
-async fn pci_dss_pan_hmac_runs_with_a_key_provider() {
+async fn pci_dss_pan_hmac_runs_with_a_key() {
     // Sample has no PAN, so the redacted body still matches the
     // input verbatim: the test is that anonymize succeeds when
-    // the engine carries a KeyProvider, which is the only PCI-
-    // template-specific setup the operator needs.
+    // the request carries a key, which is the only PCI-template-
+    // specific setup the operator needs.
     let body = apply(
         &engine(),
         PolicyTemplate::PciDss {
@@ -279,7 +283,7 @@ async fn pci_dss_pan_hmac_runs_with_a_key_provider() {
             },
         }
         .build(),
-        &RequestContext::new().with_key(key()),
+        Some(&key()),
     )
     .await;
     assert!(
@@ -294,12 +298,7 @@ async fn ccpa_erases_contact_info_and_identifiers_from_sample() {
     // every one shows up in the sample and should be redacted
     // under the shipped template. (Address is present too but
     // the spec runs NER off, so it isn't detected here.)
-    let body = apply(
-        &engine(),
-        PolicyTemplate::Ccpa.build(),
-        &RequestContext::new(),
-    )
-    .await;
+    let body = apply(&engine(), PolicyTemplate::Ccpa.build(), None).await;
     assert!(
         !body.contains("jane.doe@example.com"),
         "email is a CCPA §(A) identifier; must be erased. Body:\n{body}",

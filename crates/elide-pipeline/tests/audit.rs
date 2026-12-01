@@ -20,7 +20,7 @@ use elide_export::{ExportCsv, ExportJson, Table};
 use elide_pipeline::entity::{Edit, EditSet, Suppress};
 use elide_pipeline::file::Document;
 use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::{Audit, Engine};
+use elide_pipeline::{AnonymizeRequest, Audit, Engine};
 use elide_schema::policy::{LabelScope, Policy};
 use elide_schema::redaction::{ModalityRedactions, TextRedaction};
 use support::SoleDocument;
@@ -230,7 +230,11 @@ async fn an_anonymized_document_exports_its_redactions() {
         .expect("analyze succeeds")
         .audit;
     let anonymized = engine
-        .anonymize(raw_txt(), std::slice::from_ref(&policy), audit, None)
+        .anonymize(
+            raw_txt(),
+            audit,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REVIEWER),
+        )
         .await
         .expect("anonymize succeeds");
 

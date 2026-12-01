@@ -12,7 +12,6 @@ use uuid::Uuid;
 /// consume this through `GET /files` (list) and
 /// `GET /files/{id}` (one).
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct FileMetadata {
     /// Engine-minted UUIDv7.
     ///

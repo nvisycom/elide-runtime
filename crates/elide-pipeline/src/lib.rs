@@ -21,18 +21,22 @@
 //! storage, and multi-tenancy they need on top.
 //!
 //! - [`Engine`]: the entry point. Bundles the codec registry,
-//!   the deployment's NER / LLM lineups, the shared
-//!   [`KeyProvider`] for keyed operators (HMAC, AES), and the
-//!   per-request orchestrator builder.
+//!   the deployment's NER / LLM lineups, and the per-request
+//!   orchestrator builder. The key for keyed operators (HMAC, AES)
+//!   is the caller's, so it arrives per call on an
+//!   [`AnonymizeRequest`].
 //! - [`Engine::analyze`] and [`Engine::anonymize`] compile and
 //!   run the full [`elide::Orchestrator`] against one document.
-//!   Both take the request's `policies` alongside the document;
-//!   each policy carries its own [`LabelScope`]s inline via
-//!   [`Policy::scopes`].
+//!   Both take the caller's policies, analyze directly and
+//!   anonymize on its [`AnonymizeRequest`]; each policy carries
+//!   its own [`LabelScope`]s inline via [`Policy::scopes`].
 //! - [`Audit`] carries the analyze → anonymize handoff: the
-//!   modality-tagged entity groups plus a
-//!   [`DocumentContext`](provider::DocumentContext) with
-//!   the request's asserted scope and correlation id.
+//!   report of what was found, the digest of the file it was found
+//!   in, and the [`DocumentContext`](provider::DocumentContext)
+//!   the caller asserted.
+//! - [`Anonymized`] is what anonymize returns: the redacted file,
+//!   elide's applied report, and the [`Certificate`] to hand over
+//!   with the file.
 //!
 //! Ready-to-run policy sets for common regulatory postures
 //! (HIPAA §164.514, GDPR Article 9, PCI DSS, CCPA / CPRA)
@@ -121,16 +125,9 @@ pub mod primitive {
     pub use elide::recognition::ScopeMetadata;
 }
 
-/// What a [`Certificate`] is read through: each document's
-/// withheld and disclosed findings, and why each was disclosed.
-pub use elide::certificate;
-pub use elide::certificate::Certificate;
-/// The encryption-key source a PCI-DSS posture requires, wired via
-/// `Engine::with_key_provider`.
-///
-/// Stays at the root: a consumer *implements* this trait, so it is
-/// an entry point to the engine rather than a detail reached
-/// through another type.
+/// The key source the keyed operators (`HmacHash`, `Encrypt`) read
+/// from: what a [`KeyConfig`](provider::KeyConfig) on an
+/// [`AnonymizeRequest`] builds.
 #[doc(inline)]
 pub use elide::redaction::operators::KeyProvider;
 /// What the two passes produce, re-exported so a consumer can name
@@ -141,7 +138,10 @@ pub use elide::redaction::operators::KeyProvider;
 /// [`Artifacts`] are the content half, the enrichment a pass
 /// extracted, and ride on [`Analyzed::artifacts`].
 /// [`AppliedReport`] is what anonymize redacted, on
-/// [`Anonymized::report`], and [`Certificate`] what it certifies.
+/// [`Anonymized::report`]; the [`Certificate`] beside it says
+/// what was withheld, from which file, under which policies.
+/// [`Parts`] reads either report the same way, through
+/// `report.parts()`.
 ///
 /// [`Schema`] reads artifacts or an applied report back from its
 /// serialized form:
@@ -151,9 +151,10 @@ pub use elide::redaction::operators::KeyProvider;
 /// [`Analyzed::artifacts`]: Analyzed::artifacts
 /// [`Anonymized::report`]: Anonymized::report
 #[doc(inline)]
-pub use elide::report::{AppliedReport, Artifacts, Report};
+pub use elide::report::{AppliedReport, Artifacts, Parts, Report};
 pub use elide::schema::Schema;
 pub use elide::{Error, ErrorKind, Result};
+pub use elide_certificate::Certificate;
 
 /// Rendering an [`Audit`] into a transport format.
 ///
@@ -182,6 +183,13 @@ pub mod export {
     pub use elide_export::{ExportCsv, Table};
 }
 
+/// Certificates: what anonymize issues with a redacted file.
+///
+/// Re-exported whole, like [`provider`]. The engine takes the crate
+/// without its `pdf` feature; a host that renders certificates
+/// depends on it directly with the feature on.
+#[doc(inline)]
+pub use elide_certificate as certificate;
 /// Providers: who does the detecting, and what a single request
 /// carries into them.
 ///
@@ -218,4 +226,4 @@ pub use self::audit::{
     Analyzed, Anonymized, Audit, RegisteredComponents, RegisteredEnricher, RegisteredRecognizer,
     Unhandled,
 };
-pub use self::engine::Engine;
+pub use self::engine::{AnonymizeRequest, Engine};

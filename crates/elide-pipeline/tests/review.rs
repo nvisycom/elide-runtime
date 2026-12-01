@@ -17,11 +17,11 @@ use elide::modality::image::{Image, ImageLocation};
 use elide::modality::text::{Text, TextLocation};
 use elide::primitive::{BoundingBox, Point};
 use elide::redaction::Attribution;
-use elide_pipeline::certificate::{Disclosure, Finding};
+use elide_pipeline::certificate::redaction::{Disclosure, Finding};
 use elide_pipeline::entity::{Add, Edit, EditError, EditSet, Retag, Suppress};
-use elide_pipeline::file::Document;
+use elide_pipeline::file::{Document, Sha256};
 use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::{AppliedReport, Audit, Engine, ErrorKind};
+use elide_pipeline::{AnonymizeRequest, AppliedReport, Audit, Engine, ErrorKind};
 use elide_schema::policy::{LabelScope, Policy};
 use elide_schema::redaction::{ModalityRedactions, TextRedaction};
 use support::SoleDocument;
@@ -90,7 +90,11 @@ async fn review_and_apply(review: impl FnOnce(&Audit, &mut EditSet)) -> (String,
 
     let posted_back = round_trip(&audit);
     let out = engine
-        .anonymize(doc(), std::slice::from_ref(&policy), posted_back, None)
+        .anonymize(
+            doc(),
+            posted_back,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REVIEWER),
+        )
         .await
         .expect("anonymize");
     (
@@ -402,7 +406,11 @@ async fn a_suppression_supersedes_the_pick_before_it() {
         .apply(&mut audit.report, REVIEWER)
         .expect("the edits apply to this report");
     let anonymized = engine
-        .anonymize(doc(), std::slice::from_ref(&policy), audit, None)
+        .anonymize(
+            doc(),
+            audit,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REVIEWER),
+        )
         .await
         .expect("anonymize");
 
@@ -459,7 +467,11 @@ async fn anonymize_does_not_restamp_a_reviewers_decision() {
         .apply(&mut audit.report, REVIEWER)
         .expect("the edits apply to this report");
     let anonymized = engine
-        .anonymize(doc(), std::slice::from_ref(&policy), audit, None)
+        .anonymize(
+            doc(),
+            audit,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REVIEWER),
+        )
         .await
         .expect("anonymize");
 
@@ -647,6 +659,7 @@ async fn unhandled_reaches_into_container_parts() {
                 PartId::leaf(DOCUMENT).child("word/embedded.txt"),
                 vec![detection("phone_number")],
             ),
+        source: Sha256::of(SAMPLE),
         context: DocumentContext::default(),
         codec: CodecParams::default(),
         selection: Default::default(),
@@ -687,7 +700,11 @@ async fn anonymize_rejects_a_document_renamed_since_analyze() {
     // Same bytes, different name.
     let renamed = Document::new("renamed.txt", Bytes::from_static(SAMPLE));
     let Err(err) = engine
-        .anonymize(renamed, std::slice::from_ref(&policy), audit, None)
+        .anonymize(
+            renamed,
+            audit,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REVIEWER),
+        )
         .await
     else {
         panic!("a renamed document must not come back reported as redacted");

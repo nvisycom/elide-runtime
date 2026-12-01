@@ -1,0 +1,57 @@
+# https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[package]
+name = "elide-certificate"
+description = "Redaction certificates for elide-runtime: the record anonymize issues, and its PDF"
+keywords = ["elide", "certificate", "redaction", "pdf", "audit"]
+categories = ["data-structures", "rendering"]
+
+version = { workspace = true }
+rust-version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+publish = { workspace = true }
+
+authors = { workspace = true }
+repository = { workspace = true }
+documentation = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+default = ["pdf"]
+
+## Render a certificate as a PDF/A-2b document via
+## [`Certificate::to_pdf`], typeset with Typst. On by default: it is
+## what a host takes this crate for. The engine turns it off, since
+## it only issues certificates.
+pdf = ["dep:bytes", "dep:typst", "dep:typst-layout", "dep:typst-pdf", "dep:qrcode"]
+
+[dependencies]
+# Elide crates
+elide = { workspace = true, features = ["schema"] }
+
+# Internal crates
+elide-schema = { workspace = true, features = [] }
+
+# Serialization
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = [] }
+schemars = { workspace = true, features = [] }
+
+# Primitive datatypes
+bytes = { workspace = true, features = [], optional = true }
+hipstr = { workspace = true, features = ["serde"] }
+jiff = { workspace = true, features = ["serde"] }
+uuid = { workspace = true, features = [] }
+
+# Typesetting
+typst = { workspace = true, optional = true }
+typst-layout = { workspace = true, optional = true }
+typst-pdf = { workspace = true, optional = true }
+qrcode = { workspace = true, optional = true }
+
+[dev-dependencies]
+uuid = { workspace = true, features = ["v7"] }

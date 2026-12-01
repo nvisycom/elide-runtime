@@ -8,6 +8,7 @@ members = [
     "./crates/adapter/elide-deepgram",
     "./crates/adapter/elide-google-document-ai",
     "./crates/adapter/elide-pioneer-gliner",
+    "./crates/elide-certificate",
     "./crates/elide-deployment",
     "./crates/elide-provider",
     "./crates/elide-export",
@@ -56,6 +57,7 @@ elide-google-document-ai = { path = "./crates/adapter/elide-google-document-ai",
 elide-pioneer-gliner = { path = "./crates/adapter/elide-pioneer-gliner", version = "0.1.0" }
 
 # Internal crates
+elide-certificate = { path = "./crates/elide-certificate", version = "0.1.0", default-features = false }
 elide-deployment = { path = "./crates/elide-deployment", version = "0.1.0" }
 elide-export = { path = "./crates/elide-export", version = "0.1.0" }
 elide-schema = { path = "./crates/elide-schema", version = "0.1.0" }
@@ -82,8 +84,15 @@ zip = { version = "9.9", default-features = false, features = ["deflate"] }
 # Derive macros and error handling
 thiserror = { version = "2.0", features = [] }
 
-# Encoding
+# Encoding and hashing
 base64 = { version = "0.23", features = [] }
+sha2 = { version = "0.11", features = [] }
+
+# Typesetting: certificate PDFs
+typst = { version = "0.15.1", features = [] }
+typst-layout = { version = "0.15.1", features = [] }
+typst-pdf = { version = "0.15.1", features = [] }
+qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }
 
 # Primitive datatypes
 uuid = { version = "1.29", features = ["serde", "v4", "v7"] }

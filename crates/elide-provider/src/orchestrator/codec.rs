@@ -7,7 +7,7 @@
 //! against the first decode, and a differently-rendered second one
 //! would not line up.
 //!
-//! [`DocumentContext`]: super::DocumentContext
+//! [`DocumentContext`]: elide_schema::context::DocumentContext
 
 use elide_pdf::primitive::RasterMode;
 use schemars::JsonSchema;
@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 /// opinion passes [`CodecParams::default`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(default)]
 pub struct CodecParams {
     /// How container formats carrying both a text layer and page
     /// images treat OCR.

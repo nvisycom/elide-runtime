@@ -79,6 +79,9 @@ Reviewer decisions over detected entities: add, retag, suppress.
 **[elide-export](crates/elide-export)**  
 Rendering an audit into JSON or flat CSV tables.
 
+**[elide-certificate](crates/elide-certificate)**  
+The certificate anonymize issues with a redacted file, and its PDF summary.
+
 ## Services
 
 **[elide-ner](packages/elide-ner)**  

@@ -62,6 +62,7 @@ mod report;
 use elide::codec::FormatRegistry;
 use elide_provider::Provider;
 
+pub use self::anonymize::AnonymizeRequest;
 use crate::audit::RegisteredComponents;
 
 /// Cheaply-cloneable pipeline adapter over [`elide`].

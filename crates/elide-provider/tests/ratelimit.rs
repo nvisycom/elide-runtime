@@ -114,7 +114,7 @@ fn a_severe_limit_still_compiles() {
 fn an_unvalidated_deployment_is_refused_at_construction() {
     let json = r#"{
         "recognizers": {"ner": [{
-            "name": "n", "kind": "mock", "rateLimit": {"requests": 0}
+            "name": "n", "kind": "mock", "rate_limit": {"requests": 0}
         }]},
         "enrichers": {},
         "availability": "all"

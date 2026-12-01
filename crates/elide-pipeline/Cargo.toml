@@ -127,6 +127,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 elide = { workspace = true, features = ["codec-text", "tabular", "image", "audio", "schema"] }
 
 # Internal crates
+elide-certificate = { workspace = true, features = [] }
 elide-export = { workspace = true, features = [], optional = true }
 elide-schema = { workspace = true, features = [] }
 elide-provider = { workspace = true, features = [] }
@@ -147,7 +148,7 @@ jiff = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
 # Internal crates
-
+elide-certificate = { workspace = true, features = ["pdf"] }
 elide-export = { workspace = true, features = ["json", "csv", "zip"] }
 elide-pipeline = { path = ".", features = ["mocks", "audit-json", "audit-csv", "audit-zip"] }
 

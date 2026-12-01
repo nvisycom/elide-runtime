@@ -15,11 +15,14 @@ use elide::primitive::Confidence;
 use elide::redaction::Attribution;
 use elide_pipeline::file::Document;
 use elide_pipeline::provider::{Deployment, Provider, Recognition, RequestContext};
-use elide_pipeline::{AppliedReport, Audit, Engine, ErrorKind};
+use elide_pipeline::{AnonymizeRequest, AppliedReport, Audit, Engine, ErrorKind};
 use elide_schema::policy::{LabelEntry, LabelScope, Policy, PolicyRule, Predicate, RuleDispatch};
 use elide_schema::recognition::{CustomMatcher, MatchOn};
 use elide_schema::redaction::{ModalityRedactions, TextRedaction};
 use support::SoleDocument;
+
+/// Who runs every redaction here, as its certificate names them.
+const REDACTOR: &str = "redactor@example.com";
 
 const SAMPLE_TXT: &[u8] = include_bytes!("testdata/sample.txt");
 
@@ -104,7 +107,11 @@ async fn table_rule_dispatches_per_label_under_one_identity() {
         .expect("analyze succeeds")
         .audit;
     let anonymized = engine
-        .anonymize(raw_txt(), std::slice::from_ref(&policy), analyzed, None)
+        .anonymize(
+            raw_txt(),
+            analyzed,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
+        )
         .await
         .expect("anonymize succeeds");
 
@@ -214,7 +221,11 @@ async fn label_in_group_predicate_fires_on_grouped_labels() {
         .expect("analyze succeeds")
         .audit;
     let anonymized = engine
-        .anonymize(raw_txt(), std::slice::from_ref(&policy), analyzed, None)
+        .anonymize(
+            raw_txt(),
+            analyzed,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
+        )
         .await
         .expect("anonymize succeeds");
 
@@ -291,7 +302,11 @@ async fn per_policy_label_scoping_blocks_cross_policy_tag_bleed() {
         .expect("analyze succeeds")
         .audit;
     let anonymized = engine
-        .anonymize(raw_txt(), &policies, analyzed, None)
+        .anonymize(
+            raw_txt(),
+            analyzed,
+            &AnonymizeRequest::new(&policies, REDACTOR),
+        )
         .await
         .expect("anonymize succeeds");
 
@@ -371,7 +386,11 @@ async fn coarse_fallback_does_not_shadow_specific_later_rule() {
         .expect("analyze succeeds")
         .audit;
     let anonymized = engine
-        .anonymize(raw_txt(), &policies, analyzed, None)
+        .anonymize(
+            raw_txt(),
+            analyzed,
+            &AnonymizeRequest::new(&policies, REDACTOR),
+        )
         .await
         .expect("anonymize succeeds");
 
@@ -523,7 +542,11 @@ async fn fallback_carries_the_scope_attribution() {
         .expect("analyze succeeds")
         .audit;
     let anonymized = engine
-        .anonymize(raw_txt(), std::slice::from_ref(&policy), analyzed, None)
+        .anonymize(
+            raw_txt(),
+            analyzed,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
+        )
         .await
         .expect("anonymize succeeds");
 
@@ -585,7 +608,11 @@ async fn mixed_scope_attribution_does_not_borrow_a_citation() {
         .expect("analyze succeeds")
         .audit;
     let anonymized = engine
-        .anonymize(raw_txt(), std::slice::from_ref(&policy), analyzed, None)
+        .anonymize(
+            raw_txt(),
+            analyzed,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
+        )
         .await
         .expect("anonymize succeeds");
 
@@ -755,7 +782,11 @@ async fn a_custom_matcher_detects_and_redacts_its_label() {
             .expect("analyze")
             .audit;
         let outcome = engine
-            .anonymize(document(), std::slice::from_ref(&policy), audit, None)
+            .anonymize(
+                document(),
+                audit,
+                &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
+            )
             .await
             .expect("anonymize");
         String::from_utf8_lossy(&outcome.document.bytes).into_owned()
@@ -896,7 +927,11 @@ async fn the_vocabulary_survives_an_audit_round_trip() {
     );
 
     let outcome = engine
-        .anonymize(document(), std::slice::from_ref(&policy), restored, None)
+        .anonymize(
+            document(),
+            restored,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
+        )
         .await
         .expect("anonymize");
     let text = String::from_utf8_lossy(&outcome.document.bytes);
@@ -966,7 +1001,11 @@ async fn an_audit_without_its_vocabulary_is_refused() {
     let mut stripped = audit;
     stripped.recognition.clear();
     let Err(err) = engine
-        .anonymize(document(), std::slice::from_ref(&policy), stripped, None)
+        .anonymize(
+            document(),
+            stripped,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
+        )
         .await
     else {
         panic!("anonymizing without the vocabulary must not report success");

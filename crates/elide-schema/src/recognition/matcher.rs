@@ -42,7 +42,6 @@ fn default_confidence() -> Confidence {
 ///
 /// [`custom`]: super::Recognition::custom
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct CustomMatcher {
     /// The label this detects, which the request must declare in
     /// [`custom`](super::Recognition::custom).

@@ -15,11 +15,10 @@
 //! The label catalog is policy-owned, re-derived from the policy set
 //! on every call. The correlation id belongs to the document, which
 //! every call already takes. How the document *decodes* is
-//! [`CodecParams`], because that feeds the codec rather than
+//! the provider's `CodecParams`, because that feeds the codec rather than
 //! recognition.
 //!
 //! [`Scope`]: elide::recognition::Scope
-//! [`CodecParams`]: super::CodecParams
 //! [`metadata`]: DocumentContext::metadata
 
 use elide::primitive::{CountryCode, LanguageTag};
@@ -33,7 +32,7 @@ use serde::{Deserialize, Serialize};
 /// passes [`DocumentContext::default`] and lets the recognizers use
 /// their own defaults.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(default)]
 pub struct DocumentContext {
     /// Languages the caller asserts the document is in.
     ///

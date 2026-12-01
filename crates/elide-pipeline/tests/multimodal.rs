@@ -15,16 +15,19 @@ use elide::modality::image::Image;
 use elide::modality::text::Text;
 use elide::report::Report;
 use elide::{ErrorKind, PartId};
-use elide_pipeline::file::Document;
+use elide_pipeline::file::{Document, Sha256};
 use elide_pipeline::provider::{
     CodecParams, Deployment, DocumentContext, OcrBackend, Provider, RequestContext,
 };
-use elide_pipeline::{Audit, Engine, Schema};
+use elide_pipeline::{AnonymizeRequest, Audit, Engine, Schema};
 use elide_schema::policy::{LabelScope, Policy};
 use elide_schema::redaction::ModalityRedactions;
 use support::SoleDocument;
 
 use self::fixtures::write_artefact;
+
+/// Who runs every redaction here, as its certificate names them.
+const REDACTOR: &str = "redactor@example.com";
 
 const SAMPLE_DOCX: &[u8] = include_bytes!("testdata/sample.docx");
 const IMAGE_PART_ID: &str = "word/media/image1.png";
@@ -145,9 +148,8 @@ async fn anonymize_redacts_targeted_entity_and_preserves_other_parts() {
     let outcome = engine
         .anonymize(
             raw_docx(),
-            std::slice::from_ref(&review_policy),
             analyzed,
-            None,
+            &AnonymizeRequest::new(std::slice::from_ref(&review_policy), REDACTOR),
         )
         .await
         .expect("anonymize succeeds");
@@ -214,7 +216,11 @@ async fn anonymize_succeeds_when_policies_supply_catalog_afresh() {
         .audit;
 
     engine
-        .anonymize(raw_docx(), std::slice::from_ref(&policy), analyzed, None)
+        .anonymize(
+            raw_docx(),
+            analyzed,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
+        )
         .await
         .expect("anonymize succeeds when catalog is re-derived from the same policy set");
 }
@@ -229,13 +235,13 @@ async fn audit_rejects_a_missing_round_trip_field_on_deserialize() {
         .audit;
     let serialized = serde_json::to_value(&analyzed).expect("serialize");
 
-    // Both are always serialized, and both pin something anonymize
-    // must not re-derive: the recognition vocabulary, and how the
-    // document decodes. A payload missing either is malformed, not
-    // empty — defaulting `codec` would silently re-decode a PDF
-    // differently than analyze did, landing entity offsets on
-    // different content.
-    for field in ["context", "codec"] {
+    // Each is always serialized, and each pins something anonymize
+    // must not re-derive: which file the entities sit in, the
+    // recognition vocabulary, and how the document decodes. A
+    // payload missing one is malformed, not empty — defaulting
+    // `codec` would silently re-decode a PDF differently than
+    // analyze did, landing entity offsets on different content.
+    for field in ["source", "context", "codec"] {
         let mut value = serialized.clone();
         value
             .as_object_mut()
@@ -307,13 +313,18 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
     let audit = Audit {
         recognition: Vec::new(),
         report: Report::new(),
+        source: Sha256::of(SAMPLE_DOCX),
         context: DocumentContext::default(),
         codec: CodecParams::default(),
         selection: Default::default(),
     };
 
     let Err(err) = engine
-        .anonymize(raw_docx(), &[detect_only()], audit, None)
+        .anonymize(
+            raw_docx(),
+            audit,
+            &AnonymizeRequest::new(&[detect_only()], REDACTOR),
+        )
         .await
     else {
         panic!("an audit with no body must not silently redact nothing");

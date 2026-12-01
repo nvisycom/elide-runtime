@@ -16,15 +16,18 @@ own their own workflow and storage on top.
 
 Owns the two verbs and the document model between them: analyze
 returns an audit a host holds and edits however it sees fit, and
-anonymize applies it. Building the orchestrators those verbs run on
-belongs to elide-provider, which turns a deployment's configuration
-into Elide runtime values; this crate holds an Engine over one and
-knows nothing about where that configuration came from.
+anonymize applies it, returning the redacted file with a certificate
+of what it withheld, from which file, under which policies. Building
+the orchestrators those verbs run on belongs to elide-provider, which
+turns a deployment's configuration into Elide runtime values; this
+crate holds an Engine over one and knows nothing about where that
+configuration came from.
 
 This crate is the umbrella entry point: everything a caller needs is
 surfaced here, including the provider vocabulary, the request schemas
 (plan and file), the underlying Elide toolkit, and the governance
-vocabulary. A host depends on this crate alone.
+vocabulary. A host depends on this crate alone, and on elide-certificate
+as well only to render certificates as PDFs.
 
 ## Project
 

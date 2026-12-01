@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 /// internally tagged enum so authors write
 /// `{ "kind": "confidence", "min": 0.7 }` etc.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Predicate {
     /// Entity confidence is at least `min`.
     Confidence {

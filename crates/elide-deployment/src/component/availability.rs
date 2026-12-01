@@ -38,7 +38,7 @@ use crate::component::{Component, Enrichers, Recognizers};
 /// family once instead of enumerating its members.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "snake_case")]
 pub enum Availability {
     /// Every registered component.
     #[default]
@@ -76,7 +76,7 @@ impl Availability {
 /// disable redaction.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct ComponentSelection {
     /// Names or tags to run, or [`None`] for all available.
     ///
@@ -374,7 +374,7 @@ impl<'a> Resolver<'a> {
 /// — without analyzing a document.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct ResolvedComponents {
     /// The NER recognizers that would run.
     #[serde(skip_serializing_if = "Vec::is_empty")]

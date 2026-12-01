@@ -17,7 +17,7 @@ use elide_pipeline::entity::{
 };
 use elide_pipeline::file::Document;
 use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::{Audit, Engine};
+use elide_pipeline::{AnonymizeRequest, Audit, Engine};
 use elide_schema::policy::{LabelScope, Policy};
 
 /// The reviewer every edit is applied as.
@@ -109,7 +109,11 @@ fn copy(audit: &Audit) -> Audit {
 /// Anonymize `document` under `audit`, returning the output bytes.
 async fn anonymize(engine: &Engine, document: Document, policy: &Policy, audit: Audit) -> Vec<u8> {
     engine
-        .anonymize(document, std::slice::from_ref(policy), audit, None)
+        .anonymize(
+            document,
+            audit,
+            &AnonymizeRequest::new(std::slice::from_ref(policy), REVIEWER),
+        )
         .await
         .expect("anonymize succeeds")
         .document

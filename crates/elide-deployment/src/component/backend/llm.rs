@@ -73,7 +73,6 @@ pub enum LlmSource {
 /// [`Component`]: crate::component::Component
 #[derive(Debug, Clone)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct LlmBackend {
     /// Source selection and its per-kind fields, flattened onto the
     /// recognizer's wire shape.

@@ -77,3 +77,4 @@ CLAUDE.md
 **/testdata/**/*.audit.*
 **/testdata/**/*.audit-*.*
 **/testdata/**/*.anonymized-*.*
+**/testdata/**/*.certificate.*

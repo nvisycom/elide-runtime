@@ -1,0 +1,165 @@
+//! [`Certificate`] and the records it names: the document and the
+//! policies.
+
+use elide::{Error, ErrorKind, Result};
+use elide_schema::context::DocumentContext;
+use elide_schema::digest::Sha256;
+use elide_schema::policy::{Policy, TemplateOrigin};
+use hipstr::HipStr;
+use jiff::Timestamp;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use uuid::Uuid;
+
+use crate::redaction;
+
+/// What one anonymize withheld from a document, the files it read
+/// and wrote, and the policies it ran under.
+///
+/// Issued by the engine's anonymize. It holds none of the values
+/// withheld, so it can be handed to whoever receives the redacted
+/// file: a court, a records requester, a regulator.
+///
+/// Each part can be checked against what it describes: the
+/// [document](Self::document)'s digests against the files, each
+/// [policy](Self::policies)'s digest against the policy, and the
+/// [redaction](Self::redaction)'s report digest against the stored
+/// [`AppliedReport`].
+///
+/// [`AppliedReport`]: elide::report::AppliedReport
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Certificate {
+    /// The file anonymize read, and the file it wrote.
+    pub document: DocumentRecord,
+    /// Every policy anonymize ran under, in the order it was given
+    /// them.
+    pub policies: Vec<PolicyRecord>,
+    /// What the caller asserted about the document when it was
+    /// analyzed: its languages, jurisdictions, and the request's
+    /// purpose, audience, and tags.
+    pub context: DocumentContext,
+    /// Who ran the redaction, as the caller named them when they
+    /// asked for it.
+    pub redacted_by: String,
+    /// When the certificate was issued: when anonymize finished.
+    #[schemars(with = "String")]
+    pub issued_at: Timestamp,
+    /// What was withheld and left visible, and why: elide's
+    /// certificate, naming the applied report it was read from by id
+    /// and digest.
+    pub redaction: redaction::Certificate,
+}
+
+/// The file a certificate vouches for: the one anonymize read, and
+/// the one it wrote.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DocumentRecord {
+    /// The name the document was analyzed and anonymized under.
+    #[schemars(with = "String")]
+    pub name: HipStr<'static>,
+    /// The MIME type the caller gave, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<String>")]
+    pub content_type: Option<HipStr<'static>>,
+    /// The digest of the file analyzed, which anonymize checked the
+    /// file it was given against.
+    pub source: Sha256,
+    /// The digest of the redacted file anonymize wrote.
+    pub output: Sha256,
+}
+
+/// One policy a certificate was issued under.
+///
+/// A policy's id is chosen by its author and kept across edits, so
+/// on its own it does not say which version ran. The
+/// [digest](Self::digest) does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PolicyRecord {
+    /// The policy's id.
+    pub id: Uuid,
+    /// The policy's name.
+    #[schemars(with = "String")]
+    pub name: HipStr<'static>,
+    /// The shipped template it was built from, when it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<TemplateOrigin>,
+    /// The digest of the policy as it ran: SHA-256 over its JSON
+    /// form, with every object's keys sorted, so the same policy
+    /// always digests the same.
+    pub digest: Sha256,
+}
+
+impl PolicyRecord {
+    /// The record of `policy`, as it is now.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Processing`](ErrorKind::Processing) if the policy
+    /// does not serialize, which a policy that deserialized cannot
+    /// do.
+    pub fn of(policy: &Policy) -> Result<Self> {
+        let value = serde_json::to_value(policy).map_err(|err| {
+            Error::new(
+                ErrorKind::Processing,
+                format!("policy `{}` does not serialize: {err}", policy.id),
+            )
+        })?;
+        Ok(Self {
+            id: policy.id,
+            name: policy.name.clone(),
+            template: policy.template.clone(),
+            digest: Sha256::of(canonical(value).to_string().as_bytes()),
+        })
+    }
+}
+
+/// `value` with every object's keys in sorted order.
+///
+/// A policy can hold maps whose serialization order varies from run
+/// to run, and `serde_json` keeps insertion order when a dependency
+/// turns that on. Rebuilding each object from sorted entries gives
+/// one spelling either way.
+fn canonical(value: Value) -> Value {
+    match value {
+        Value::Object(map) => {
+            let mut entries: Vec<_> = map.into_iter().collect();
+            entries.sort_by(|(a, _), (b, _)| a.cmp(b));
+            Value::Object(
+                entries
+                    .into_iter()
+                    .map(|(key, value)| (key, canonical(value)))
+                    .collect(),
+            )
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(canonical).collect()),
+        other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::*;
+
+    /// Two maps with the same entries iterate in different orders
+    /// (each draws its own hash seed), so this fails if the digest
+    /// reads serialization order.
+    #[test]
+    fn the_canonical_form_ignores_map_order() {
+        let map = || -> HashMap<String, u32> { (0..64).map(|n| (n.to_string(), n)).collect() };
+        let spell =
+            |map: HashMap<String, u32>| canonical(serde_json::to_value(map).unwrap()).to_string();
+        assert_eq!(spell(map()), spell(map()));
+    }
+
+    #[test]
+    fn the_canonical_form_sorts_nested_objects() {
+        let value = serde_json::json!({"b": [{"d": 1, "c": 2}], "a": 0});
+        assert_eq!(
+            canonical(value).to_string(),
+            r#"{"a":0,"b":[{"c":2,"d":1}]}"#,
+        );
+    }
+}

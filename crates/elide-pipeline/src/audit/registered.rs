@@ -27,7 +27,6 @@ use serde::{Deserialize, Serialize};
 /// cheap: [`HipStr`] shares the backing string via an `Arc`
 /// header.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct RegisteredRecognizer {
     /// Recognizer name: the identifier a request's allowlist
     /// picks by.
@@ -82,7 +81,6 @@ pub type RegisteredEnricher = RegisteredRecognizer;
 ///
 /// [`Engine`]: crate::Engine
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct RegisteredComponents {
     /// NER recognizers, in configuration order.
     pub ner: Vec<RegisteredRecognizer>,

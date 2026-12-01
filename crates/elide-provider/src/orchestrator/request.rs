@@ -8,19 +8,17 @@
 //!
 //! Four things have that shape today: what the caller asserts
 //! about the document ([`DocumentContext`]), how its bytes decode
-//! ([`CodecParams`]), the vocabulary it introduces
-//! ([`Recognition`]), and the cryptographic key. The key is the
-//! clearest case — it belongs to whoever asked for redaction, not
-//! to the process serving them: putting one on the provider would
-//! mean rebuilding it per tenant, and would make it impossible to
-//! run two tenants through the same one.
+//! ([`CodecParams`]), which recognizers run
+//! ([`ComponentSelection`]), and the vocabulary it introduces
+//! ([`Recognition`]). Each is recorded onto the audit, because
+//! anonymize must recognize against the same vocabulary and decode
+//! to the same bytes analyze did.
 //!
-//! They do not share a lifecycle, and the split matters.
-//! `context`, `codec` and `recognition` are recorded onto the
-//! audit, because anonymize must recognize against the same
-//! vocabulary and decode to the same bytes analyze did. The key is never recorded: it is
-//! a secret, and it is supplied again at anonymize where the
-//! operators actually run.
+//! The cryptographic key has the same shape — it belongs to
+//! whoever asked for redaction, not to the process serving them —
+//! but it is not here. Analyze runs no keyed operator, so the key
+//! is supplied at anonymize, where the operators run, and is never
+//! recorded: it is a secret.
 //!
 //! Anything else with that shape belongs here too — a per-tenant
 //! pseudonym vault, a caller-supplied surrogate seed, a request
@@ -36,16 +34,17 @@
 //!
 //! [`Provider`]: crate::Provider
 
+use elide_schema::context::DocumentContext;
 use elide_schema::recognition::Recognition;
 
-use super::{CodecParams, DocumentContext, KeyConfig};
+use super::CodecParams;
 use crate::detect::ComponentSelection;
 
 /// What one request supplies beyond its policies.
 ///
 /// Empty by default: a caller asserting nothing about the document,
-/// wanting the codec's own behaviour, and naming no keyed operator
-/// passes [`RequestContext::new`].
+/// wanting the codec's own behaviour, every available recognizer,
+/// and only the shipped vocabulary passes [`RequestContext::new`].
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct RequestContext {
@@ -94,13 +93,6 @@ pub struct RequestContext {
     /// analyze detected with, a custom-label entity would be found
     /// and then silently not redacted.
     pub recognition: Vec<Recognition>,
-    /// The key `HmacHash` and `Encrypt` resolve through.
-    ///
-    /// `None` when the caller supplied none. A policy naming
-    /// either operator then fails at request-compile time, saying
-    /// which policy and which operator, rather than redacting with
-    /// some default key.
-    pub key: Option<KeyConfig>,
 }
 
 impl RequestContext {
@@ -141,13 +133,6 @@ impl RequestContext {
     #[must_use]
     pub fn with_recognition(mut self, recognition: impl IntoIterator<Item = Recognition>) -> Self {
         self.recognition = recognition.into_iter().collect();
-        self
-    }
-
-    /// The same context, redacting with `key`.
-    #[must_use]
-    pub fn with_key(mut self, key: KeyConfig) -> Self {
-        self.key = Some(key);
         self
     }
 }

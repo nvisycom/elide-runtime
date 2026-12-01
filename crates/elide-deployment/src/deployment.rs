@@ -48,7 +48,6 @@ use crate::component::{Availability, Enrichers, Recognizers};
 /// [`Provider::new`]: https://docs.rs/elide-provider/latest/elide_provider/struct.Provider.html#method.new
 #[derive(Debug, Clone, Default)]
 #[derive(Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct Deployment {
     /// Which components find entities.
     recognizers: Recognizers,
@@ -70,7 +69,7 @@ pub struct Deployment {
 // `Default` is here for serde's sake: `#[serde(default)]` needs it
 // to fill an omitted field.
 #[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 struct DeploymentWire {
     recognizers: Recognizers,
     enrichers: Enrichers,

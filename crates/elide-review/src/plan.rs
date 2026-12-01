@@ -66,7 +66,6 @@ pub enum Removal {
 
 /// One hidden-content item, and what a pass does with it.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct HiddenItem {
     /// The item's entity id: what a reviewer's decision names.
     pub id: Uuid,

@@ -248,17 +248,16 @@ pub enum TextRedaction {
     ///
     /// [`RandomToken`]: https://docs.rs/elide/latest/elide/redaction/generator/struct.RandomToken.html
     Pseudonymize,
-    /// Reversible AES-256-GCM ciphertext. The engine supplies the
-    /// per-tenant AES key at construction so raw key material never
-    /// lives in serialised policy. Requires the engine to have a
-    /// key provider wired via `Engine::with_key_provider`.
+    /// Reversible AES-256-GCM ciphertext. The key is supplied with
+    /// each anonymize call, so raw key material never lives in a
+    /// serialised policy; without one the policy fails to compile.
     Encrypt,
     /// Keyed HMAC-SHA-2 digest. The key stays secret, so an
     /// attacker who obtains the redacted output cannot enumerate
     /// a small input space without the key: the PCI DSS v4.0.1
     /// §3.5.1 "keyed hash" posture. Distinct from [`Hash`], whose
-    /// salt is public. Requires the engine to have a key provider
-    /// wired via `Engine::with_key_provider`.
+    /// salt is public. Requires a key supplied with the anonymize
+    /// call; without one the policy fails to compile.
     ///
     /// [`Hash`]: TextRedaction::Hash
     HmacHash {

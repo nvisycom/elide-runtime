@@ -30,7 +30,7 @@ use crate::index::HiddenItems;
 ///
 /// Empty by default: an audit nobody has reviewed carries none.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(default)]
 pub struct EditSet {
     /// Edits to text entities.
     #[serde(skip_serializing_if = "Vec::is_empty")]

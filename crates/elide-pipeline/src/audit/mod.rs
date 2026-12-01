@@ -17,11 +17,13 @@
 //! (and governed) separately.
 //!
 //! Anonymize consumes the audit and returns [`Anonymized`]: the
-//! redacted document and elide's [`AppliedReport`], the read-only
-//! record of what was redacted. What was reviewed and what was
-//! redacted are separate values with separate digests, so an
-//! audit's digest holds from analyze to anonymize.
+//! redacted document, elide's [`AppliedReport`], the read-only
+//! record of what was redacted, and the [`Certificate`] to hand
+//! over with the document. What was reviewed and what was redacted
+//! are separate values with separate digests, so an audit's digest
+//! holds from analyze to anonymize.
 //!
+//! [`Certificate`]: crate::Certificate
 //! [`Engine::analyze`]: crate::Engine::analyze
 //! [`Engine::anonymize`]: crate::Engine::anonymize
 
@@ -40,7 +42,8 @@ use serde::Serialize;
 use uuid::Uuid;
 
 pub use self::registered::{RegisteredComponents, RegisteredEnricher, RegisteredRecognizer};
-use crate::file::Document;
+use crate::Certificate;
+use crate::file::{Document, Sha256};
 
 /// What [`Engine::analyze`] produced: the [`Audit`] and, beside
 /// it, the enrichment content the pass extracted.
@@ -73,13 +76,13 @@ pub struct Analyzed {
     pub artifacts: Artifacts,
 }
 
-/// What [`Engine::anonymize`] produced: the redacted document and
-/// the record of what was redacted.
+/// What [`Engine::anonymize`] produced: the redacted document, the
+/// record of what was redacted, and the certificate to hand over
+/// with the document.
 ///
 /// The record is elide's [`AppliedReport`]: every entity's trail
 /// ending in the redaction that ran on it, read-only so it is never
-/// reviewed or applied again. Read a redaction certificate from it
-/// with [`AppliedReport::certificate`], keep its
+/// reviewed or applied again. Keep its
 /// [`digest`](AppliedReport::digest), and read a stored one back
 /// with [`Schema::read`](elide::schema::Schema::read).
 ///
@@ -89,6 +92,10 @@ pub struct Anonymized {
     pub document: Document,
     /// What was redacted, and by which operator under which rule.
     pub report: AppliedReport,
+    /// What was withheld and why, the files read and written, and
+    /// the policies it ran under: the record to hand over with the
+    /// redacted document, holding none of what it withheld.
+    pub certificate: Certificate,
 }
 
 /// What detection found in one document.
@@ -122,7 +129,6 @@ pub struct Anonymized {
 /// [`Report`]: elide::report::Report
 /// [`SchemaSettings::for_serialize`]: schemars::generate::SchemaSettings::for_serialize
 #[derive(Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct Audit {
     /// The detections: elide's own report, every document and the
     /// parts nested in one, each entity carrying its provenance
@@ -136,6 +142,16 @@ pub struct Audit {
     /// [`Report::parts`]: elide::report::Report::parts
     /// [`EditSet::apply`]: crate::entity::EditSet::apply
     pub report: Report,
+    /// The digest of the file analyzed.
+    ///
+    /// [`Engine::anonymize`] refuses a file that does not match:
+    /// the report's entities sit at offsets into these bytes, and on
+    /// any others they would land on different content. It is also
+    /// the source digest a [`Certificate`] vouches for.
+    ///
+    /// [`Certificate`]: crate::Certificate
+    /// [`Engine::anonymize`]: crate::Engine::anonymize
+    pub source: Sha256,
     /// What the caller asserted when this document was analyzed:
     /// languages, jurisdictions, document tags.
     ///
@@ -176,15 +192,16 @@ pub struct Audit {
 
 impl Audit {
     /// A digest of the whole audit: the report, with every entity's
-    /// trail, and what the request asserted about it.
+    /// trail, the file it was read from, and what the request
+    /// asserted about it.
     ///
     /// What [`restore`](Self::restore) checks an audit against when
     /// it is read back. Keep it where the audit's carrier
     /// cannot change it: on the side that wrote the audit, in a
     /// write-once store, or signed with a key the deployment holds.
-    /// The context, vocabularies, decode settings, and component
-    /// selection are covered as well as the report, since anonymize
-    /// acts on each.
+    /// The source digest, context, vocabularies, decode settings,
+    /// and component selection are covered as well as the report,
+    /// since anonymize acts on each.
     ///
     /// Changes when the report does, so take it again after
     /// applying a review.
@@ -192,6 +209,7 @@ impl Audit {
     pub fn digest(&self) -> AuditHash {
         AuditHash::of_fields([
             self.report.digest().as_bytes().to_vec(),
+            self.source.as_bytes().to_vec(),
             json(&self.context),
             json(&self.recognition),
             json(&self.codec),

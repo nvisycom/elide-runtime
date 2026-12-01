@@ -64,6 +64,8 @@
 //! [`Table`]: crate::policy::RuleDispatch::Table
 
 mod catalog;
+pub mod context;
+pub mod digest;
 pub mod modality;
 pub mod policy;
 pub mod recognition;

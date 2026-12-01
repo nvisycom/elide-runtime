@@ -14,7 +14,7 @@ use elide_schema::policy::Policy;
 use super::Engine;
 use super::report::has_documents;
 use crate::audit::{Analyzed, Audit};
-use crate::file::Document;
+use crate::file::{Document, Sha256};
 
 impl Engine {
     /// Analyze one document into an [`Audit`] and the enrichment
@@ -112,6 +112,7 @@ impl Engine {
     ) -> Result<Analyzed> {
         let correlation_id = document.correlation_id;
         let extension = document.extension.clone();
+        let source = Sha256::of(&document.bytes);
         let mut handle = self.decode(document, request.codec).await?;
         let pass = Pass {
             policies,
@@ -163,6 +164,7 @@ impl Engine {
         Ok(Analyzed {
             audit: Audit {
                 report,
+                source,
                 context: request.context.clone(),
                 recognition: request.recognition.clone(),
                 codec: request.codec,

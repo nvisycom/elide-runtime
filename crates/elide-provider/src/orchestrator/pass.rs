@@ -4,11 +4,11 @@ use elide::Result;
 use elide::entity::LabelCatalog;
 use elide::recognition::Scope;
 use elide_schema::compile_catalog;
+use elide_schema::context::DocumentContext;
 use elide_schema::policy::Policy;
 use elide_schema::recognition::Recognition;
 use uuid::Uuid;
 
-use super::DocumentContext;
 use super::validate::validate_scope_references;
 
 /// One pass over one document: the policies it applies, and what

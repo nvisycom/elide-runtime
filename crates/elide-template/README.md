@@ -41,7 +41,7 @@ Four regulatory postures across eleven shipped variants:
     last-four-only truncation (the stricter §3.5.1.1 posture
     required when a hashed copy of the same PAN coexists in the
     environment), HMAC-SHA-256, and HMAC-SHA-512. HMAC variants
-    require a key provider wired into the engine.
+    require a key supplied with each anonymize call.
   - **§3.3.1 Sensitive Authentication Data erasure.** SAV
     (CVV/CVC, track data, PIN blocks) is prohibited from storage
     after authorization: the correct posture is erasure, not

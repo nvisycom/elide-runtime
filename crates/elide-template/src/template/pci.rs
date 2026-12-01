@@ -97,16 +97,14 @@ pub enum PciDssPart {
 ///   joins or dedup need per-row identity across a PAN column.
 /// - HMAC preserves 1:1 uniqueness (same PAN → same digest),
 ///   enabling joins, dedup, and fraud-scoring on the digest. But
-///   the tenant owns a key the engine reads via
-///   [`Engine::with_key_provider`]; a leaked key permits offline
-///   PAN enumeration against the shipped digests.
+///   the tenant owns a key, supplied with each anonymize call; a
+///   leaked key permits offline PAN enumeration against the
+///   shipped digests.
 ///
 /// The two axes inside truncation and inside HMAC are narrower.
 ///
 /// Callers wanting more than one dispatched from one policy
 /// compose multiple templates.
-///
-/// [`Engine::with_key_provider`]: https://docs.rs/elide-pipeline/latest/elide_pipeline/struct.Engine.html
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -321,9 +319,9 @@ fn spec(render: PciPanRender) -> RenderSpec {
 
 const HMAC_POLICY_DESCRIPTION: &str = "Replace stored PAN with a keyed HMAC digest. Satisfies PCI DSS §3.5.1.1 (mandatory \
      2025-03-31), which requires hashes rendering PAN unreadable to be keyed cryptographic \
-     hashes of the entire PAN: an unkeyed digest no longer satisfies §3.5.1. Requires the \
-     engine to have a KeyProvider wired via `Engine::with_key_provider`. The key must stay \
-     secret; a leaked key permits offline PAN enumeration against the shipped hash.";
+     hashes of the entire PAN: an unkeyed digest no longer satisfies §3.5.1. Requires a key \
+     supplied with each anonymize call. The key must stay secret; a leaked key permits \
+     offline PAN enumeration against the shipped hash.";
 
 /// PCI DSS §3.3.1: erase stored Sensitive Authentication Data
 /// (SAV). Covers all three §3.3.1 categories: CVV/CVC

@@ -43,7 +43,6 @@ use crate::redaction::ModalityRedactions;
 ///
 /// [`Policy`]: super::Policy
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct PolicyRule {
     /// Stable identifier. UUIDv7 recommended. Every attachment a
     /// [`RuleDispatch::Table`] expands into shares this UUID, so
@@ -138,7 +137,7 @@ pub struct Attachment<'a> {
 /// or `{ "kind": "table", "operators": [...] }`. Every attachment
 /// a `Table` expands into shares the parent rule's identity.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RuleDispatch {
     /// One predicate, one action. Fires when the predicate holds
     /// on the candidate entity.
@@ -184,7 +183,6 @@ pub enum RuleDispatch {
 /// tuple so the wire JSON reads `{"label": "email", "action": {…}}`
 /// instead of a positional pair.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct LabelEntry {
     /// Label the entry matches on.
     pub label: LabelRef,

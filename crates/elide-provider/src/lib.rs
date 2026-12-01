@@ -61,6 +61,10 @@ pub use elide_deployment::Deployment;
 /// Re-exported so a caller naming the field's type does not need
 /// its own dependency on the PDF codec crate.
 pub use elide_pdf::primitive::RasterMode;
+/// What a caller asserts about a document, carried on
+/// [`RequestContext`]: re-exported so a caller building one does not
+/// need its own dependency on the schema crate.
+pub use elide_schema::context::DocumentContext;
 /// The vocabulary a request introduces, carried on
 /// [`RequestContext`], with the matcher types it is built from.
 ///
@@ -74,7 +78,5 @@ pub use self::detect::{
     ComponentSelection, Enrichers, LlmBackend, LlmSource, NerBackend, OcrBackend, Recognizers,
     SttBackend, UnauthenticatedProvider,
 };
-pub use self::orchestrator::{
-    CodecParams, DocumentContext, KeyConfig, Pass, Provider, RequestContext,
-};
+pub use self::orchestrator::{CodecParams, KeyConfig, Pass, Provider, RequestContext};
 pub use self::redact::hidden_content_policy;

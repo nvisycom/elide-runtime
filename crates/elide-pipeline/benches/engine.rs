@@ -18,10 +18,13 @@ use bytes::Bytes;
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use elide_pipeline::file::Document;
 use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::{Audit, Engine};
+use elide_pipeline::{AnonymizeRequest, Audit, Engine};
 use elide_schema::policy::Policy;
 use elide_template::PolicyTemplate;
 use tokio::runtime::{Builder, Runtime};
+
+/// Who runs every redaction here, as its certificate names them.
+const REDACTOR: &str = "redactor@example.com";
 
 /// PII-dense prose: every paragraph carries several labels a
 /// template scopes, so detection and redaction both have work to
@@ -99,7 +102,11 @@ fn engine(c: &mut Criterion) {
                     .audit;
                 black_box(
                     engine
-                        .anonymize(document(&bytes), &policies, audit, None)
+                        .anonymize(
+                            document(&bytes),
+                            audit,
+                            &AnonymizeRequest::new(&policies, REDACTOR),
+                        )
                         .await
                         .expect("anonymize"),
                 )

@@ -22,7 +22,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
 # Elide crates
-elide = { workspace = true, features = ["serde", "schema", "audio", "image", "tabular", "operator-datetime", "operator-sha2"] }
+elide = { workspace = true, features = ["schema", "audio", "image", "tabular", "operator-datetime", "operator-sha2"] }
 
 # Serialization
 serde = { workspace = true, features = ["derive"] }

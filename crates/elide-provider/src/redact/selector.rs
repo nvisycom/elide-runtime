@@ -46,17 +46,16 @@ use uuid::Uuid;
 /// selector compiles. Built once per policy at attach time; every
 /// rule inside that policy shares the same reference-counted copy.
 ///
-/// - `label_scope`: the [`LabelRef`]s the policy declares in its
-///   [`labels`] block. Every predicate filters by whether the
+/// - `label_scope`: the [`LabelRef`]s the policy declares across
+///   its [`scopes`]. Every predicate filters by whether the
 ///   candidate entity's label is in this set, so a policy that
 ///   lists only `email_address` never fires on a `phone_number`
 ///   another policy pulled into the request's recognition pass.
 /// - `scopes`: resolved scope name → labelset lookup, materialised
-///   from the policy's [`scopes`] once. A rule can only
-///   name a scope its own policy declared (validated separately
-///   in `pipeline::orchestrator::validate_scope_references`).
+///   from the policy's [`scopes`] once. A rule can only name a
+///   scope its own policy declared (validated separately in
+///   `orchestrator::validate::validate_scope_references`).
 ///
-/// [`label_scope`]: elide_schema::policy::Policy::label_scope
 /// [`scopes`]: elide_schema::policy::Policy::scopes
 #[derive(Clone)]
 pub(in crate::redact) struct PolicyContext {

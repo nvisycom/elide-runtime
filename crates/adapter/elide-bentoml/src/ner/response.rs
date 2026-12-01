@@ -12,14 +12,14 @@ impl WireNerResponse {
     pub(super) fn decode_request(
         self,
         model: ModelId,
-        request: &NerRequest<'_>,
+        request: &NerRequest,
     ) -> Result<NerResponse, BentoError> {
         let english = LanguageTag::english();
-        let language = request.language.unwrap_or(&english);
-        let labels = request.labels.ok_or_else(|| {
+        let language = request.language.as_ref().unwrap_or(&english);
+        let labels = request.labels.as_deref().ok_or_else(|| {
             BentoError::Protocol("NER response requires the request's label schema".into())
         })?;
-        let mut response = self.decode(model, request.text)?;
+        let mut response = self.decode(model, &request.text)?;
         for span in &mut response.spans {
             let label = labels
                 .iter()
@@ -113,9 +113,9 @@ mod tests {
         for language in [None, Some(LanguageTag::english())] {
             let labels = [Label::new("person_name", "person name")];
             let request = NerRequest {
-                text: "Ada",
-                labels: Some(&labels),
-                language: language.as_ref(),
+                text: "Ada".into(),
+                labels: Some(labels.clone().into()),
+                language: language.clone(),
                 correlation_id: None,
             };
             let wire: WireNerResponse = serde_json::from_str(
@@ -129,9 +129,9 @@ mod tests {
         let labels = [Label::new("person_name", "person name")
             .with_localization(language.clone(), LabelLocale::new("osoba"))];
         let request = NerRequest {
-            text: "Ada",
-            labels: Some(&labels),
-            language: Some(&language),
+            text: "Ada".into(),
+            labels: Some(labels.clone().into()),
+            language: Some(language.clone()),
             correlation_id: None,
         };
         let wire: WireNerResponse = serde_json::from_str(

@@ -20,6 +20,7 @@
 //! Each format is self-contained in its own module behind its own
 //! feature, so a caller who wants only one pays for only one.
 
+#[cfg(any(feature = "json", feature = "csv"))]
 use elide::{Error, ErrorKind};
 
 #[cfg(feature = "csv")]
@@ -39,6 +40,7 @@ pub use self::json::ExportJson;
 ///
 /// Shared by both formats so a caller matches one error kind
 /// whichever they used.
+#[cfg(any(feature = "json", feature = "csv"))]
 pub(crate) fn export_failed(format: &str, err: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorKind::Processing,

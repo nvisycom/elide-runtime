@@ -10,7 +10,7 @@
 //! reads a report without reaching past this crate.
 //!
 //! [`Audit`]: crate::Audit
-//! [`Report`]: elide::Report
+//! [`Report`]: elide::report::Report
 
 pub use elide::audit::recognition::{ModelId, PatternRule};
 pub use elide::audit::redaction::RuleMatch;

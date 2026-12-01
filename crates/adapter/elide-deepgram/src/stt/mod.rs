@@ -6,7 +6,6 @@
 mod request;
 mod response;
 
-use async_trait::async_trait;
 use deepgram::Deepgram;
 use deepgram::common::audio_source::AudioSource;
 use deepgram::common::options::Model;
@@ -114,16 +113,19 @@ impl DeepgramStt {
     }
 }
 
-#[async_trait]
 impl Backend for DeepgramStt {
-    type Request<'a> = SttRequest<'a>;
+    type Request = SttRequest;
     type Response = SttResponse;
 
-    async fn call(&self, request: SttRequest<'_>) -> Result<SttResponse> {
+    async fn call(&self, request: Self::Request) -> Result<SttResponse> {
         let options = self::request::options(
             &self.model,
             self.diarize,
-            request.language.map(ToString::to_string).as_deref(),
+            request
+                .language
+                .as_ref()
+                .map(ToString::to_string)
+                .as_deref(),
         );
         // Synchronous REST: one call returns the transcript, which is what
         // the `Backend` contract's single await wants.

@@ -26,7 +26,8 @@ mod validate;
 use std::sync::Arc;
 
 use elide::codec::FormatRegistry;
-use elide::{Error, ErrorKind, Orchestrator, Report, Result};
+use elide::report::Report;
+use elide::{Error, ErrorKind, Orchestrator, Result};
 use elide_deployment::Deployment;
 use elide_review::HiddenContentPlan;
 use elide_schema::compile_catalog;

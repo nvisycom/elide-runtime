@@ -25,7 +25,7 @@ impl Engine {
     /// trail ending in the redaction that ran on it. To anonymize
     /// again, restore the stored audit.
     ///
-    /// [`AppliedReport`]: elide::AppliedReport
+    /// [`AppliedReport`]: elide::report::AppliedReport
     ///
     /// The label catalog is re-derived on every call, from two
     /// sources. `policies` bring the scopes and the rules, so

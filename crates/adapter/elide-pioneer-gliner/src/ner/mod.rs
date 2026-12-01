@@ -8,7 +8,6 @@ mod response;
 
 use std::fmt;
 
-use async_trait::async_trait;
 use elide_core::Result;
 use elide_core::audit::recognition::ModelId;
 use elide_core::backend::Backend;
@@ -132,12 +131,11 @@ impl PioneerNer {
     }
 }
 
-#[async_trait]
 impl Backend for PioneerNer {
-    type Request<'a> = NerRequest<'a>;
+    type Request = NerRequest;
     type Response = NerResponse;
 
-    async fn call(&self, request: NerRequest<'_>) -> Result<NerResponse> {
+    async fn call(&self, request: Self::Request) -> Result<NerResponse> {
         // Zero-shot: the labels arrive per call. Without them there is no
         // schema to send, and Pioneer's route requires one.
         //
@@ -146,9 +144,10 @@ impl Backend for PioneerNer {
         // better than "EMAIL_ADDRESS". Pioneer's schema is a list of bare
         // names, so the description elide can carry has nowhere to go.
         let english = LanguageTag::english();
-        let language = request.language.unwrap_or(&english);
+        let language = request.language.as_ref().unwrap_or(&english);
         let labels: Vec<String> = request
             .labels
+            .as_deref()
             .unwrap_or_default()
             .iter()
             .map(|label| label.name(language).to_owned())
@@ -157,7 +156,7 @@ impl Backend for PioneerNer {
             return Ok(NerResponse::new(ModelId::new(MODEL_ID), Vec::new()));
         }
 
-        let body = WireRequest::new(request.text, labels, self.threshold, self.zero_retention);
+        let body = WireRequest::new(&request.text, labels, self.threshold, self.zero_retention);
         let response = self
             .http
             .post(format!("{}/{ROUTE}", self.base_url))
@@ -184,7 +183,7 @@ impl Backend for PioneerNer {
             PioneerError::Protocol(format!("could not decode the response body: {err}"))
         })?;
 
-        Ok(wire.decode(request.text))
+        Ok(wire.decode(&request.text))
     }
 }
 

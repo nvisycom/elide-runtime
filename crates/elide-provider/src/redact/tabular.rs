@@ -20,14 +20,10 @@ use super::operator::text::{TextOperatorContext, compile_and_attach};
 use super::target::{Target, attach_policies};
 
 /// Attach every tabular-applicable rule from `policies` onto an
-/// already-constructed anonymizer. Takes an iterator so the
-/// apply pipeline can pre-filter by [`Policy::when`]
-/// without cloning.
-///
-/// [`Policy::when`]: elide_schema::policy::Policy::when
-pub(crate) fn attach_policies_tabular<'a>(
+/// already-constructed anonymizer.
+pub(crate) fn attach_policies_tabular(
     anonymizer: Anonymizer<Tabular>,
-    policies: impl Iterator<Item = &'a Policy> + Clone,
+    policies: &[Policy],
     ctx: &TextOperatorContext,
 ) -> Result<Anonymizer<Tabular>> {
     attach_policies(anonymizer, policies, |target, redactions| {

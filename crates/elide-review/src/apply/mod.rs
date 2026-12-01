@@ -25,7 +25,7 @@
 //! re-resolves operators from live policy at apply time.
 //!
 //! [`EditSet`]: super::EditSet
-//! [`Review`]: elide::Review
+//! [`Review`]: elide::review::Review
 
 mod hidden;
 
@@ -35,7 +35,9 @@ use elide::modality::image::Image;
 use elide::modality::tabular::Tabular;
 use elide::modality::text::Text;
 use elide::redaction::Attribution;
-use elide::{Orchestrator, PartId, Report, Review, ReviewPart};
+use elide::report::Report;
+use elide::review::{Review, ReviewPart};
+use elide::{Orchestrator, PartId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;

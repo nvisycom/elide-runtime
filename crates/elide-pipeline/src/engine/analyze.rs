@@ -6,7 +6,8 @@
 //! re-run — so they share one driver rather than two that can
 //! drift.
 
-use elide::{AnalyzedDocument, ArtifactSet, Error, ErrorKind, Result};
+use elide::report::{AnalyzedDocument, Artifacts};
+use elide::{Error, ErrorKind, Result};
 use elide_provider::{Pass, RequestContext};
 use elide_schema::policy::Policy;
 
@@ -21,10 +22,10 @@ impl Engine {
     ///
     /// Decodes `document`, drives [`Orchestrator::analyze`], and
     /// returns an [`Analyzed`]: the audit over the report it
-    /// produced — every document *and* every part nested in one (DOCX
-    /// embedded images, archive members, ...) — with the
+    /// produced — every document *and* every part nested in one
+    /// (DOCX embedded images, archive members, ...) — with the
     /// request settings anonymize replays, plus the
-    /// [`ArtifactSet`] the pass extracted. The artifacts stay off
+    /// [`Artifacts`] the pass extracted. The artifacts stay off
     /// the audit because they carry document content; see
     /// [`Analyzed`].
     ///
@@ -66,7 +67,7 @@ impl Engine {
         // A first pass is a re-run seeded with nothing: every group
         // enriches from scratch. Sharing the driver keeps the two
         // entry points from drifting.
-        self.drive(document, policies, request, &ArtifactSet::new())
+        self.drive(document, policies, request, &Artifacts::new())
             .await
     }
 
@@ -93,7 +94,7 @@ impl Engine {
         document: Document,
         policies: &[Policy],
         request: &RequestContext,
-        prior: &ArtifactSet,
+        prior: &Artifacts,
     ) -> Result<Analyzed> {
         self.drive(document, policies, request, prior).await
     }
@@ -107,7 +108,7 @@ impl Engine {
         document: Document,
         policies: &[Policy],
         request: &RequestContext,
-        prior: &ArtifactSet,
+        prior: &Artifacts,
     ) -> Result<Analyzed> {
         let correlation_id = document.correlation_id;
         let extension = document.extension.clone();

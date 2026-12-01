@@ -123,7 +123,7 @@ impl BentoOcr {
     /// [`OcrResponse`]s.
     async fn post_recognize(
         &self,
-        requests: &[OcrRequest<'_>],
+        requests: &[OcrRequest],
     ) -> Result<Vec<OcrResponse>, BentoError> {
         let body: Vec<WireOcrRequest> = requests
             .iter()
@@ -162,12 +162,11 @@ impl BentoOcr {
     }
 }
 
-#[async_trait::async_trait]
 impl Backend for BentoOcr {
-    type Request<'a> = OcrRequest<'a>;
+    type Request = OcrRequest;
     type Response = OcrResponse;
 
-    async fn call(&self, request: OcrRequest<'_>) -> Result<OcrResponse> {
+    async fn call(&self, request: Self::Request) -> Result<OcrResponse> {
         // One request in, so exactly one response out. `pop` alone would
         // take the last of a longer list and hide the contract violation.
         let responses = self.post_recognize(&[request]).await?;
@@ -191,7 +190,7 @@ impl Backend for BentoOcr {
     /// inside the service's request timeout, so a caller coalescing a whole
     /// document wraps this in `elide::backend::limit::BatchChunked` to
     /// spread it over several requests.
-    async fn call_batch(&self, requests: Vec<OcrRequest<'_>>) -> Result<Vec<OcrResponse>> {
+    async fn call_batch(&self, requests: Vec<OcrRequest>) -> Result<Vec<OcrResponse>> {
         if requests.is_empty() {
             return Ok(Vec::new());
         }

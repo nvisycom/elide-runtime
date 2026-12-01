@@ -34,9 +34,5 @@ serde_json = { workspace = true, features = ["std"] }
 # Derive macros and error handling
 thiserror = { workspace = true, features = [] }
 
-
-# Async runtime and parallelism
-async-trait = { workspace = true, features = [] }
-
 # HTTP: Pioneer publishes no Rust SDK.
 reqwest = { workspace = true }

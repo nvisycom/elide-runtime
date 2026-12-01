@@ -616,11 +616,12 @@ async fn unhandled_reaches_into_container_parts() {
     // A DOCX's embedded image is exactly where a text-only policy
     // leaves something behind, so reading the body alone would miss
     // the case this method exists for.
+    use elide::PartId;
     use elide::audit::recognition::{Pattern, PatternRule};
     use elide::entity::{Entity, LabelRef};
     use elide::modality::text::{Text, TextLocation};
     use elide::primitive::{ComponentId, Confidence};
-    use elide::{PartId, Report};
+    use elide::report::Report;
     use elide_provider::{CodecParams, DocumentContext};
 
     let detection = |label: &str| {

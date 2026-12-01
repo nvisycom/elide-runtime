@@ -4,7 +4,6 @@
 
 mod response;
 
-use async_trait::async_trait;
 use elide_core::Result;
 use elide_core::backend::Backend;
 use elide_image::ocr::{OcrRequest, OcrResponse};
@@ -32,12 +31,11 @@ impl DocumentAiOcr {
     }
 }
 
-#[async_trait]
 impl Backend for DocumentAiOcr {
-    type Request<'a> = OcrRequest<'a>;
+    type Request = OcrRequest;
     type Response = OcrResponse;
 
-    async fn call(&self, request: OcrRequest<'_>) -> Result<OcrResponse> {
+    async fn call(&self, request: Self::Request) -> Result<OcrResponse> {
         // Document AI dispatches on the MIME type and answers
         // `INVALID_ARGUMENT` for one outside its supported list, so the
         // format the caller resolved at ingestion is named explicitly

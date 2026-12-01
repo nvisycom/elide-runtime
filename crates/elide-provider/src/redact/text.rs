@@ -11,14 +11,10 @@ use super::operator::text::{TextOperatorContext, compile_and_attach};
 use super::target::{Target, attach_policies};
 
 /// Attach every text-applicable rule from `policies` onto an
-/// already-constructed anonymizer. Takes an iterator (not a slice)
-/// so callers can pre-filter by [`Policy::when`] without
-/// cloning the policy set.
-///
-/// [`Policy::when`]: elide_schema::policy::Policy::when
-pub(crate) fn attach_policies_text<'a>(
+/// already-constructed anonymizer.
+pub(crate) fn attach_policies_text(
     anonymizer: Anonymizer<Text>,
-    policies: impl Iterator<Item = &'a Policy> + Clone,
+    policies: &[Policy],
     ctx: &TextOperatorContext,
 ) -> Result<Anonymizer<Text>> {
     attach_policies(anonymizer, policies, |target, redactions| {

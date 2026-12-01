@@ -19,7 +19,7 @@
 //! [`ComponentSelection`]: crate::component::ComponentSelection
 //! - [`AttachTo`] tags one such modality.
 //!
-//! [`Component`]: crate::Component
+//! [`Component`]: crate::component::Component
 //!
 //! [`elide::recognition::llm::provider::Provider`]: https://docs.rs/elide-llm/latest/elide_llm/provider/enum.Provider.html
 

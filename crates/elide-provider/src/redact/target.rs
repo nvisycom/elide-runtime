@@ -1,7 +1,7 @@
 //! Modality-generic dispatch machinery for
 //! [`elide_schema::policy::Policy`] compilation.
 //!
-//! Two files:
+//! Two modules:
 //!
 //! - [`dispatch`]: the modality-generic outer loop that walks
 //!   `&[Policy]` in precedence order, per-rule dispatches through
@@ -13,10 +13,12 @@
 //!   [`Predicate`] to an elide selector.
 //!
 //! Nothing modality-specific lives here. The per-modality entry
-//! files ([`super::text`] etc.) pass their [`operator::Op`]
+//! files ([`super::text`] etc.) pass their [`operator`]
 //! builders in as callbacks.
 //!
+//! [`dispatch`]: super::dispatch
+//! [`operator`]: super::operator
 //! [`Predicate`]: elide_schema::policy::Predicate
-//! [`operator::Op`]: super::operator
+//! [`selector`]: super::selector
 
 pub(in crate::redact) use super::dispatch::{Target, attach_policies};

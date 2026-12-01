@@ -9,8 +9,9 @@
 
 use std::collections::HashMap;
 
+use elide::PartId;
 use elide::modality::Modality;
-use elide::{PartId, Parts, Report};
+use elide::report::{Parts, Report};
 use uuid::Uuid;
 
 /// One hidden-content item: its entity id, and the part and modality

@@ -23,9 +23,10 @@
 //!
 //! The rest is what the verbs lean on, one subject per module:
 //! [`decode`](mod@decode) resolves bytes and a codec into
-//! addressable content, [`report`](mod@report) holds the probes
-//! both verbs refuse on and the closing re-encode, and
-//! [`wire`](mod@wire) reads an [`Audit`] back from serialized form.
+//! addressable content, and [`report`](mod@report) holds the
+//! probes both verbs refuse on and the closing re-encode.
+//! Reading an [`Audit`] back from serialized form is
+//! [`Audit::restore`], beside the type it rebuilds.
 //!
 //! ## What may change between the two calls
 //!
@@ -46,6 +47,7 @@
 //!
 //! [`Audit`]: crate::Audit
 //! [`Audit::context`]: crate::Audit::context
+//! [`Audit::restore`]: crate::Audit::restore
 //! [`Audit::recognition`]: crate::Audit::recognition
 //! [`FormatRegistry`]: elide::codec::FormatRegistry
 //! [`Orchestrator`]: elide::Orchestrator
@@ -64,9 +66,9 @@ use crate::audit::RegisteredComponents;
 
 /// Cheaply-cloneable pipeline adapter over [`elide`].
 ///
-/// Wraps a [`Provider`](elide_provider::Provider) — the codec
-/// registry and the deployment's recognizer and enricher lineups —
-/// with the two verbs that run documents through it.
+/// Wraps a [`Provider`] — the codec registry and the deployment's
+/// recognizer and enricher lineups — with the two verbs that run
+/// documents through it.
 #[derive(Clone)]
 pub struct Engine {
     provider: Provider,
@@ -75,10 +77,10 @@ pub struct Engine {
 impl Engine {
     /// An engine over `provider`'s configuration.
     ///
-    /// A [`Provider`](elide_provider::Provider) holds what a
-    /// deployment decides once; an engine adds the verbs that run
-    /// documents through it. One provider can back many engines,
-    /// and cloning either is cheap.
+    /// A [`Provider`] holds what a deployment decides once; an
+    /// engine adds the verbs that run documents through it. One
+    /// provider can back many engines, and cloning either is
+    /// cheap.
     #[must_use]
     pub fn new(provider: Provider) -> Self {
         Self { provider }

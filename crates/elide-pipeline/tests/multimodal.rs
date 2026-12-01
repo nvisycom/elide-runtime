@@ -13,12 +13,13 @@ use bytes::Bytes;
 use elide::entity::LabelRef;
 use elide::modality::image::Image;
 use elide::modality::text::Text;
-use elide::{ErrorKind, PartId, Report};
+use elide::report::Report;
+use elide::{ErrorKind, PartId};
 use elide_pipeline::file::Document;
 use elide_pipeline::provider::{
     CodecParams, Deployment, DocumentContext, OcrBackend, Provider, RequestContext,
 };
-use elide_pipeline::{Audit, Engine, Restorer};
+use elide_pipeline::{Audit, Engine, Schema};
 use elide_schema::policy::{LabelScope, Policy};
 use elide_schema::redaction::ModalityRedactions;
 use support::SoleDocument;
@@ -326,9 +327,9 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
 
 /// Artifacts ride beside the audit, not on it: an image body's OCR
 /// enrichment reaches the caller through [`Analyzed::artifacts`],
-/// survives a JSON round trip through `Restorer::restore`,
-/// and seeds `re_analyze` — while the serialized audit itself carries
-/// no document content.
+/// survives a JSON round trip through `Schema::restore`, and seeds
+/// `re_analyze` — while the serialized audit itself carries no
+/// document content.
 #[tokio::test]
 async fn artifacts_round_trip_beside_the_audit_and_seed_a_re_run() {
     let engine = engine();
@@ -349,8 +350,8 @@ async fn artifacts_round_trip_beside_the_audit_and_seed_a_re_run() {
     // The artifacts serialize separately and rebuild through the engine.
     let json = serde_json::to_string(&analyzed.artifacts).expect("artifacts serialize");
     let mut de = serde_json::Deserializer::from_str(&json);
-    let restored = Restorer::builtin()
-        .restore(&analyzed.artifacts.digest(), &mut de)
+    let restored = Schema::builtin()
+        .read(&analyzed.artifacts.digest(), &mut de)
         .expect("artifacts rebuild from the wire");
 
     // The restored set seeds a re-run, which detects as the first pass did.

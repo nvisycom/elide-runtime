@@ -8,17 +8,14 @@ use super::wire::OcrRequest as WireOcrRequest;
 use crate::error::BentoError;
 
 impl WireOcrRequest {
-    pub(super) fn from_request(
-        request: &OcrRequest<'_>,
-        threshold: f32,
-    ) -> Result<Self, BentoError> {
+    pub(super) fn from_request(request: &OcrRequest, threshold: f32) -> Result<Self, BentoError> {
         if !(0.0..=1.0).contains(&threshold) {
             return Err(BentoError::Protocol(
                 "OCR threshold must be in [0, 1]".into(),
             ));
         }
         Ok(Self {
-            image: BASE64.encode(request.image),
+            image: BASE64.encode(&request.image),
             confidence_threshold: Some(f64::from(threshold)),
         })
     }
@@ -42,7 +39,7 @@ mod tests {
             let payload = &case["request"]["requests"][0];
             let bytes = BASE64.decode(payload["image"].as_str().unwrap()).unwrap();
             let request = OcrRequest {
-                image: &bytes,
+                image: bytes.clone().into(),
                 format: ImageFormat::Png,
                 dimensions: Dimensions::new(100, 50),
                 language: None,

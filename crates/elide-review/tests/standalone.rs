@@ -5,6 +5,7 @@
 //! No engine, no provider, no pipeline — if this file compiles, the
 //! crate stands on its own.
 
+use elide::PartId;
 use elide::audit::recognition::{Pattern, PatternRule};
 use elide::audit::review::ManualIntent;
 use elide::audit::{Actor, AuditKind};
@@ -13,7 +14,7 @@ use elide::modality::image::{Image, ImageLocation};
 use elide::modality::text::{Text, TextLocation};
 use elide::primitive::{BoundingBox, ComponentId, Confidence, Point};
 use elide::redaction::Attribution;
-use elide::{PartId, Report};
+use elide::report::Report;
 use elide_review::{Add, Edit, EditError, EditSet, Retag, Suppress};
 use uuid::Uuid;
 

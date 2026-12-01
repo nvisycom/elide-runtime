@@ -2,16 +2,18 @@
 //!
 //! A serialized report tags each entity group with its modality
 //! *name*, so rebuilding one takes a name-to-type registry: elide's
-//! [`Restorer::builtin`], every modality it compiles in, which is
+//! [`Schema::builtin`], every modality it compiles in, which is
 //! also the registry its `Report` schema describes. The rest of an
 //! audit is plain data.
 //!
-//! An [`ArtifactSet`](elide::ArtifactSet) persisted beside an audit
-//! reads back through the same registry directly:
-//! `Restorer::builtin().restore(&expected, deserializer)`.
+//! [`Artifacts`](elide::report::Artifacts) persisted beside an audit
+//! read back through the same registry directly:
+//! `Schema::builtin().read(&expected, deserializer)`.
 
 use elide::audit::AuditHash;
-use elide::{Error, ErrorKind, Report, Restorer, Result};
+use elide::report::Report;
+use elide::schema::Schema;
+use elide::{Error, ErrorKind, Result};
 use elide_provider::{CodecParams, ComponentSelection, DocumentContext};
 use elide_schema::recognition::Recognition;
 use serde::Deserialize;
@@ -49,7 +51,7 @@ impl Audit {
         // The report is the one part that needs the registry. Its
         // own digest is not checked here: the audit's covers it,
         // with the rest of the audit beside it.
-        let report: Report = Restorer::builtin().restore_unchecked(wire.report)?;
+        let report: Report = Schema::builtin().read_unchecked(wire.report)?;
 
         let audit = Self {
             report,
@@ -74,7 +76,7 @@ impl Audit {
 /// Mirrors `Audit`'s field names so one serialized form reads back
 /// through both. The report cannot be deserialized here — it needs
 /// a modality registry — so it is buffered and handed to a
-/// [`Restorer`] afterwards.
+/// [`Schema`] afterwards.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AuditWire {

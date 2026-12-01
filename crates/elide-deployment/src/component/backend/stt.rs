@@ -17,7 +17,8 @@
 //!   self-hosted BentoML service, or Deepgram's hosted API under
 //!   the `deepgram` feature.
 //!
-//! [`Enrichers`]: super::Enrichers
+//! [`Component<SttBackend>`]: crate::component::Component
+//! [`Enrichers`]: crate::component::Enrichers
 
 use std::fmt;
 

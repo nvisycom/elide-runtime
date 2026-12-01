@@ -30,9 +30,5 @@ elide-image = { workspace = true, features = ["ocr"] }
 # Derive macros and error handling
 thiserror = { workspace = true, features = [] }
 
-
-# Async runtime and parallelism
-async-trait = { workspace = true, features = [] }
-
 # OCR provider
 aws-sdk-textract = { workspace = true }

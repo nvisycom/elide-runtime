@@ -18,10 +18,10 @@ async fn stt_roundtrip_decodes_audio_and_preserves_milliseconds_and_words() {
     let server = Server::start("stt").await;
     let backend = BentoStt::new(&server.url, "e2e/stt").unwrap();
     let language: LanguageTag = "pl".parse().unwrap();
-    let request = |audio| SttRequest {
-        audio,
+    let request = |audio: &[u8]| SttRequest {
+        audio: audio.to_vec().into(),
         format: AudioFormat::Wav,
-        language: Some(&language),
+        language: Some(language.clone()),
         correlation_id: None,
     };
     let audio = wav_ramp(1);

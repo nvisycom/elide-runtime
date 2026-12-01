@@ -1,10 +1,11 @@
 //! Per-enricher compile helpers: language, OCR, STT.
 //!
-//! Symmetric with [`super::recognizers`]. Enrichers run before
-//! recognition and stamp side-channel data (language hint,
-//! OCR'd text layout, audio transcript segments) onto the
-//! per-request context so downstream recognizers pick it up
-//! transparently.
+//! Symmetric with the recognizer helpers ([`super::ner`],
+//! [`super::pattern`], [`super::llm`], [`super::custom`]).
+//! Enrichers run before recognition and stamp side-channel data
+//! (language hint, OCR'd text layout, audio transcript segments)
+//! onto the per-request context so downstream recognizers pick it
+//! up transparently.
 //!
 //! Each enricher is at-most-one per analyzer.
 

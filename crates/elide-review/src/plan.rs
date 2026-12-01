@@ -36,6 +36,7 @@ use std::any::Any;
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use elide::PartId;
 use elide::audit::AuditKind;
 use elide::audit::review::ManualIntent;
 use elide::entity::{Entity, LabelCatalog};
@@ -43,7 +44,7 @@ use elide::modality::metadata::MetadataLocation;
 use elide::modality::{Modality, ModalityLocation, Overlap};
 use elide::redaction::operators::{Keep, Remove};
 use elide::redaction::{Attribution, HiddenContentKind, Operator, Rule};
-use elide::{PartId, Report};
+use elide::report::Report;
 use schemars::JsonSchema;
 use serde::Serialize;
 use uuid::Uuid;

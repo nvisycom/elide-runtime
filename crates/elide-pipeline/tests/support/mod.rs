@@ -1,7 +1,8 @@
 //! Helpers shared by the pipeline's integration tests.
 
 use elide::modality::Modality;
-use elide::{AppliedReport, Error, Part, Parts, Report, Result};
+use elide::report::{AppliedReport, Part, Parts, Report};
+use elide::{Error, Result};
 
 /// Reading the one document a single-document report holds.
 pub trait SoleDocument {

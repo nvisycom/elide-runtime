@@ -72,7 +72,7 @@ pub mod error {
 #[doc = "    },"]
 #[doc = "    \"text\": {"]
 #[doc = "      \"title\": \"Text\","]
-#[doc = "      \"description\": \"The matched substring, text[start:end].\","]
+#[doc = "      \"description\": \"The matched substring, `text[start:end]`.\","]
 #[doc = "      \"type\": \"string\""]
 #[doc = "    }"]
 #[doc = "  }"]
@@ -88,7 +88,7 @@ pub struct Entity {
     pub score: f64,
     #[doc = "Character offset, inclusive."]
     pub start: u64,
-    #[doc = "The matched substring, text[start:end]."]
+    #[doc = "The matched substring, `text[start:end]`."]
     pub text: ::std::string::String,
 }
 impl ::std::convert::From<&Entity> for Entity {

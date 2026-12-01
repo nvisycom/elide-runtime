@@ -22,7 +22,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
 # Elide crates
-elide = { workspace = true, features = ["serde", "operator-datetime", "operator-sha2"] }
+elide = { workspace = true, features = ["operator-datetime", "operator-sha2"] }
 
 # Internal crates
 elide-schema = { workspace = true }

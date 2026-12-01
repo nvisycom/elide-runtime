@@ -11,7 +11,8 @@
 
 use bytes::Bytes;
 use elide::codec::Document as CodecDocument;
-use elide::{Error, ErrorKind, Report, Result};
+use elide::report::Report;
+use elide::{Error, ErrorKind, Result};
 
 /// Whether `report` describes any document at all.
 ///

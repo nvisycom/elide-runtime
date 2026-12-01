@@ -51,8 +51,8 @@ mod pattern;
 /// parses straight into [`Recognizers`] and [`Enrichers`], and a
 /// schema can be generated for whatever writes them. Nothing in
 /// this module compiles anything — turning a lineup into an
-/// analyzer is [`analyzers`](super::analyzers), which
-/// needs the elide runtime and stays out of the config vocabulary.
+/// analyzer is [`analyzers`], which needs the elide runtime and
+/// stays out of the config vocabulary.
 pub mod config {
     pub use elide_deployment::component::{
         AttachTo, AuthenticatedProvider, Availability, Backend, Component, ComponentKeys,
@@ -99,9 +99,10 @@ use crate::request::Compile;
 ///
 /// # Errors
 ///
-/// Returns [`Configuration`](ErrorKind::Configuration) if a backend
-/// cannot be built from its config, or if an enricher lineup names
-/// more than one entry — elide attaches at most one per analyzer.
+/// Returns [`Configuration`](elide::ErrorKind::Configuration) if a
+/// backend cannot be built from its config, or if an enricher
+/// lineup names more than one entry — elide attaches at most one
+/// per analyzer.
 pub(crate) fn analyzers(
     provider: &ProviderInner,
     recognition: &[Recognition],

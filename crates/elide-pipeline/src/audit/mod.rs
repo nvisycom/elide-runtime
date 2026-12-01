@@ -32,7 +32,7 @@ mod restore;
 
 use elide::audit::AuditHash;
 use elide::modality::Modality;
-use elide::{AppliedReport, ArtifactSet, Report};
+use elide::report::{AppliedReport, Artifacts, Report};
 use elide_provider::{CodecParams, ComponentSelection, DocumentContext};
 use elide_schema::recognition::Recognition;
 use schemars::JsonSchema;
@@ -48,7 +48,7 @@ use crate::file::Document;
 /// The two are separate because they are governed differently. An
 /// [`Audit`] is references and decisions — entity locations plus
 /// their provenance — and carries no content of its own, so it is
-/// safe to hand around, log, and export. An [`ArtifactSet`] is the
+/// safe to hand around, log, and export. [`Artifacts`] are the
 /// opposite: an OCR layout or a transcript *is* the source text,
 /// so a recording's transcript is as sensitive as the recording.
 /// Keeping it out of the audit means serializing an audit can
@@ -70,7 +70,7 @@ pub struct Analyzed {
     ///
     /// Carries document content: govern it as you would the
     /// document itself.
-    pub artifacts: ArtifactSet,
+    pub artifacts: Artifacts,
 }
 
 /// What [`Engine::anonymize`] produced: the redacted document and
@@ -81,7 +81,7 @@ pub struct Analyzed {
 /// reviewed or applied again. Read a redaction certificate from it
 /// with [`AppliedReport::certificate`], keep its
 /// [`digest`](AppliedReport::digest), and read a stored one back
-/// with [`Restorer::restore`](elide::Restorer::restore).
+/// with [`Schema::read`](elide::schema::Schema::read).
 ///
 /// [`Engine::anonymize`]: crate::Engine::anonymize
 pub struct Anonymized {
@@ -119,7 +119,7 @@ pub struct Anonymized {
 /// required, so a generated client would reject responses this
 /// crate really emits.
 ///
-/// [`Report`]: elide::Report
+/// [`Report`]: elide::report::Report
 /// [`SchemaSettings::for_serialize`]: schemars::generate::SchemaSettings::for_serialize
 #[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -132,8 +132,8 @@ pub struct Audit {
     /// review: [`EditSet::apply`] records each reviewer decision on
     /// the entities it touches.
     ///
-    /// [`Report`]: elide::Report
-    /// [`Report::parts`]: elide::Report::parts
+    /// [`Report`]: elide::report::Report
+    /// [`Report::parts`]: elide::report::Report::parts
     /// [`EditSet::apply`]: crate::entity::EditSet::apply
     pub report: Report,
     /// What the caller asserted when this document was analyzed:
@@ -217,7 +217,8 @@ impl Audit {
     /// picks for every detection a policy covers; an entity a
     /// reviewer adds is picked only when anonymize runs, so it reads
     /// here until then. What passed through a finished anonymize is
-    /// the applied report's [certificate](elide::AppliedReport::certificate):
+    /// the applied report's
+    /// [certificate](elide::report::AppliedReport::certificate):
     /// each finding it discloses as [`Unmatched`].
     ///
     /// [`Selected`]: elide::audit::AuditKind::Selected

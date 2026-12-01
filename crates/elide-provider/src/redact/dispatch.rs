@@ -165,9 +165,9 @@ where
 /// redaction spec is absent or wrong-modality: those are no-ops
 /// at the per-modality dispatch boundary. Operator build errors
 /// propagate.
-pub(in crate::redact) fn attach_policies<'a, M, F>(
+pub(in crate::redact) fn attach_policies<M, F>(
     mut anonymizer: Anonymizer<M>,
-    policies: impl Iterator<Item = &'a Policy> + Clone,
+    policies: &[Policy],
     mut compile_one: F,
 ) -> Result<Anonymizer<M>>
 where
@@ -175,7 +175,7 @@ where
     F: FnMut(Target<'_, M>, &ModalityRedactions) -> Result<Anonymizer<M>>,
 {
     // Rules pass.
-    for policy in policies.clone() {
+    for policy in policies {
         let context = PolicyContext::from_policy(policy);
         for rule in &policy.rules {
             let attribution = policy.rule_attribution(rule);

@@ -40,7 +40,7 @@
 //! - `index` finds every hidden-content item, in part order.
 //! - `plan` decides which items a pass removes, and why.
 //!
-//! [`Report`]: elide::Report
+//! [`Report`]: elide::report::Report
 //! [`validate`]: EditSet::validate
 
 mod apply;

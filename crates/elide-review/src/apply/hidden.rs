@@ -14,7 +14,8 @@
 use std::collections::HashMap;
 
 use elide::modality::Modality;
-use elide::{Report, Review};
+use elide::report::Report;
+use elide::review::Review;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;

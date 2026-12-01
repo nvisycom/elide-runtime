@@ -10,11 +10,12 @@
 
 use std::collections::HashMap;
 
+use elide::PartId;
 use elide::modality::audio::Audio;
 use elide::modality::image::Image;
 use elide::modality::tabular::Tabular;
 use elide::modality::text::Text;
-use elide::{PartId, Report};
+use elide::report::Report;
 use elide_schema::modality::RedactableModality;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

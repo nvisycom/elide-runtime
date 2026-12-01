@@ -8,15 +8,13 @@
 //! -> elide operator` bridge once; per-modality entry files feed
 //! their [`Target`] here.
 //!
-//! Every arm returns an `Arc<dyn Operator<M> + Send + Sync +
-//! 'static>`: an [`Arc`] rather than a [`Box`] so the same
-//! handle can seed a [`Fake`] fallback as easily as it can
-//! attach on its own. Elide ships a blanket
-//! `impl<M, T: Operator<M> + ?Sized> Operator<M> for Arc<T>`
-//! (elide #160), so the shared handle is itself an operator and
-//! drops straight into [`Rule::label`]. That turns the wire →
-//! runtime bridge into a `match` returning one type: no
-//! per-variant enum, no fan-out of concrete
+//! Every arm returns an `Arc<dyn DynOperator<M>>`: an [`Arc`]
+//! rather than a [`Box`] so the same handle can seed a [`Fake`]
+//! fallback as easily as it can attach on its own. An
+//! `Arc<dyn DynOperator<M>>` is an [`Operator`] again, so the
+//! shared handle drops straight into [`Rule::label`]. That
+//! turns the wire → runtime bridge into a `match` returning one
+//! type: no per-variant enum, no fan-out of concrete
 //! `WithFallback<primary, fallback>` combinations at the source
 //! level.
 //!
@@ -34,7 +32,7 @@ use elide::redaction::operators::{
     PseudonymizeKey, Remove, Replace, Sha2Hash, Truncate, TryOperator, WithFallback,
 };
 use elide::redaction::vault::InMemoryVault;
-use elide::redaction::{Anonymizer, Operator};
+use elide::redaction::{Anonymizer, DynOperator, Operator};
 use elide::{Error, ErrorKind, Result};
 use elide_schema::redaction::{ClampBucket, TerminalFallback, TextRedaction};
 use uuid::Uuid;
@@ -118,15 +116,15 @@ impl TextOperatorContext {
 
 /// Type-erased shared handle to a modality-`M` operator.
 ///
-/// `Arc<dyn Operator<M>>`: [`Arc`] rather than [`Box`] so the
+/// `Arc<dyn DynOperator<M>>`: [`Arc`] rather than [`Box`] so the
 /// same handle can seed a [`Fake`] fallback and still attach as
-/// its own operator. Elide's blanket forward
-/// `impl<M, T: Operator<M> + ?Sized> Operator<M> for Arc<T>`
-/// (elide #160) makes the shared handle itself an operator, so
-/// it drops directly into [`Rule::label`] with no unwrap.
+/// its own operator. [`Operator`] returns `impl Future`, so it is
+/// not a trait object; [`DynOperator`] is its boxed-future form,
+/// and an `Arc` of one is an [`Operator`] again, so the shared
+/// handle drops directly into [`Rule::label`] with no unwrap.
 ///
 /// [`Rule::label`]: elide::redaction::Rule::label
-pub(in crate::redact) type SharedTextOp<M> = Arc<dyn Operator<M> + Send + Sync + 'static>;
+pub(in crate::redact) type SharedTextOp<M> = Arc<dyn DynOperator<M>>;
 
 /// Compile `spec` into a boxed operator and attach it to `target`.
 ///
@@ -311,7 +309,7 @@ fn build_mask(mask_char: char, keep_prefix: usize, keep_suffix: usize) -> Mask {
         .with_keep_suffix(keep_suffix)
 }
 
-/// Build an [`elide::Clamp`] from wire fields, validating the
+/// Build a [`Clamp`] from wire fields, validating the
 /// bucket/threshold pairing (a threshold without a bucket, or
 /// vice versa, is an author error).
 fn build_clamp(

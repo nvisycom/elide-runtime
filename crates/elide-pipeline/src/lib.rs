@@ -124,6 +124,7 @@ pub mod primitive {
 /// What a [`Certificate`] is read through: each document's
 /// withheld and disclosed findings, and why each was disclosed.
 pub use elide::certificate;
+pub use elide::certificate::Certificate;
 /// The encryption-key source a PCI-DSS posture requires, wired via
 /// `Engine::with_key_provider`.
 ///
@@ -137,20 +138,21 @@ pub use elide::redaction::operators::KeyProvider;
 ///
 /// [`Report`] is the reference half of an analysis — entities and
 /// their audit trails, no content — and rides on [`Audit::report`].
-/// [`ArtifactSet`] is the content half, the enrichment a pass
-/// extracted, and rides on [`Analyzed::artifacts`].
+/// [`Artifacts`] are the content half, the enrichment a pass
+/// extracted, and ride on [`Analyzed::artifacts`].
 /// [`AppliedReport`] is what anonymize redacted, on
 /// [`Anonymized::report`], and [`Certificate`] what it certifies.
 ///
-/// [`Restorer`] reads an artifact set or an applied report back
-/// from its serialized form:
-/// `Restorer::builtin().restore(&expected, deserializer)`.
+/// [`Schema`] reads artifacts or an applied report back from its
+/// serialized form:
+/// `Schema::builtin().read(&expected, deserializer)`.
 ///
 /// [`Audit::report`]: Audit::report
 /// [`Analyzed::artifacts`]: Analyzed::artifacts
 /// [`Anonymized::report`]: Anonymized::report
 #[doc(inline)]
-pub use elide::{AppliedReport, ArtifactSet, Certificate, Report, Restorer};
+pub use elide::report::{AppliedReport, Artifacts, Report};
+pub use elide::schema::Schema;
 pub use elide::{Error, ErrorKind, Result};
 
 /// Rendering an [`Audit`] into a transport format.

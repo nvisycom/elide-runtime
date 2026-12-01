@@ -25,7 +25,8 @@
 //! entity and suppressing it are both legitimate at once.
 //!
 //! Within one channel, two different answers are a contradiction
-//! rather than a refinement, so [`EditSet::validate`] rejects them
+//! rather than a refinement, so
+//! [`EditSet::validate`](crate::EditSet::validate) rejects them
 //! instead of letting one silently win. Composable pairs merge:
 //! two retags setting different fields become one, and a repeated
 //! suppress is a duplicate rather than a conflict.

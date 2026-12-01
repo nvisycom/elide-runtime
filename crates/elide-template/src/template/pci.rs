@@ -377,7 +377,7 @@ fn sav_template() -> Template {
 
 #[cfg(test)]
 mod tests {
-    use elide::entity::audit::Attribution;
+    use elide::redaction::Attribution;
 
     use super::*;
 

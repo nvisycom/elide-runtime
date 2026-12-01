@@ -23,10 +23,10 @@ async fn ner_roundtrip_preserves_canonical_labels_unicode_and_batch_order() {
     let localized = [labels[0]
         .clone()
         .with_localization(polish.clone(), LabelLocale::new("osoba"))];
-    let request = |labels, language| NerRequest {
-        text: "Łódź Ada",
-        labels: Some(labels),
-        language,
+    let request = |labels: &[Label], language: Option<&LanguageTag>| NerRequest {
+        text: "Łódź Ada".into(),
+        labels: Some(labels.into()),
+        language: language.cloned(),
         correlation_id: None,
     };
     let response = backend.call(request(&labels, None)).await.unwrap();
@@ -59,8 +59,8 @@ async fn ner_roundtrip_preserves_canonical_labels_unicode_and_batch_order() {
     );
 
     let long = NerRequest {
-        text: "one two three four five six",
-        labels: Some(&labels),
+        text: "one two three four five six".into(),
+        labels: Some(labels.clone().into()),
         language: None,
         correlation_id: None,
     };
@@ -79,8 +79,8 @@ async fn ner_roundtrip_preserves_canonical_labels_unicode_and_batch_order() {
         Some(400)
     );
     let failure = NerRequest {
-        text: "model failure",
-        labels: Some(&labels),
+        text: "model failure".into(),
+        labels: Some(labels.clone().into()),
         language: None,
         correlation_id: None,
     };

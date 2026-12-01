@@ -11,7 +11,7 @@ use crate::error::BentoError;
 impl WireNerRequest {
     /// This schema-driven backend requires explicit, nonempty entity labels.
     pub(super) fn from_request(
-        request: &NerRequest<'_>,
+        request: &NerRequest,
         default_threshold: f32,
     ) -> Result<Self, BentoError> {
         if request.text.is_empty() {
@@ -22,7 +22,7 @@ impl WireNerRequest {
                 "NER threshold must be in [0, 1]".into(),
             ));
         }
-        let labels = request.labels.ok_or_else(|| {
+        let labels = request.labels.as_deref().ok_or_else(|| {
             BentoError::Protocol("schema-driven NER requires explicit entity labels".into())
         })?;
         if labels.is_empty() {
@@ -31,7 +31,7 @@ impl WireNerRequest {
             ));
         }
         let english = LanguageTag::english();
-        let language = request.language.unwrap_or(&english);
+        let language = request.language.as_ref().unwrap_or(&english);
         let mut seen = HashSet::new();
         let mut entities = Vec::with_capacity(labels.len());
         for label in labels {
@@ -49,7 +49,7 @@ impl WireNerRequest {
             });
         }
         Ok(Self {
-            text: super::wire::Text::try_from(request.text)
+            text: super::wire::Text::try_from(&*request.text)
                 .map_err(|error| BentoError::Protocol(error.to_string()))?,
             schema: Schema { entities },
             threshold: Some(f64::from(default_threshold)),
@@ -64,7 +64,7 @@ mod tests {
     #[test]
     fn missing_labels_are_rejected_locally() {
         let request = NerRequest {
-            text: "Ada",
+            text: "Ada".into(),
             labels: None,
             language: None,
             correlation_id: None,
@@ -107,8 +107,8 @@ mod contract_tests {
                 })
                 .collect();
             let domain = NerRequest {
-                text: &text,
-                labels: Some(&labels),
+                text: text.clone().into(),
+                labels: Some(labels.clone().into()),
                 language: None,
                 correlation_id: None,
             };
@@ -140,8 +140,8 @@ mod contract_tests {
             ("Ada", &labels, 1.1),
         ] {
             let request = NerRequest {
-                text,
-                labels: Some(labels),
+                text: text.into(),
+                labels: Some(labels.clone().into()),
                 language: None,
                 correlation_id: None,
             };

@@ -13,12 +13,12 @@ use elide_schema::redaction::AudioRedaction;
 
 use crate::redact::target::Target;
 
-/// Discriminated builder result so [`Target::attach_with`] can
-/// attach the right concrete operator type. Same reason as
-/// [`super::text::TextOp`]: [`Anonymizer::with_label`] takes
-/// `O: Operator<M> + 'static` by value.
+/// The operator an `AudioRedaction` names, attached by
+/// [`attach_to`](Self::attach_to).
 ///
-/// [`Anonymizer::with_label`]: elide::redaction::Anonymizer::with_label
+/// An enum rather than text's shared `Arc<dyn DynOperator<M>>`: no
+/// audio operator seeds another's fallback, so each spec maps to one
+/// concrete operator, attached by value with no boxing.
 pub(in crate::redact) enum AudioOp {
     Remove,
     Keep,

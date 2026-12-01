@@ -22,7 +22,7 @@
 //! [`fallback`]: super::Policy::fallback
 
 use elide::entity::LabelRef;
-use elide::entity::audit::Attribution;
+use elide::redaction::Attribution;
 use hipstr::HipStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

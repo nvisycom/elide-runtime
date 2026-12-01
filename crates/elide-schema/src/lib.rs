@@ -48,7 +48,7 @@
 //! [`Attribution`] so reviewers can trace any redaction back to
 //! the exact rule that fired.
 //!
-//! [`Attribution`]: elide::entity::audit::Attribution
+//! [`Attribution`]: elide::redaction::Attribution
 //! [`LabelEntry`]: crate::policy::LabelEntry
 //! [`LabelScope`]: crate::policy::LabelScope
 //! [`Policy`]: crate::policy::Policy

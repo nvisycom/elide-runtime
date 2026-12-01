@@ -16,7 +16,7 @@
 
 use std::collections::HashMap;
 
-use elide_core::entity::audit::ModelId;
+use elide_core::audit::recognition::ModelId;
 use elide_ner::backend::{NerResponse, NerSpan};
 use serde::Deserialize;
 

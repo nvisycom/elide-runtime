@@ -12,14 +12,9 @@ use super::target::{Target, attach_policies};
 
 /// Attach every image-applicable rule from `policies` onto an
 /// already-constructed anonymizer.
-///
-/// Takes an iterator so the apply pipeline can pre-filter by
-/// [`Policy::when`] without cloning.
-///
-/// [`Policy::when`]: elide_schema::policy::Policy::when
-pub(crate) fn attach_policies_image<'a>(
+pub(crate) fn attach_policies_image(
     anonymizer: Anonymizer<Image>,
-    policies: impl Iterator<Item = &'a Policy> + Clone,
+    policies: &[Policy],
 ) -> Result<Anonymizer<Image>> {
     attach_policies(anonymizer, policies, compile_one)
 }

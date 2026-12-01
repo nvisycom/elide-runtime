@@ -66,7 +66,7 @@ fn compile(c: &mut Criterion) {
     // An empty report: the hidden-content plan is worked out from it,
     // and with nothing flagged it costs nothing, so the bench still
     // measures compiling the policies.
-    let report = elide::Report::new();
+    let report = elide::report::Report::new();
 
     let mut group = c.benchmark_group("compile");
     for (name, policies) in templates() {

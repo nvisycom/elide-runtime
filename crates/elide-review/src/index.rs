@@ -9,8 +9,9 @@
 
 use std::collections::HashMap;
 
+use elide::PartId;
 use elide::modality::Modality;
-use elide::{PartId, Report};
+use elide::report::{Parts, Report};
 use uuid::Uuid;
 
 /// One hidden-content item: its entity id, and the part and modality
@@ -37,9 +38,10 @@ impl HiddenItems {
     /// Index the hidden-content items of `report`, in one walk.
     #[must_use]
     pub fn of(report: &Report) -> Self {
+        let parts = report.parts();
         let mut items = Vec::new();
-        for part in sorted_part_ids(report) {
-            elide_schema::each_modality!(|M| collect::<M>(report, part, &mut items));
+        for part in sorted_part_ids(parts) {
+            elide_schema::each_modality!(|M| collect::<M>(parts, part, &mut items));
         }
         let by_id = items
             .iter()
@@ -74,19 +76,22 @@ impl HiddenItems {
     }
 }
 
-/// The part ids of `report` by path, so a document sorts before the
+/// The part ids `parts` reads by path, so a document sorts before the
 /// parts nested under it, and a walk over them is the same on every
-/// run: the report keeps its parts unordered.
+/// run: a report keeps its parts unordered.
+///
+/// Takes the [`Parts`] view, so a report reads the same before it is
+/// applied and after.
 #[must_use]
-pub fn sorted_part_ids(report: &Report) -> Vec<&PartId> {
-    let mut ids: Vec<&PartId> = report.part_ids().map(|(id, _)| id).collect();
+pub fn sorted_part_ids(parts: Parts<'_>) -> Vec<&PartId> {
+    let mut ids: Vec<&PartId> = parts.ids().map(|(id, _)| id).collect();
     ids.sort_by(|a, b| a.segments().cmp(b.segments()));
     ids
 }
 
 /// Add the flagged entities of `part`, if it holds modality `M`.
-fn collect<M: Modality>(report: &Report, part: &PartId, out: &mut Vec<HiddenRef>) {
-    let Ok(entities) = report.part::<M>(part) else {
+fn collect<M: Modality>(parts: Parts<'_>, part: &PartId, out: &mut Vec<HiddenRef>) {
+    let Ok(entities) = parts.get::<M>(part) else {
         return;
     };
     out.extend(

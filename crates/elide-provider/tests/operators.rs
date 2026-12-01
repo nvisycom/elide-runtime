@@ -2,8 +2,8 @@
 //! request compiles, naming the policy, rather than redacting with
 //! an operator that would leave the region readable.
 
-use elide::Report;
 use elide::entity::LabelRef;
+use elide::report::Report;
 use elide_provider::{Deployment, DocumentContext, Pass, Provider};
 use elide_schema::policy::{LabelScope, Policy};
 use elide_schema::redaction::{AudioRedaction, ImageRedaction, ModalityRedactions};

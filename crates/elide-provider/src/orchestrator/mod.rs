@@ -26,7 +26,8 @@ mod validate;
 use std::sync::Arc;
 
 use elide::codec::FormatRegistry;
-use elide::{Error, ErrorKind, Orchestrator, Report, Result};
+use elide::report::Report;
+use elide::{Error, ErrorKind, Orchestrator, Result};
 use elide_deployment::Deployment;
 use elide_review::HiddenContentPlan;
 use elide_schema::compile_catalog;
@@ -363,7 +364,7 @@ impl Provider {
     /// anonymize where the operator actually runs.
     ///
     /// [`KeyProvider`]: elide::redaction::operators::KeyProvider
-    /// [`Selected`]: elide::entity::audit::AuditKind::Selected
+    /// [`Selected`]: elide::audit::AuditKind::Selected
     pub fn record_picks(&self, pass: &Pass<'_>, report: &mut Report) -> Result<()> {
         // Same gate the orchestrator builders run. This method is a
         // public entry point that *writes* to `report`, so skipping

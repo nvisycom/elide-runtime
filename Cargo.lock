@@ -180,9 +180,9 @@ dependencies = [
 
 [[package]]
 name = "arrayvec"
-version = "0.7.8"
+version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
+checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
 name = "as-slice"
@@ -407,7 +407,7 @@ dependencies = [
  "hmac",
  "http",
  "percent-encoding",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "time",
  "tracing",
 ]
@@ -724,14 +724,14 @@ dependencies = [
 
 [[package]]
 name = "blake3"
-version = "1.8.7"
+version = "1.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d9e454fc11f76977dc803893aff6304ed33d6a26efae8696573bea74baa27ae"
+checksum = "68fe79e887dd9b3d00ffb29973ff39df3d99b81e6fefbde49636989bd56264d6"
 dependencies = [
  "arrayvec",
  "cc",
  "cfg-if",
- "constant_time_eq 0.4.2",
+ "constant_time_eq",
  "cpufeatures 0.3.1",
 ]
 
@@ -946,9 +946,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.11.3"
+version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02f0e023adb368345ce0ca6cdfc0f24a06554468d0e8503e14a0841de79bfa69"
+checksum = "95e45cf2980b2d467be49a9ed942c9179b701063a7ca3d037de7ee9bd67f8d66"
 dependencies = [
  "find-msvc-tools",
  "jobserver",
@@ -1138,12 +1138,6 @@ name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
-
-[[package]]
-name = "constant_time_eq"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
 name = "constant_time_eq"
@@ -1656,9 +1650,8 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 [[package]]
 name = "elide"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "elide-audio",
  "elide-backend",
  "elide-codec",
@@ -1681,9 +1674,8 @@ dependencies = [
 [[package]]
 name = "elide-audio"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "bytes",
  "elide-codec",
  "elide-core",
@@ -1700,7 +1692,6 @@ dependencies = [
 name = "elide-aws-textract"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "aws-sdk-textract",
  "elide-core",
  "elide-image",
@@ -1710,9 +1701,8 @@ dependencies = [
 [[package]]
 name = "elide-backend"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "elide-core",
  "gloo-timers",
  "send_wrapper",
@@ -1724,7 +1714,6 @@ dependencies = [
 name = "elide-bentoml"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "base64 0.23.1",
  "bentoml",
  "elide-audio",
@@ -1743,20 +1732,19 @@ dependencies = [
 [[package]]
 name = "elide-codec"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "bytes",
  "elide-core",
+ "futures",
  "hipstr",
 ]
 
 [[package]]
 name = "elide-core"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "blake3",
  "celes",
  "elide-macros",
@@ -1774,7 +1762,6 @@ dependencies = [
 name = "elide-deepgram"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "deepgram",
  "elide-audio",
  "elide-core",
@@ -1796,9 +1783,8 @@ dependencies = [
 [[package]]
 name = "elide-detection"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "elide-core",
  "futures",
  "schemars 1.2.3",
@@ -1810,7 +1796,7 @@ dependencies = [
 [[package]]
 name = "elide-engine"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
  "bytes",
  "elide-audio",
@@ -1821,6 +1807,7 @@ dependencies = [
  "elide-image",
  "elide-redaction",
  "erased-serde",
+ "jiff 1.0.3",
  "schemars 1.2.3",
  "serde",
  "serde-value",
@@ -1843,9 +1830,8 @@ dependencies = [
 [[package]]
 name = "elide-fake"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "elide-core",
  "fake",
  "getrandom 0.4.3",
@@ -1855,7 +1841,7 @@ dependencies = [
 [[package]]
 name = "elide-format"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
  "elide-audio",
  "elide-codec",
@@ -1872,7 +1858,6 @@ dependencies = [
 name = "elide-google-document-ai"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "elide-core",
  "elide-image",
  "google-cloud-documentai-v1",
@@ -1882,9 +1867,8 @@ dependencies = [
 [[package]]
 name = "elide-image"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "bytes",
  "elide-codec",
  "elide-core",
@@ -1900,9 +1884,8 @@ dependencies = [
 [[package]]
 name = "elide-lingua"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "elide-core",
  "lingua",
  "tracing",
@@ -1911,9 +1894,8 @@ dependencies = [
 [[package]]
 name = "elide-llm"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "base64 0.23.1",
  "elide-core",
  "elide-image",
@@ -1935,7 +1917,7 @@ dependencies = [
 [[package]]
 name = "elide-macros"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -1946,9 +1928,8 @@ dependencies = [
 [[package]]
 name = "elide-markup"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "elide-codec",
  "elide-core",
  "quick-xml 0.42.0",
@@ -1957,9 +1938,8 @@ dependencies = [
 [[package]]
 name = "elide-ner"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "elide-core",
  "hipstr",
  "tracing",
@@ -1969,9 +1949,8 @@ dependencies = [
 [[package]]
 name = "elide-office"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "bytes",
  "elide-codec",
  "elide-core",
@@ -1984,10 +1963,9 @@ dependencies = [
 [[package]]
 name = "elide-pattern"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
  "aho-corasick",
- "async-trait",
  "bs58",
  "csv",
  "derive_builder",
@@ -2005,9 +1983,8 @@ dependencies = [
 [[package]]
 name = "elide-pdf"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
- "async-trait",
  "bytes",
  "elide-codec",
  "elide-core",
@@ -2028,7 +2005,6 @@ dependencies = [
 name = "elide-pioneer-gliner"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "elide-core",
  "elide-ner",
  "reqwest",
@@ -2064,10 +2040,9 @@ dependencies = [
 [[package]]
 name = "elide-plain"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
  "anstream",
- "async-trait",
  "bytes",
  "csv",
  "elide-codec",
@@ -2101,10 +2076,9 @@ dependencies = [
 [[package]]
 name = "elide-redaction"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#850253e69ddb3b5119caee1c5f5ee098c467b7ca"
+source = "git+https://github.com/nvisycom/elide?branch=main#ec2ef9b3a899337fb5e4a279624771e13f636dee"
 dependencies = [
  "aes-gcm",
- "async-trait",
  "base64 0.23.1",
  "bytes",
  "elide-audio",
@@ -2118,7 +2092,7 @@ dependencies = [
  "jiff 1.0.3",
  "schemars 1.2.3",
  "serde",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "tracing",
  "uuid",
  "zeroize",
@@ -2234,7 +2208,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2317,9 +2291,9 @@ dependencies = [
 
 [[package]]
 name = "find-msvc-tools"
-version = "0.1.15"
+version = "0.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
+checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
 name = "flate2"
@@ -2474,14 +2448,12 @@ dependencies = [
 
 [[package]]
 name = "generator"
-version = "0.8.12"
+version = "0.8.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea6c6a73cd1aa4f4f00c02b109fa55d3a9d6ecc2fc4f53177b74ed6ee23b0c53"
+checksum = "66831419d9074e766421508dff218bf79d99616bc5e56e34599d3b433714a4a4"
 dependencies = [
- "cc",
  "libc",
  "log",
- "rustversion",
  "windows-core 0.100.0",
  "windows-sys 0.61.2",
 ]
@@ -2629,7 +2601,7 @@ dependencies = [
  "rustls-pki-types",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "thiserror",
  "time",
  "tokio",
@@ -3376,9 +3348,9 @@ dependencies = [
 
 [[package]]
 name = "ipnet"
-version = "2.12.2"
+version = "2.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
+checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
 name = "is_terminal_polyfill"
@@ -3753,7 +3725,7 @@ dependencies = [
  "nom 8.0.0",
  "rand 0.10.4",
  "rangemap",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "stringprep",
  "thiserror",
  "weezl 0.2.1",
@@ -4695,7 +4667,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5076,22 +5048,21 @@ checksum = "47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4"
 
 [[package]]
 name = "rig"
-version = "0.46.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc9eff465db44a1c3fa8e1950e54d18e9f1b6721a59cddd44aaeb150a5838e63"
+checksum = "8400c238ea633780bdd0f960eece8863f67e8d45fc01fa9048519447740cc18e"
 dependencies = [
  "rig-agent",
  "rig-cassette",
  "rig-core",
  "rig-derive",
- "rig-harness-protocol",
 ]
 
 [[package]]
 name = "rig-agent"
-version = "0.46.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0175c1087b491593f47de7639fb349665b4a6caceb4f65e549e9dc42dc02b7ae"
+checksum = "e6ee4a0b71d70a127ee16d53330f3990579de37fb32aaf6c27a5c349f45e3a40"
 dependencies = [
  "async-stream",
  "futures",
@@ -5110,11 +5081,11 @@ dependencies = [
 
 [[package]]
 name = "rig-cassette"
-version = "0.46.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ca25973567a393cc57f8627e50b8bc4dee4421affbd15609ca6675eb660c8f2"
+checksum = "f599e922761871fba733234fa3e7d6ce2494e0330cdc19b1ba80d67f92d163c6"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures",
  "rig-agent",
  "rig-core",
@@ -5124,12 +5095,12 @@ dependencies = [
 
 [[package]]
 name = "rig-core"
-version = "0.46.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c46316e31b3e80a050ad35790f1b612b4dfdb46982293cc78641caf4271f1b05"
+checksum = "8ea12b6d2a5d2591192636d30af2981ce180b45204e19b7f14ce1347215603c8"
 dependencies = [
  "async-stream",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "fastrand",
  "futures",
@@ -5146,7 +5117,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "thiserror",
  "tracing",
  "url",
@@ -5156,28 +5127,22 @@ dependencies = [
 
 [[package]]
 name = "rig-derive"
-version = "0.46.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be8c7db5ee8f8ece69fa04b253d096d9b40fa28bd0d7e5cb8a77602b5edf93de"
+checksum = "44c6574c1c31b6700e6030cee43bdb63eff9b9d555e1b1be3eb571bdc40f5c39"
 dependencies = [
  "convert_case 0.11.0",
  "proc-macro-crate",
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
-name = "rig-harness-protocol"
-version = "0.46.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "983eb19c87bf95dc134163e0c003be8f38b393cdfb18917fafe3baa63d82301c"
-
-[[package]]
 name = "rig-http"
-version = "0.46.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac927db714f03f383330e16ef360d4ab288fdf42eecab6156982fab90786d5bd"
+checksum = "06e3c63862bb7f08460f95815ee82dc883a59409883c4e60aa19ade0556864a8"
 dependencies = [
  "bytes",
  "futures",
@@ -5191,24 +5156,23 @@ dependencies = [
 
 [[package]]
 name = "rig-memory"
-version = "0.46.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d4423dfa0337714345615cdfefee141605f166be1c174211139bdcbbe25403c"
+checksum = "0a29509f0a89f4f865ecaee6296c8ff48fc39ff23ad0769515f95ea65ca0bb7e"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "memchr",
  "rig-core",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "thiserror",
 ]
 
 [[package]]
 name = "rig-reqwest"
-version = "0.46.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a203e5c50e5460024594cc4ccf6cfc99c7ff22aee57cbacef0fb52ea0c7abd10"
+checksum = "aac938aaebb4c0ab051444da7846c128fec2648c82826dd938ee2af02fbc1963"
 dependencies = [
  "bytes",
  "futures",
@@ -5261,7 +5225,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5319,7 +5283,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5654,9 +5618,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.2"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -6846,7 +6810,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7222,11 +7186,11 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.8.2"
+version = "9.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d8dbe089cf6b0448b78f5fc50139ab5aaa40d08ac07cdc1baf2c13add35fcce"
+checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
- "constant_time_eq 0.6.2",
+ "constant_time_eq",
  "crc32fast",
  "flate2",
  "getrandom 0.4.3",
@@ -7266,9 +7230,9 @@ dependencies = [
 
 [[package]]
 name = "zune-core"
-version = "0.5.3"
+version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d56377fd46368984a170bc5aac5567e52ca5da874caa60bea39fcbca78fb658b"
+checksum = "c1a65ee146f41cb456b005bc898af3ab1495ded4ee61ac3637103f40ccacac18"
 
 [[package]]
 name = "zune-inflate"

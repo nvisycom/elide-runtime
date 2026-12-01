@@ -10,11 +10,12 @@
 
 use std::collections::HashMap;
 
+use elide::PartId;
 use elide::modality::audio::Audio;
 use elide::modality::image::Image;
 use elide::modality::tabular::Tabular;
 use elide::modality::text::Text;
-use elide::{PartId, Report};
+use elide::report::Report;
 use elide_schema::modality::RedactableModality;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -180,7 +181,7 @@ fn validate_modality<M: RedactableModality>(
                     // naming an image part would otherwise validate
                     // and then vanish.
                     let id = PartId::from_segments(part.to_vec());
-                    if report.part::<M>(&id).is_err() {
+                    if report.parts().get::<M>(&id).is_err() {
                         return Err(EditError::UnknownPart {
                             part: part.to_vec(),
                             modality: M::NAME,
@@ -193,7 +194,8 @@ fn validate_modality<M: RedactableModality>(
                     // naming a part answers the second and cannot
                     // answer the first.
                     let mut documents = report
-                        .part_ids()
+                        .parts()
+                        .ids()
                         .map(|(id, _)| id)
                         .filter(|id| id.depth() == 1);
                     match (documents.next(), documents.count()) {
@@ -201,7 +203,7 @@ fn validate_modality<M: RedactableModality>(
                         // The sole document must hold this medium,
                         // as a named part must.
                         (Some(id), 0) => {
-                            if report.part::<M>(id).is_err() {
+                            if report.parts().get::<M>(id).is_err() {
                                 return Err(EditError::UnknownPart {
                                     part: id.segments().map(str::to_owned).collect(),
                                     modality: M::NAME,
@@ -220,7 +222,7 @@ fn validate_modality<M: RedactableModality>(
         let Some(id) = edit.target() else {
             continue;
         };
-        if report.entity_anywhere::<M>(id).is_none() {
+        if report.parts().entity::<M>(id).is_none() {
             return Err(EditError::unknown_target::<M>(id));
         }
         // Hidden content is decided through `hidden` alone: a retag

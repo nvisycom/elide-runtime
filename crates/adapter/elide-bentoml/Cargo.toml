@@ -54,9 +54,6 @@ uuid = { workspace = true, features = ["v4"] }
 # Encoding and hashing
 base64 = { workspace = true, features = [], optional = true }
 
-# Async runtime and parallelism
-async-trait = { workspace = true, features = [] }
-
 # AI / LLM frameworks
 bentoml = { workspace = true, default-features = false, features = ["rustls-tls", "tracing"] }
 

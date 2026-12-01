@@ -110,10 +110,10 @@ pub fn anonymizers(
     // namespace.
     let text_ctx = TextOperatorContext::new(key);
 
-    let text = attach_policies_text(start(catalog, plan), policies.iter(), &text_ctx)?;
-    let tabular = attach_policies_tabular(bare(catalog), policies.iter(), &text_ctx)?;
-    let image = attach_policies_image(bare(catalog), policies.iter())?;
-    let audio = attach_policies_audio(bare(catalog), policies.iter())?;
+    let text = attach_policies_text(start(catalog, plan), policies, &text_ctx)?;
+    let tabular = attach_policies_tabular(bare(catalog), policies, &text_ctx)?;
+    let image = attach_policies_image(bare(catalog), policies)?;
+    let audio = attach_policies_audio(bare(catalog), policies)?;
     // Policies have no metadata arm: a field is hidden content,
     // removed or kept whole by the plan, which keeps what lies inside
     // a kept field. What is left is a finding inside a removed

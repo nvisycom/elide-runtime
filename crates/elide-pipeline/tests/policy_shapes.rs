@@ -8,13 +8,14 @@
 mod support;
 
 use bytes::Bytes;
-use elide::entity::audit::{Attribution, AuditKind};
+use elide::audit::AuditKind;
 use elide::entity::{Label, LabelRef};
 use elide::modality::text::Text;
 use elide::primitive::Confidence;
+use elide::redaction::Attribution;
 use elide_pipeline::file::Document;
 use elide_pipeline::provider::{Deployment, Provider, Recognition, RequestContext};
-use elide_pipeline::{Audit, Engine, ErrorKind};
+use elide_pipeline::{AppliedReport, Audit, Engine, ErrorKind};
 use elide_schema::policy::{LabelEntry, LabelScope, Policy, PolicyRule, Predicate, RuleDispatch};
 use elide_schema::recognition::{CustomMatcher, MatchOn};
 use elide_schema::redaction::{ModalityRedactions, TextRedaction};
@@ -35,16 +36,11 @@ fn default_spec() -> RequestContext {
 }
 
 /// Count redaction events on every text-modality entity of
-/// the audit's report whose label matches `label`. A redaction event is
+/// the applied report whose label matches `label`. A redaction event is
 /// stamped once per operator run, so this is the number of
 /// operator hits on the labeled entities.
-fn redaction_hits(audit: &Audit, label: &str) -> usize {
-    let Some(entities) = audit
-        .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-    else {
+fn redaction_hits(report: &AppliedReport, label: &str) -> usize {
+    let Some(entities) = report.document::<Text>().ok().map(|part| part.entities()) else {
         return 0;
     };
     entities
@@ -102,27 +98,22 @@ async fn table_rule_dispatches_per_label_under_one_identity() {
         ..Policy::default()
     };
 
-    let mut analyzed = engine
+    let analyzed = engine
         .analyze(raw_txt(), std::slice::from_ref(&policy), &default_spec())
         .await
         .expect("analyze succeeds")
         .audit;
-    let redacted = engine
-        .anonymize(
-            raw_txt(),
-            std::slice::from_ref(&policy),
-            &mut analyzed,
-            None,
-        )
+    let anonymized = engine
+        .anonymize(raw_txt(), std::slice::from_ref(&policy), analyzed, None)
         .await
         .expect("anonymize succeeds");
 
     assert!(
-        redaction_hits(&analyzed, "email_address") >= 1,
+        redaction_hits(&anonymized.report, "email_address") >= 1,
         "email entries in the sample should each get a redaction event",
     );
     assert!(
-        redaction_hits(&analyzed, "phone_number") >= 1,
+        redaction_hits(&anonymized.report, "phone_number") >= 1,
         "phone entries in the sample should each get a redaction event",
     );
 
@@ -131,7 +122,7 @@ async fn table_rule_dispatches_per_label_under_one_identity() {
     // read `[phone]` (Replace template), and the raw email address
     // must be gone (Remove). Both are strong enough that a bug
     // routing everything through one operator would trip them.
-    let body = std::str::from_utf8(&redacted.bytes).expect("body is utf-8");
+    let body = std::str::from_utf8(&anonymized.document.bytes).expect("body is utf-8");
     assert!(
         body.contains("[phone]"),
         "phone entries must render as the Replace template `[phone]`; body was:\n{body}",
@@ -143,7 +134,7 @@ async fn table_rule_dispatches_per_label_under_one_identity() {
 
     // Both labels dispatch through the one rule, so both redaction
     // events answer to the same authority.
-    let Some(entities) = analyzed
+    let Some(entities) = anonymized
         .report
         .document::<Text>()
         .ok()
@@ -217,27 +208,22 @@ async fn label_in_group_predicate_fires_on_grouped_labels() {
         ..Policy::default()
     };
 
-    let mut analyzed = engine
+    let analyzed = engine
         .analyze(raw_txt(), std::slice::from_ref(&policy), &default_spec())
         .await
         .expect("analyze succeeds")
         .audit;
-    engine
-        .anonymize(
-            raw_txt(),
-            std::slice::from_ref(&policy),
-            &mut analyzed,
-            None,
-        )
+    let anonymized = engine
+        .anonymize(raw_txt(), std::slice::from_ref(&policy), analyzed, None)
         .await
         .expect("anonymize succeeds");
 
     assert!(
-        redaction_hits(&analyzed, "email_address") >= 1,
+        redaction_hits(&anonymized.report, "email_address") >= 1,
         "email entries fall in the group and must be redacted",
     );
     assert!(
-        redaction_hits(&analyzed, "phone_number") >= 1,
+        redaction_hits(&anonymized.report, "phone_number") >= 1,
         "phone entries fall in the group and must be redacted",
     );
     // Not asserting "non-group labels untouched" here: elide
@@ -299,23 +285,23 @@ async fn per_policy_label_scoping_blocks_cross_policy_tag_bleed() {
     };
 
     let policies = vec![policy_a, policy_b];
-    let mut analyzed = engine
+    let analyzed = engine
         .analyze(raw_txt(), &policies, &default_spec())
         .await
         .expect("analyze succeeds")
         .audit;
-    engine
-        .anonymize(raw_txt(), &policies, &mut analyzed, None)
+    let anonymized = engine
+        .anonymize(raw_txt(), &policies, analyzed, None)
         .await
         .expect("anonymize succeeds");
 
     assert!(
-        redaction_hits(&analyzed, "email_address") >= 1,
+        redaction_hits(&anonymized.report, "email_address") >= 1,
         "policy A declares email_address and matches its own pii \
          tag: email must be redacted",
     );
     assert_eq!(
-        redaction_hits(&analyzed, "phone_number"),
+        redaction_hits(&anonymized.report, "phone_number"),
         0,
         "policy A does NOT declare phone_number; its tag-based rule \
          must not fire on B's vocabulary. Per-policy scoping is the \
@@ -379,17 +365,17 @@ async fn coarse_fallback_does_not_shadow_specific_later_rule() {
     };
 
     let policies = vec![coarse, specific];
-    let mut analyzed = engine
+    let analyzed = engine
         .analyze(raw_txt(), &policies, &default_spec())
         .await
         .expect("analyze succeeds")
         .audit;
-    let redacted = engine
-        .anonymize(raw_txt(), &policies, &mut analyzed, None)
+    let anonymized = engine
+        .anonymize(raw_txt(), &policies, analyzed, None)
         .await
         .expect("anonymize succeeds");
 
-    let body = std::str::from_utf8(&redacted.bytes).expect("utf-8");
+    let body = std::str::from_utf8(&anonymized.document.bytes).expect("utf-8");
     assert!(
         body.contains("[replaced-email]"),
         "specific policy's Replace rule must win over the coarse policy's \
@@ -531,22 +517,17 @@ async fn fallback_carries_the_scope_attribution() {
         ..Policy::default()
     };
 
-    let mut analyzed = engine
+    let analyzed = engine
         .analyze(raw_txt(), std::slice::from_ref(&policy), &default_spec())
         .await
         .expect("analyze succeeds")
         .audit;
-    engine
-        .anonymize(
-            raw_txt(),
-            std::slice::from_ref(&policy),
-            &mut analyzed,
-            None,
-        )
+    let anonymized = engine
+        .anonymize(raw_txt(), std::slice::from_ref(&policy), analyzed, None)
         .await
         .expect("anonymize succeeds");
 
-    let Some(entities) = analyzed
+    let Some(entities) = anonymized
         .report
         .document::<Text>()
         .ok()
@@ -598,22 +579,17 @@ async fn mixed_scope_attribution_does_not_borrow_a_citation() {
         ..Policy::default()
     };
 
-    let mut analyzed = engine
+    let analyzed = engine
         .analyze(raw_txt(), std::slice::from_ref(&policy), &default_spec())
         .await
         .expect("analyze succeeds")
         .audit;
-    engine
-        .anonymize(
-            raw_txt(),
-            std::slice::from_ref(&policy),
-            &mut analyzed,
-            None,
-        )
+    let anonymized = engine
+        .anonymize(raw_txt(), std::slice::from_ref(&policy), analyzed, None)
         .await
         .expect("anonymize succeeds");
 
-    let Some(entities) = analyzed
+    let Some(entities) = anonymized
         .report
         .document::<Text>()
         .ok()
@@ -773,16 +749,16 @@ async fn a_custom_matcher_detects_and_redacts_its_label() {
             }],
         }]);
         let document = || Document::new("sample.txt", Bytes::from_static(text.as_bytes()));
-        let mut audit = engine
+        let audit = engine
             .analyze(document(), std::slice::from_ref(&policy), &request)
             .await
             .expect("analyze")
             .audit;
         let outcome = engine
-            .anonymize(document(), std::slice::from_ref(&policy), &mut audit, None)
+            .anonymize(document(), std::slice::from_ref(&policy), audit, None)
             .await
             .expect("anonymize");
-        String::from_utf8_lossy(&outcome.bytes).into_owned()
+        String::from_utf8_lossy(&outcome.document.bytes).into_owned()
     }
 
     let by_pattern = redact(
@@ -913,22 +889,17 @@ async fn the_vocabulary_survives_an_audit_round_trip() {
     // The round trip a stateless host makes between the two passes.
     let json = serde_json::to_string(&audit).expect("audit serializes");
     let mut de = serde_json::Deserializer::from_str(&json);
-    let mut restored = Audit::restore(&audit.digest(), &mut de).expect("audit deserializes");
+    let restored = Audit::restore(&audit.digest(), &mut de).expect("audit deserializes");
     assert!(
         !restored.recognition.is_empty(),
         "the vocabulary rides along with the audit",
     );
 
     let outcome = engine
-        .anonymize(
-            document(),
-            std::slice::from_ref(&policy),
-            &mut restored,
-            None,
-        )
+        .anonymize(document(), std::slice::from_ref(&policy), restored, None)
         .await
         .expect("anonymize");
-    let text = String::from_utf8_lossy(&outcome.bytes);
+    let text = String::from_utf8_lossy(&outcome.document.bytes);
     assert!(
         !text.contains("EMP-4471"),
         "the custom label still redacts after the round trip: {text}",
@@ -995,12 +966,7 @@ async fn an_audit_without_its_vocabulary_is_refused() {
     let mut stripped = audit;
     stripped.recognition.clear();
     let Err(err) = engine
-        .anonymize(
-            document(),
-            std::slice::from_ref(&policy),
-            &mut stripped,
-            None,
-        )
+        .anonymize(document(), std::slice::from_ref(&policy), stripped, None)
         .await
     else {
         panic!("anonymizing without the vocabulary must not report success");

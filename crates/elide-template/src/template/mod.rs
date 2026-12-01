@@ -8,7 +8,7 @@ pub(crate) mod gdpr;
 pub(crate) mod hipaa;
 pub(crate) mod pci;
 
-use elide::entity::audit::Attribution;
+use elide::redaction::Attribution;
 use elide_schema::policy::{Policy, TemplateOrigin};
 use hipstr::HipStr;
 use jiff::civil::Date;

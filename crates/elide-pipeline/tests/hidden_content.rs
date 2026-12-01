@@ -107,16 +107,12 @@ fn copy(audit: &Audit) -> Audit {
 }
 
 /// Anonymize `document` under `audit`, returning the output bytes.
-async fn anonymize(
-    engine: &Engine,
-    document: Document,
-    policy: &Policy,
-    audit: &mut Audit,
-) -> Vec<u8> {
+async fn anonymize(engine: &Engine, document: Document, policy: &Policy, audit: Audit) -> Vec<u8> {
     engine
         .anonymize(document, std::slice::from_ref(policy), audit, None)
         .await
         .expect("anonymize succeeds")
+        .document
         .bytes
         .to_vec()
 }
@@ -124,10 +120,10 @@ async fn anonymize(
 /// The page, reviewed by `review` under `policy`, anonymized.
 async fn page_after(policy: &Policy, review: impl FnOnce(&[HiddenItem], &mut EditSet)) -> String {
     let engine = engine();
-    let mut audit = reviewed(&engine, page(), policy, review)
+    let audit = reviewed(&engine, page(), policy, review)
         .await
         .expect("the review applies");
-    let out = anonymize(&engine, page(), policy, &mut audit).await;
+    let out = anonymize(&engine, page(), policy, audit).await;
     String::from_utf8(out).expect("html output is utf-8")
 }
 
@@ -135,10 +131,10 @@ async fn page_after(policy: &Policy, review: impl FnOnce(&[HiddenItem], &mut Edi
 /// output core properties.
 async fn core_after(policy: &Policy, review: impl FnOnce(&[HiddenItem], &mut EditSet)) -> String {
     let engine = engine();
-    let mut audit = reviewed(&engine, docx(), policy, review)
+    let audit = reviewed(&engine, docx(), policy, review)
         .await
         .expect("the review applies");
-    let out = anonymize(&engine, docx(), policy, &mut audit).await;
+    let out = anonymize(&engine, docx(), policy, audit).await;
     let mut archive =
         zip::ZipArchive::new(std::io::Cursor::new(out)).expect("output is a zip package");
     let mut core = String::new();
@@ -358,7 +354,7 @@ async fn the_latest_review_decides_an_item() {
         .remove(HiddenChoice::new(description))
         .into();
     decide(&mut audit, remove);
-    let html = String::from_utf8(anonymize(&engine, page(), &policy, &mut copy(&audit)).await)
+    let html = String::from_utf8(anonymize(&engine, page(), &policy, copy(&audit)).await)
         .expect("html output is utf-8");
     assert!(
         !html.contains("write to"),
@@ -375,7 +371,7 @@ async fn the_latest_review_decides_an_item() {
         .hidden_content(&audit, std::slice::from_ref(&policy))
         .expect("the preview compiles");
     assert!(labelled(&items, "communications_content").kept_by_reviewer);
-    let html = String::from_utf8(anonymize(&engine, page(), &policy, &mut audit).await)
+    let html = String::from_utf8(anonymize(&engine, page(), &policy, audit).await)
         .expect("html output is utf-8");
     assert!(
         html.contains("write to ada@example.com"),

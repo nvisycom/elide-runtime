@@ -365,7 +365,7 @@ mod tests {
         // Shipped elide tags + category are preserved.
         assert!(stamped.has_tag("pii"));
         assert_eq!(
-            stamped.category().map(|c| c.as_str()),
+            stamped.category(),
             Some("contact"),
             "elide's category on `email_address` must survive catalog compile",
         );

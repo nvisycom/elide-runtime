@@ -4,7 +4,6 @@
 
 mod response;
 
-use async_trait::async_trait;
 use aws_sdk_textract::Client;
 use aws_sdk_textract::primitives::Blob;
 use aws_sdk_textract::types::Document;
@@ -49,12 +48,11 @@ impl TextractOcr {
     }
 }
 
-#[async_trait]
 impl Backend for TextractOcr {
-    type Request<'a> = OcrRequest<'a>;
+    type Request = OcrRequest;
     type Response = OcrResponse;
 
-    async fn call(&self, request: OcrRequest<'_>) -> Result<OcrResponse> {
+    async fn call(&self, request: Self::Request) -> Result<OcrResponse> {
         // `DetectDocumentText` rather than `AnalyzeDocument`: this backend
         // wants text and geometry, and the analysis features (forms,
         // tables, queries) cost more per page for results elide's layout

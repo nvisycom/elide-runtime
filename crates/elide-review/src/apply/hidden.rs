@@ -14,7 +14,8 @@
 use std::collections::HashMap;
 
 use elide::modality::Modality;
-use elide::{Report, Review};
+use elide::report::Report;
+use elide::review::Review;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
@@ -85,7 +86,7 @@ fn decide<M: Modality>(
 where
     M::Location: Serialize + DeserializeOwned,
 {
-    let part = report.part::<M>(&item.part)?;
+    let part = report.parts().get::<M>(&item.part)?;
     // The index was built from this report, so the entity is there.
     let Some(entity) = part.entity(item.id) else {
         return Ok(());

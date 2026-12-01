@@ -4,7 +4,7 @@
       "description": "A matched entity span, carrying its model-native label.",
       "properties": {
         "text": {
-          "description": "The matched substring, text[start:end].",
+          "description": "The matched substring, `text[start:end]`.",
           "title": "Text",
           "type": "string"
         },

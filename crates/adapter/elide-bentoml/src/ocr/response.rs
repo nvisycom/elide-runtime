@@ -11,7 +11,7 @@
 
 use std::num::NonZeroU32;
 
-use elide_core::entity::audit::ModelId;
+use elide_core::audit::recognition::ModelId;
 use elide_core::primitive::Confidence;
 use elide_image::modality::{ImageLocation, LayoutRegion};
 use elide_image::ocr::OcrResponse;

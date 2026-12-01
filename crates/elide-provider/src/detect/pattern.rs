@@ -87,8 +87,8 @@ where
 ///
 /// # Errors
 ///
-/// Returns [`Configuration`](ErrorKind::Configuration) when a
-/// matcher names a label its policy does not declare, names a
+/// Returns [`Configuration`](elide::ErrorKind::Configuration) when
+/// a matcher names a label its policy does not declare, names a
 /// shipped built-in, exceeds a limit, or carries a regex that does
 /// not compile.
 pub(super) fn pattern_with_limits(builder: PatternRecognizerBuilder) -> PatternRecognizerBuilder {

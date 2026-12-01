@@ -11,11 +11,11 @@ use elide_audio::stt::SttRequest;
 use super::wire::SttRequest as WireSttRequest;
 
 impl WireSttRequest {
-    pub(super) fn from_request(request: &SttRequest<'_>) -> Self {
+    pub(super) fn from_request(request: &SttRequest) -> Self {
         Self {
-            audio: BASE64.encode(request.audio),
+            audio: BASE64.encode(&request.audio),
             filename: None,
-            language: request.language.map(ToString::to_string),
+            language: request.language.as_ref().map(ToString::to_string),
         }
     }
 }
@@ -42,9 +42,9 @@ mod tests {
                 .as_str()
                 .map(|tag| tag.parse::<LanguageTag>().unwrap());
             let domain = SttRequest {
-                audio: &bytes,
+                audio: bytes.clone().into(),
                 format: AudioFormat::Wav,
-                language: language.as_ref(),
+                language: language.clone(),
                 correlation_id: None,
             };
             let wire = SttInput {

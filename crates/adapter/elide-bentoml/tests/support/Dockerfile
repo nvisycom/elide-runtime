@@ -1,7 +1,7 @@
 # Testcontainers-only image: real BentoML applications with deterministic model
 # fixtures. Python matches the services' constraint; uv matches the CI pin.
 FROM python:3.12-slim-bookworm
-RUN pip install --no-cache-dir uv==0.13.5
+RUN pip install --no-cache-dir uv==0.13.10
 
 WORKDIR /app
 

@@ -6,24 +6,26 @@
 //! hand, each of which would otherwise return the original bytes
 //! with a clean `Ok`.
 
-use std::mem;
-
-use elide::{Error, ErrorKind, Report, Result};
+use elide::{Error, ErrorKind, Result};
 use elide_provider::{KeyConfig, Pass};
 use elide_schema::policy::Policy;
 
 use super::Engine;
 use super::report::{document_names, encode_redacted, has_documents, names_a_document};
-use crate::audit::Audit;
+use crate::audit::{Anonymized, Audit};
 use crate::file::Document;
 
 impl Engine {
     /// Apply `policies` and the audit's reviewer decisions to
-    /// `document`, returning the re-encoded result.
+    /// `document`, returning it redacted with the record of what
+    /// was redacted.
     ///
-    /// `audit` is taken by `&mut`: each entity gains a redaction
-    /// event per operator that fired, so its provenance records who
-    /// redacted what, under which rule.
+    /// `audit` is consumed: applying it is final, and what comes
+    /// back is elide's read-only [`AppliedReport`], each entity's
+    /// trail ending in the redaction that ran on it. To anonymize
+    /// again, restore the stored audit.
+    ///
+    /// [`AppliedReport`]: elide::report::AppliedReport
     ///
     /// The label catalog is re-derived on every call, from two
     /// sources. `policies` bring the scopes and the rules, so
@@ -74,9 +76,9 @@ impl Engine {
         &self,
         document: Document,
         policies: &[Policy],
-        audit: &mut Audit,
+        audit: Audit,
         key: Option<&KeyConfig>,
-    ) -> Result<Document> {
+    ) -> Result<Anonymized> {
         let correlation_id = document.correlation_id;
         let name = document.name.clone();
         let extension = document.extension.clone();
@@ -128,21 +130,20 @@ impl Engine {
             .provider()
             .anonymize_orchestrator(&pass, &audit.report, key)?;
 
-        // The report moves through apply and comes back mutated,
-        // every entity carrying the redaction event elide stamped.
-        // Swapped out and back so the caller's audit ends up holding
-        // the applied report rather than the pre-apply one.
-        let report = mem::replace(&mut audit.report, Report::new());
-        audit.report = orchestrator.anonymize_with(&mut decoded, report).await?;
-
+        let report = orchestrator
+            .anonymize_with(&mut decoded, audit.report)
+            .await?;
         let bytes = encode_redacted(&decoded.document)?;
 
-        Ok(Document {
-            name,
-            bytes,
-            extension,
-            content_type,
-            correlation_id,
+        Ok(Anonymized {
+            document: Document {
+                name,
+                bytes,
+                extension,
+                content_type,
+                correlation_id,
+            },
+            report,
         })
     }
 }

@@ -124,7 +124,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
 # Elide crates
-elide = { workspace = true, features = ["engine", "codec", "codec-text", "tabular", "image", "audio", "serde", "schema"] }
+elide = { workspace = true, features = ["codec-text", "tabular", "image", "audio", "schema"] }
 
 # Internal crates
 elide-export = { workspace = true, features = [], optional = true }

@@ -21,7 +21,7 @@
 
 use bytes::Bytes;
 use elide::codec::{Document as CodecDocument, FormatRegistry};
-use elide::{Document as EngineDocument, Error, ErrorKind, Result};
+use elide::{Error, ErrorKind, NamedDocument, Result};
 use elide_provider::{CodecParams, RasterMode, hidden_content_policy};
 
 use super::Engine;
@@ -37,7 +37,7 @@ impl Engine {
         &self,
         document: Document,
         codec: CodecParams,
-    ) -> Result<EngineDocument> {
+    ) -> Result<NamedDocument> {
         // The format comes from the document's name unless it
         // carries an explicit override; neither means there is
         // nothing to resolve a codec from.
@@ -77,7 +77,7 @@ impl Engine {
         // The name roots every part path the report reports, so it
         // is attached here rather than left to the codec: a handle
         // is bytes and format, never an identity.
-        Ok(EngineDocument::new(name.as_str().to_owned(), handle))
+        Ok(NamedDocument::new(name.as_str().to_owned(), handle))
     }
 }
 

@@ -22,6 +22,7 @@ use elide_pipeline::file::Document;
 use elide_pipeline::provider::{Deployment, Provider, RequestContext};
 use elide_pipeline::{Audit, Engine};
 use elide_schema::policy::{LabelScope, Policy};
+use elide_schema::redaction::{ModalityRedactions, TextRedaction};
 use support::SoleDocument;
 
 use self::fixtures::write_artefact;
@@ -205,6 +206,59 @@ async fn write_provenance_csv_emits_one_row_per_event() {
     assert_eq!(
         row_count, expected_events,
         "one row per event across the whole audit",
+    );
+}
+
+/// Anonymize consumes the audit and hands back the applied report,
+/// so what was redacted exports from [`Anonymized`], in the same
+/// tables: each entity's provenance now ends in its redaction.
+///
+/// [`Anonymized`]: elide_pipeline::Anonymized
+#[tokio::test]
+async fn an_anonymized_document_exports_its_redactions() {
+    let policy = Policy {
+        fallback: Some(ModalityRedactions {
+            text: Some(TextRedaction::Remove),
+            ..Default::default()
+        }),
+        ..detect_only()
+    };
+    let engine = engine();
+    let audit = engine
+        .analyze(raw_txt(), std::slice::from_ref(&policy), &default_spec())
+        .await
+        .expect("analyze succeeds")
+        .audit;
+    let anonymized = engine
+        .anonymize(raw_txt(), std::slice::from_ref(&policy), audit, None)
+        .await
+        .expect("anonymize succeeds");
+
+    let mut buf = Vec::new();
+    anonymized
+        .write_csv(Table::Provenance, &mut buf)
+        .expect("provenance table exports");
+    write_artefact("sample", "anonymized-provenance.csv", &buf);
+    let output = String::from_utf8(buf).expect("csv is utf-8");
+
+    let redacted = output
+        .lines()
+        .filter(|line| line.split(',').nth(2) == Some("redacted"))
+        .count();
+    // Entities detection dropped stay in the report, unredacted.
+    let removed = anonymized
+        .report
+        .document::<Text>()
+        .ok()
+        .map(|part| part.entities())
+        .expect("body is text")
+        .iter()
+        .filter(|entity| entity.audit().redaction().is_some())
+        .count();
+    assert!(removed > 0, "the sample has contacts to redact");
+    assert_eq!(
+        redacted, removed,
+        "one redaction row per entity the fallback removed:\n{output}",
     );
 }
 

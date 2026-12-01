@@ -20,7 +20,7 @@ from elide_core.types import Probability
 class Span(_Model):
     """A matched substring with offsets and confidence (no label of its own)."""
 
-    text: str = Field(description="The matched substring, text[start:end].")
+    text: str = Field(description="The matched substring, `text[start:end]`.")
     score: Probability
     start: int = Field(ge=0, description="Character offset, inclusive.")
     end: int = Field(ge=0, description="Character offset, exclusive.")
@@ -35,7 +35,7 @@ class Span(_Model):
 class Entity(_Model):
     """A matched entity span, carrying its model-native label."""
 
-    text: str = Field(description="The matched substring, text[start:end].")
+    text: str = Field(description="The matched substring, `text[start:end]`.")
     label: str = Field(description="The model-native entity label (e.g. 'person', 'email').")
     score: Probability
     start: int = Field(ge=0, description="Character offset, inclusive.")

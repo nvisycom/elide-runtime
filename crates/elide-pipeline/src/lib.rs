@@ -121,6 +121,10 @@ pub mod primitive {
     pub use elide::recognition::ScopeMetadata;
 }
 
+/// What a [`Certificate`] is read through: each document's
+/// withheld and disclosed findings, and why each was disclosed.
+pub use elide::certificate;
+pub use elide::certificate::Certificate;
 /// The encryption-key source a PCI-DSS posture requires, wired via
 /// `Engine::with_key_provider`.
 ///
@@ -129,23 +133,26 @@ pub mod primitive {
 /// through another type.
 #[doc(inline)]
 pub use elide::redaction::operators::KeyProvider;
-/// The two halves of what an analysis produced, re-exported so a
-/// consumer can name what [`Analyzed`] hands it.
+/// What the two passes produce, re-exported so a consumer can name
+/// what [`Analyzed`] and [`Anonymized`] hand it.
 ///
-/// [`Report`] is the reference half — entities and their audit
-/// trails, no content — and rides on [`Audit::report`].
-/// [`ArtifactSet`] is the content half, the enrichment a pass
-/// extracted, and rides on [`Analyzed::artifacts`]. Both are
-/// public fields, so both types have to be nameable to write a
-/// signature over them.
+/// [`Report`] is the reference half of an analysis — entities and
+/// their audit trails, no content — and rides on [`Audit::report`].
+/// [`Artifacts`] are the content half, the enrichment a pass
+/// extracted, and ride on [`Analyzed::artifacts`].
+/// [`AppliedReport`] is what anonymize redacted, on
+/// [`Anonymized::report`], and [`Certificate`] what it certifies.
 ///
-/// [`Restorer`] reads an artifact set back from its serialized
-/// form: `Restorer::builtin().restore(&expected, deserializer)`.
+/// [`Schema`] reads artifacts or an applied report back from its
+/// serialized form:
+/// `Schema::builtin().read(&expected, deserializer)`.
 ///
 /// [`Audit::report`]: Audit::report
 /// [`Analyzed::artifacts`]: Analyzed::artifacts
+/// [`Anonymized::report`]: Anonymized::report
 #[doc(inline)]
-pub use elide::{ArtifactSet, Report, Restorer};
+pub use elide::report::{AppliedReport, Artifacts, Report};
+pub use elide::schema::Schema;
 pub use elide::{Error, ErrorKind, Result};
 
 /// Rendering an [`Audit`] into a transport format.
@@ -208,6 +215,7 @@ pub use elide_schema as governance;
 pub use elide_template as template;
 
 pub use self::audit::{
-    Analyzed, Audit, RegisteredComponents, RegisteredEnricher, RegisteredRecognizer, Unhandled,
+    Analyzed, Anonymized, Audit, RegisteredComponents, RegisteredEnricher, RegisteredRecognizer,
+    Unhandled,
 };
 pub use self::engine::Engine;

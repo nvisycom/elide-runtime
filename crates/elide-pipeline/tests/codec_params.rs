@@ -76,7 +76,8 @@ async fn column_names_under(codec: CodecParams) -> Vec<Option<String>> {
         .audit;
     audit
         .report
-        .part::<Tabular>(&PartId::leaf("contacts.csv"))
+        .parts()
+        .get::<Tabular>(&PartId::leaf("contacts.csv"))
         .expect("the csv is a tabular document")
         .entities()
         .iter()

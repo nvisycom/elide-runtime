@@ -5,18 +5,22 @@
 //! No engine, no provider, no pipeline — if this file compiles, the
 //! crate stands on its own.
 
-use elide::entity::audit::{Actor, Attribution, AuditKind, ManualIntent, Pattern, PatternRule};
-use elide::entity::{Birth, Entity, LabelRef};
+use elide::PartId;
+use elide::audit::recognition::{Pattern, PatternRule};
+use elide::audit::review::ManualIntent;
+use elide::audit::{Actor, AuditKind};
+use elide::entity::{Entity, LabelRef};
 use elide::modality::image::{Image, ImageLocation};
 use elide::modality::text::{Text, TextLocation};
 use elide::primitive::{BoundingBox, ComponentId, Confidence, Point};
-use elide::{PartId, Report};
+use elide::redaction::Attribution;
+use elide::report::Report;
 use elide_review::{Add, Edit, EditError, EditSet, Retag, Suppress};
 use uuid::Uuid;
 
 fn entity(label: &str, at: (usize, usize)) -> Entity<Text> {
     let location = TextLocation::inline(at.0..at.1);
-    Entity::new(Birth::new(
+    Entity::new(
         Confidence::MAX,
         Pattern::new(
             ComponentId::new("probe", "1"),
@@ -24,7 +28,7 @@ fn entity(label: &str, at: (usize, usize)) -> Entity<Text> {
             location,
             PatternRule::default(),
         ),
-    ))
+    )
 }
 
 /// The reviewer every test applies as.
@@ -33,7 +37,8 @@ const REVIEWER: &str = "alice";
 /// The entities of `report`'s document.
 fn entities(report: &Report) -> &[Entity<Text>] {
     report
-        .part::<Text>(&document())
+        .parts()
+        .get::<Text>(&document())
         .map(|part| part.entities())
         .expect("text body")
 }
@@ -443,7 +448,8 @@ fn an_image_add_lands_in_the_part_it_names() {
 
     assert_eq!(
         report
-            .part::<Image>(&part)
+            .parts()
+            .get::<Image>(&part)
             .map(|part| part.entities())
             .expect("the part carries entities")
             .len(),
@@ -512,7 +518,7 @@ fn hidden_items_are_indexed_in_part_order() {
         let id = PartId::from_segments(part.split('/').map(str::to_owned));
         report = report.insert_part::<Text>(id, Vec::new());
     }
-    let ordered: Vec<String> = elide_review::sorted_part_ids(&report)
+    let ordered: Vec<String> = elide_review::sorted_part_ids(report.parts())
         .into_iter()
         .map(|id| id.segments().collect::<Vec<_>>().join("/"))
         .collect();

@@ -22,8 +22,8 @@ use std::time::Duration;
 
 use bentoml::{Client, Endpoint};
 use elide_core::Result;
+use elide_core::audit::recognition::ModelId;
 use elide_core::backend::Backend;
-use elide_core::entity::audit::ModelId;
 use elide_ner::backend::{NerRequest, NerResponse};
 use hipstr::HipStr;
 use uuid::Uuid;
@@ -114,7 +114,7 @@ impl BentoNer {
     /// [`NerResponse`]s.
     async fn post_recognize(
         &self,
-        requests: &[NerRequest<'_>],
+        requests: &[NerRequest],
     ) -> Result<Vec<NerResponse>, BentoError> {
         // Explicitly empty labels mean no work. Missing labels are an error:
         // this model has no implicit fixed label set.
@@ -122,7 +122,7 @@ impl BentoNer {
         let mut active = Vec::new();
         let mut body = Vec::new();
         for (index, request) in requests.iter().enumerate() {
-            if request.labels.is_some_and(|labels| labels.is_empty()) {
+            if request.wants_nothing() {
                 responses[index] = Some(NerResponse::new(self.model(), Vec::new()));
             } else {
                 body.push(WireNerRequest::from_request(
@@ -175,12 +175,11 @@ impl BentoNer {
     }
 }
 
-#[async_trait::async_trait]
 impl Backend for BentoNer {
-    type Request<'a> = NerRequest<'a>;
+    type Request = NerRequest;
     type Response = NerResponse;
 
-    async fn call(&self, request: NerRequest<'_>) -> Result<NerResponse> {
+    async fn call(&self, request: Self::Request) -> Result<NerResponse> {
         // One request in, so exactly one response out. `pop` alone would
         // take the last of a longer list and hide the contract violation.
         let responses = self.post_recognize(&[request]).await?;
@@ -204,7 +203,7 @@ impl Backend for BentoNer {
     /// inside the service's request timeout, so a caller coalescing a whole
     /// document wraps this in `elide::backend::limit::BatchChunked` to
     /// spread it over several requests.
-    async fn call_batch(&self, requests: Vec<NerRequest<'_>>) -> Result<Vec<NerResponse>> {
+    async fn call_batch(&self, requests: Vec<NerRequest>) -> Result<Vec<NerResponse>> {
         if requests.is_empty() {
             return Ok(Vec::new());
         }
@@ -229,8 +228,8 @@ mod tests {
     async fn empty_labels_return_no_work_without_transport() {
         let backend = BentoNer::new("http://127.0.0.1:9", "test").unwrap();
         let request = NerRequest {
-            text: "Ada",
-            labels: Some(&[]),
+            text: "Ada".into(),
+            labels: Some([].into()),
             language: None,
             correlation_id: None,
         };
@@ -242,7 +241,7 @@ mod tests {
     async fn missing_labels_fail_locally() {
         let backend = BentoNer::new("http://127.0.0.1:9", "test").unwrap();
         let request = NerRequest {
-            text: "Ada",
+            text: "Ada".into(),
             labels: None,
             language: None,
             correlation_id: None,
@@ -298,14 +297,14 @@ mod tests {
         let backend = BentoNer::new(format!("http://{address}"), "test").unwrap();
         let labels = [Label::new("person_name", "person")];
         let empty = NerRequest {
-            text: "ignored",
-            labels: Some(&[]),
+            text: "ignored".into(),
+            labels: Some([].into()),
             language: None,
             correlation_id: None,
         };
         let active = NerRequest {
-            text: "Łódź Ada",
-            labels: Some(&labels),
+            text: "Łódź Ada".into(),
+            labels: Some(labels.clone().into()),
             language: None,
             correlation_id: None,
         };

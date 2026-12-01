@@ -12,7 +12,7 @@
 use elide_audio::modality::{TranscriptSegment, TranscriptWord};
 use elide_audio::primitive::TimeSpan;
 use elide_audio::stt::SttResponse;
-use elide_core::entity::audit::ModelId;
+use elide_core::audit::recognition::ModelId;
 use elide_core::primitive::{Confidence, LanguageTag};
 
 use super::wire::{Segment as WireSegment, SttResponse as WireSttResponse, Word as WireWord};

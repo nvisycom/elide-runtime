@@ -28,8 +28,8 @@ use std::time::Duration;
 use bentoml::{Client, Endpoint};
 use elide_audio::stt::{SttRequest, SttResponse};
 use elide_core::Result;
+use elide_core::audit::recognition::ModelId;
 use elide_core::backend::Backend;
-use elide_core::entity::audit::ModelId;
 use hipstr::HipStr;
 use uuid::Uuid;
 
@@ -96,7 +96,7 @@ impl BentoStt {
     /// [`SttRequest`] to its wire form, POST it (layering
     /// `x-request-id` when the request carries a correlation id),
     /// decode the wire response back to an [`SttResponse`].
-    async fn post_transcribe(&self, request: SttRequest<'_>) -> Result<SttResponse, BentoError> {
+    async fn post_transcribe(&self, request: SttRequest) -> Result<SttResponse, BentoError> {
         let body = WireSttRequest::from_request(&request);
         // Always sent, generated when the caller has none; see the note in the
         // NER adapter for why a missing id is the case that matters.
@@ -121,12 +121,11 @@ impl BentoStt {
     }
 }
 
-#[async_trait::async_trait]
 impl Backend for BentoStt {
-    type Request<'a> = SttRequest<'a>;
+    type Request = SttRequest;
     type Response = SttResponse;
 
-    async fn call(&self, request: SttRequest<'_>) -> Result<SttResponse> {
+    async fn call(&self, request: Self::Request) -> Result<SttResponse> {
         Ok(self.post_transcribe(request).await?)
     }
 }

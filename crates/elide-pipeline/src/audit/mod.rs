@@ -1,5 +1,5 @@
-//! Analyze → anonymize bridge: what [`Engine::analyze`] returns
-//! and what [`Engine::anonymize`] accepts.
+//! Analyze → anonymize bridge: what [`Engine::analyze`] returns,
+//! what [`Engine::anonymize`] accepts, and what it returns.
 //!
 //! Reviewer decisions land on the report itself: an added entity, a
 //! corrected one, a suppressed one. They travel with the audit
@@ -16,6 +16,12 @@
 //! and decisions while the content a re-run needs is persisted
 //! (and governed) separately.
 //!
+//! Anonymize consumes the audit and returns [`Anonymized`]: the
+//! redacted document and elide's [`AppliedReport`], the read-only
+//! record of what was redacted. What was reviewed and what was
+//! redacted are separate values with separate digests, so an
+//! audit's digest holds from analyze to anonymize.
+//!
 //! [`Engine::analyze`]: crate::Engine::analyze
 //! [`Engine::anonymize`]: crate::Engine::anonymize
 
@@ -24,9 +30,9 @@ mod csv;
 mod registered;
 mod restore;
 
-use elide::entity::audit::AuditHash;
+use elide::audit::AuditHash;
 use elide::modality::Modality;
-use elide::{ArtifactSet, PartId, Report};
+use elide::report::{AppliedReport, Artifacts, Report};
 use elide_provider::{CodecParams, ComponentSelection, DocumentContext};
 use elide_schema::recognition::Recognition;
 use schemars::JsonSchema;
@@ -34,6 +40,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 pub use self::registered::{RegisteredComponents, RegisteredEnricher, RegisteredRecognizer};
+use crate::file::Document;
 
 /// What [`Engine::analyze`] produced: the [`Audit`] and, beside
 /// it, the enrichment content the pass extracted.
@@ -41,7 +48,7 @@ pub use self::registered::{RegisteredComponents, RegisteredEnricher, RegisteredR
 /// The two are separate because they are governed differently. An
 /// [`Audit`] is references and decisions — entity locations plus
 /// their provenance — and carries no content of its own, so it is
-/// safe to hand around, log, and export. An [`ArtifactSet`] is the
+/// safe to hand around, log, and export. [`Artifacts`] are the
 /// opposite: an OCR layout or a transcript *is* the source text,
 /// so a recording's transcript is as sensitive as the recording.
 /// Keeping it out of the audit means serializing an audit can
@@ -63,7 +70,25 @@ pub struct Analyzed {
     ///
     /// Carries document content: govern it as you would the
     /// document itself.
-    pub artifacts: ArtifactSet,
+    pub artifacts: Artifacts,
+}
+
+/// What [`Engine::anonymize`] produced: the redacted document and
+/// the record of what was redacted.
+///
+/// The record is elide's [`AppliedReport`]: every entity's trail
+/// ending in the redaction that ran on it, read-only so it is never
+/// reviewed or applied again. Read a redaction certificate from it
+/// with [`AppliedReport::certificate`], keep its
+/// [`digest`](AppliedReport::digest), and read a stored one back
+/// with [`Schema::read`](elide::schema::Schema::read).
+///
+/// [`Engine::anonymize`]: crate::Engine::anonymize
+pub struct Anonymized {
+    /// The document, redacted and re-encoded in its own format.
+    pub document: Document,
+    /// What was redacted, and by which operator under which rule.
+    pub report: AppliedReport,
 }
 
 /// What detection found in one document.
@@ -94,7 +119,7 @@ pub struct Analyzed {
 /// required, so a generated client would reject responses this
 /// crate really emits.
 ///
-/// [`Report`]: elide::Report
+/// [`Report`]: elide::report::Report
 /// [`SchemaSettings::for_serialize`]: schemars::generate::SchemaSettings::for_serialize
 #[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -103,12 +128,12 @@ pub struct Audit {
     /// parts nested in one, each entity carrying its provenance
     /// chain.
     ///
-    /// Read it through [`Report::part`] and change it only through a
+    /// Read it through [`Report::parts`] and change it only through a
     /// review: [`EditSet::apply`] records each reviewer decision on
     /// the entities it touches.
     ///
-    /// [`Report`]: elide::Report
-    /// [`Report::part`]: elide::Report::part
+    /// [`Report`]: elide::report::Report
+    /// [`Report::parts`]: elide::report::Report::parts
     /// [`EditSet::apply`]: crate::entity::EditSet::apply
     pub report: Report,
     /// What the caller asserted when this document was analyzed:
@@ -174,9 +199,8 @@ impl Audit {
         ])
     }
 
-    /// Whether the entity `id` will be left alone.
-    ///
-    /// Entities no policy acted on, by modality and label.
+    /// Entities no policy acted on, by modality and label: a preview,
+    /// read on the audit analyze returns.
     ///
     /// An entity here was detected, was not suppressed by a
     /// reviewer, and no operator was even *picked* for it — so it
@@ -189,10 +213,16 @@ impl Audit {
     /// redaction, so an operator that deliberately kept a value
     /// (`Keep`) does not read as a gap — it was chosen.
     ///
-    /// Empty after a pass that covered everything it found. Worth
-    /// checking before returning a document as de-identified.
+    /// Empty after a pass that covered everything it found. Analyze
+    /// picks for every detection a policy covers; an entity a
+    /// reviewer adds is picked only when anonymize runs, so it reads
+    /// here until then. What passed through a finished anonymize is
+    /// the applied report's
+    /// [certificate](elide::report::AppliedReport::certificate):
+    /// each finding it discloses as [`Unmatched`].
     ///
-    /// [`Selected`]: elide::entity::audit::AuditKind::Selected
+    /// [`Selected`]: elide::audit::AuditKind::Selected
+    /// [`Unmatched`]: elide::certificate::Disclosure::Unmatched
     #[must_use]
     pub fn unhandled(&self) -> Vec<Unhandled> {
         let mut unhandled = Vec::new();
@@ -211,12 +241,12 @@ impl Audit {
         // The part tree alone: the sole document is itself a
         // depth-1 part, so reading it as well would report every
         // entity of a single-document report twice.
-        let parts: Vec<PartId> = self.report.part_ids().map(|(id, _)| id.clone()).collect();
+        let parts = self.report.parts();
         parts
-            .into_iter()
-            .flat_map(move |id| {
-                self.report
-                    .part::<M>(&id)
+            .ids()
+            .flat_map(move |(id, _)| {
+                parts
+                    .get::<M>(id)
                     .map(|part| part.entities())
                     .unwrap_or_default()
                     .iter()
@@ -229,6 +259,8 @@ impl Audit {
             })
     }
 
+    /// Whether the entity `id` will be left alone.
+    ///
     /// Reads the entity's own trail, so an applied suppression
     /// still reports as suppressed after a round trip.
     ///
@@ -238,7 +270,8 @@ impl Audit {
     #[must_use]
     pub fn is_suppressed<M: Modality>(&self, id: Uuid) -> bool {
         self.report
-            .entity_anywhere::<M>(id)
+            .parts()
+            .entity::<M>(id)
             .is_some_and(elide::entity::Entity::is_suppressed)
     }
 }

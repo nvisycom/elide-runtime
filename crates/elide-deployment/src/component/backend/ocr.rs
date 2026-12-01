@@ -15,7 +15,8 @@
 //!   per-kind fields flattened onto the wire.
 //! - [`OcrBackend`] is the discriminated backend enum: Bento today.
 //!
-//! [`Enrichers`]: super::Enrichers
+//! [`Component<OcrBackend>`]: crate::component::Component
+//! [`Enrichers`]: crate::component::Enrichers
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

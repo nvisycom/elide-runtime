@@ -10,11 +10,11 @@
 //! reads a report without reaching past this crate.
 //!
 //! [`Audit`]: crate::Audit
-//! [`Report`]: elide::Report
+//! [`Report`]: elide::report::Report
 
-pub use elide::entity::audit::{
-    Attribution, AuditEvent, AuditHash, AuditKind, AuditLog, ModelId, PatternRule, RuleMatch,
-};
+pub use elide::audit::recognition::{ModelId, PatternRule};
+pub use elide::audit::redaction::RuleMatch;
+pub use elide::audit::{AuditEvent, AuditHash, AuditKind, AuditLog};
 pub use elide::entity::{Entity, EntityCoRef, Label, LabelCatalog, LabelLocale, LabelRef};
 #[doc(inline)]
 pub use elide_review::{

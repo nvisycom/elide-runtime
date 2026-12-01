@@ -47,7 +47,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
 # Elide crates
-elide = { workspace = true, features = ["serde", "schema", "llm", "llm-rig"] }
+elide = { workspace = true, features = ["schema", "llm", "llm-rig"] }
 
 # Serialization
 serde = { workspace = true, features = ["derive"] }

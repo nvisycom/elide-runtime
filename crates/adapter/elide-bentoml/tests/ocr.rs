@@ -20,8 +20,8 @@ async fn ocr_roundtrip_decodes_image_filters_words_and_projects_pixels() {
     let backend = BentoOcr::new(&server.url, "e2e/ocr")
         .unwrap()
         .with_default_threshold(0.5);
-    let request = |image| OcrRequest {
-        image,
+    let request = |image: &[u8]| OcrRequest {
+        image: image.to_vec().into(),
         format: ImageFormat::Png,
         dimensions: Dimensions::new(100, 50),
         language: None,

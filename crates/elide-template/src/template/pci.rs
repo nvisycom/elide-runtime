@@ -24,8 +24,8 @@
 //!   is the keyed-hash posture §3.5.1.1 mandates (effective
 //!   2025-03-31): hashes rendering PAN unreadable must be keyed
 //!   cryptographic hashes of the entire PAN, so an unkeyed digest
-//!   no longer satisfies §3.5.1. Requires the engine to have a
-//!   `KeyProvider` wired.
+//!   no longer satisfies §3.5.1. Requires a key supplied with each
+//!   anonymize call.
 //! - [`PciPanRender::HmacSha512`] → `HmacHash { algorithm: Sha512 }`
 //!   is the same posture with SHA-512. PCI DSS's "strong cryptography"
 //!   glossary definition covers the SHA-2 family; both qualify.
@@ -120,13 +120,13 @@ pub enum PciPanRender {
     /// named requirement: §3.5.1.1 governs hashing, not
     /// truncation.
     TruncateLastFour,
-    /// Replace stored PAN with an HMAC-SHA-256 digest keyed on
-    /// the engine's `KeyProvider`. Satisfies §3.5.1.1 (effective
+    /// Replace stored PAN with an HMAC-SHA-256 digest, keyed by the
+    /// key supplied with each anonymize call. Satisfies §3.5.1.1 (effective
     /// 2025-03-31), which requires hashes rendering PAN unreadable
     /// to be keyed cryptographic hashes of the entire PAN.
     HmacSha256,
-    /// Replace stored PAN with an HMAC-SHA-512 digest keyed on
-    /// the engine's `KeyProvider`. Same §3.5.1.1 posture as
+    /// Replace stored PAN with an HMAC-SHA-512 digest, keyed by the
+    /// key supplied with each anonymize call. Same §3.5.1.1 posture as
     /// [`HmacSha256`](Self::HmacSha256) with a wider digest; PCI
     /// DSS's "strong cryptography" definition covers the SHA-2
     /// family.
@@ -282,7 +282,7 @@ fn spec(render: PciPanRender) -> RenderSpec {
             id: "pci_dss_pan_hmac_sha256",
             name: "PCI DSS §3.5.1 PAN: HMAC-SHA-256",
             description: "Render stored PAN unreadable via a keyed HMAC-SHA-256 digest. Requires \
-                          the engine to have a KeyProvider wired.",
+                          a key supplied with each anonymize call.",
             policy_id: HMAC_SHA256_POLICY_ID,
             policy_name: "pci-dss-pan-hmac-sha256",
             policy_description: HMAC_POLICY_DESCRIPTION,
@@ -300,7 +300,7 @@ fn spec(render: PciPanRender) -> RenderSpec {
             id: "pci_dss_pan_hmac_sha512",
             name: "PCI DSS §3.5.1 PAN: HMAC-SHA-512",
             description: "Render stored PAN unreadable via a keyed HMAC-SHA-512 digest. Requires \
-                          the engine to have a KeyProvider wired.",
+                          a key supplied with each anonymize call.",
             policy_id: HMAC_SHA512_POLICY_ID,
             policy_name: "pci-dss-pan-hmac-sha512",
             policy_description: HMAC_POLICY_DESCRIPTION,

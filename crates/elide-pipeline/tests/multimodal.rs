@@ -96,11 +96,12 @@ async fn analyze_captures_text_body_and_image_part() {
 
     let part_id = PartId::leaf(DOCUMENT).child(IMAGE_PART_ID);
     assert!(
-        analyzed.report.part::<Image>(&part_id).is_ok(),
+        analyzed.report.parts().get::<Image>(&part_id).is_ok(),
         "expected part `{IMAGE_PART_ID}` to carry Image entities; got parts: {:?}",
         analyzed
             .report
-            .part_ids()
+            .parts()
+            .ids()
             .map(|(id, _)| id.to_string())
             .collect::<Vec<_>>(),
     );
@@ -109,7 +110,7 @@ async fn analyze_captures_text_body_and_image_part() {
 #[tokio::test]
 async fn anonymize_redacts_targeted_entity_and_preserves_other_parts() {
     let engine = engine();
-    let mut analyzed = engine
+    let analyzed = engine
         .analyze(raw_docx(), &[detect_only()], &default_spec())
         .await
         .expect("analyze succeeds")
@@ -144,16 +145,16 @@ async fn anonymize_redacts_targeted_entity_and_preserves_other_parts() {
         .anonymize(
             raw_docx(),
             std::slice::from_ref(&review_policy),
-            &mut analyzed,
+            analyzed,
             None,
         )
         .await
         .expect("anonymize succeeds");
-    write_artefact("sample", "out.docx", &outcome.bytes);
+    write_artefact("sample", "out.docx", &outcome.document.bytes);
 
     let original_body =
         read_zip_entry(SAMPLE_DOCX, "word/document.xml").expect("fixture has word/document.xml");
-    let redacted_body = read_zip_entry(&outcome.bytes, "word/document.xml")
+    let redacted_body = read_zip_entry(&outcome.document.bytes, "word/document.xml")
         .expect("redacted docx still has word/document.xml");
     assert_ne!(
         redacted_body, original_body,
@@ -161,7 +162,7 @@ async fn anonymize_redacts_targeted_entity_and_preserves_other_parts() {
     );
 
     let image_bytes =
-        read_zip_entry(&outcome.bytes, IMAGE_PART_ID).expect("image part survives apply");
+        read_zip_entry(&outcome.document.bytes, IMAGE_PART_ID).expect("image part survives apply");
     let original_image =
         read_zip_entry(SAMPLE_DOCX, IMAGE_PART_ID).expect("fixture has the image part");
     assert_eq!(
@@ -205,19 +206,14 @@ async fn anonymize_succeeds_when_policies_supply_catalog_afresh() {
     let engine = engine();
 
     let policy = detect_only();
-    let mut analyzed = engine
+    let analyzed = engine
         .analyze(raw_docx(), std::slice::from_ref(&policy), &default_spec())
         .await
         .expect("analyze succeeds")
         .audit;
 
     engine
-        .anonymize(
-            raw_docx(),
-            std::slice::from_ref(&policy),
-            &mut analyzed,
-            None,
-        )
+        .anonymize(raw_docx(), std::slice::from_ref(&policy), analyzed, None)
         .await
         .expect("anonymize succeeds when catalog is re-derived from the same policy set");
 }
@@ -307,7 +303,7 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
     // caller cannot tell from "there was nothing to redact" — so it
     // is refused instead.
     let engine = engine();
-    let mut audit = Audit {
+    let audit = Audit {
         recognition: Vec::new(),
         report: Report::new(),
         context: DocumentContext::default(),
@@ -316,7 +312,7 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
     };
 
     let Err(err) = engine
-        .anonymize(raw_docx(), &[detect_only()], &mut audit, None)
+        .anonymize(raw_docx(), &[detect_only()], audit, None)
         .await
     else {
         panic!("an audit with no body must not silently redact nothing");

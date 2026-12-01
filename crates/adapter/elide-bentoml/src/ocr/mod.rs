@@ -32,8 +32,8 @@ use std::time::Duration;
 
 use bentoml::{Client, Endpoint};
 use elide_core::Result;
+use elide_core::audit::recognition::ModelId;
 use elide_core::backend::Backend;
-use elide_core::entity::audit::ModelId;
 use elide_image::ocr::{OcrRequest, OcrResponse};
 use hipstr::HipStr;
 use uuid::Uuid;

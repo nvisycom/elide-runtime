@@ -363,7 +363,7 @@ impl Provider {
     /// anonymize where the operator actually runs.
     ///
     /// [`KeyProvider`]: elide::redaction::operators::KeyProvider
-    /// [`Selected`]: elide::entity::audit::AuditKind::Selected
+    /// [`Selected`]: elide::audit::AuditKind::Selected
     pub fn record_picks(&self, pass: &Pass<'_>, report: &mut Report) -> Result<()> {
         // Same gate the orchestrator builders run. This method is a
         // public entry point that *writes* to `report`, so skipping

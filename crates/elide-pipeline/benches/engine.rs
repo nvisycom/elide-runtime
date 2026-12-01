@@ -86,21 +86,20 @@ fn engine(c: &mut Criterion) {
         });
     });
 
-    // Analyze is re-run inside the timed closure: anonymize takes
-    // the audit by `&mut` and stamps a redaction event on every
-    // entity, so a shared one cannot be reused across iterations.
+    // Analyze is re-run inside the timed closure: anonymize consumes
+    // the audit, so a shared one cannot be reused across iterations.
     // The analyze figure above is what to subtract.
     group.bench_function("analyze_then_anonymize", |b| {
         b.iter(|| {
             runtime.block_on(async {
-                let mut audit: Audit = engine
+                let audit: Audit = engine
                     .analyze(document(&bytes), &policies, &request)
                     .await
                     .expect("analyze")
                     .audit;
                 black_box(
                     engine
-                        .anonymize(document(&bytes), &policies, &mut audit, None)
+                        .anonymize(document(&bytes), &policies, audit, None)
                         .await
                         .expect("anonymize"),
                 )

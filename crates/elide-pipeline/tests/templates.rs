@@ -41,7 +41,7 @@ fn default_spec() -> RequestContext {
 /// Run `template` through analyze + anonymize against the sample
 /// and return the redacted body as a UTF-8 string.
 async fn apply(engine: &Engine, template: Template, request: &RequestContext) -> String {
-    let mut analyzed = engine
+    let analyzed = engine
         .analyze(
             raw_txt(),
             std::slice::from_ref(&template.policy),
@@ -54,12 +54,12 @@ async fn apply(engine: &Engine, template: Template, request: &RequestContext) ->
         .anonymize(
             raw_txt(),
             std::slice::from_ref(&template.policy),
-            &mut analyzed,
+            analyzed,
             request.key.as_ref(),
         )
         .await
         .expect("anonymize succeeds");
-    String::from_utf8(redacted.bytes.to_vec()).expect("body is utf-8")
+    String::from_utf8(redacted.document.bytes.to_vec()).expect("body is utf-8")
 }
 
 #[tokio::test]
@@ -239,7 +239,7 @@ async fn pci_dss_pan_hmac_requires_key_provider() {
         },
     }
     .build();
-    let mut analyzed = engine()
+    let analyzed = engine()
         .analyze(
             raw_txt(),
             std::slice::from_ref(&template.policy),
@@ -248,15 +248,17 @@ async fn pci_dss_pan_hmac_requires_key_provider() {
         .await
         .expect("analyze succeeds without a key")
         .audit;
-    let err = engine()
+    let Err(err) = engine()
         .anonymize(
             raw_txt(),
             std::slice::from_ref(&template.policy),
-            &mut analyzed,
+            analyzed,
             None,
         )
         .await
-        .expect_err("anonymize must fail when the request supplies no key");
+    else {
+        panic!("anonymize must fail when the request supplies no key");
+    };
     assert!(
         err.to_string().contains("KeyProvider"),
         "expected error naming the missing KeyProvider; got: {err}",

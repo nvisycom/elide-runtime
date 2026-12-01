@@ -1,5 +1,6 @@
-//! CSV export for [`Audit`]. Gated on the `audit-csv` cargo
-//! feature.
+//! CSV export for an [`Audit`] and an [`Anonymized`]: what
+//! analysis found, and what anonymize redacted. Gated on the
+//! `audit-csv` cargo feature.
 //!
 //! Three tables, one join key, via [`ExportCsv`]. Each writes to
 //! any `impl Write`; callers decide where the bytes land (a file,
@@ -19,17 +20,19 @@
 
 use std::{io, result};
 
+use elide::audit::review::ManualIntent;
+use elide::audit::{Actor, AuditKind};
 use elide::entity::Entity;
-use elide::entity::audit::{Actor, Attribution, AuditKind, ManualIntent};
 use elide::modality::Modality;
-use elide::{Error, ErrorKind, PartId, Result};
+use elide::redaction::Attribution;
+use elide::{Error, ErrorKind, PartId, Parts, Result};
 use elide_export::{ExportCsv, Table, write_rows};
 use elide_review::sorted_part_ids;
 use elide_schema::each_modality;
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
-use super::Audit;
+use super::{Anonymized, Audit};
 
 impl ExportCsv for Audit {
     /// Entities first, then their provenance, then reviewer
@@ -78,94 +81,113 @@ impl ExportCsv for Audit {
     /// Returns [`ErrorKind::Processing`] on I/O or serialization
     /// failure.
     fn write_csv<W: io::Write>(&self, table: Table, writer: W) -> Result<()> {
-        match table {
-            Table::Entities => write_rows(writer, EntityRow::header(), self.entity_rows()),
-            Table::Provenance => {
-                write_rows(writer, ProvenanceRow::header(), self.provenance_rows())
-            }
-            Table::Reviews => write_rows(writer, ReviewRow::header(), self.review_rows()),
-            // `Table` is `#[non_exhaustive]`: a table added there
-            // that this audit cannot project is a caller error, not
-            // a silent empty file.
-            other => Err(Error::new(
-                ErrorKind::Configuration,
-                format!("audit has no `{other}` table to export"),
-            )),
-        }
+        write_table(self.report.parts(), table, writer)
     }
 }
 
-impl Audit {
-    /// Iterate every entity across every part, sorted by
-    /// `(part_id, entity_id)` for stable output.
-    fn entity_rows(&self) -> Vec<EntityRow<'_>> {
-        let mut rows = Vec::new();
-        let parts = sorted_part_ids(&self.report);
-        each_modality!(|M| {
-            for id in &parts {
-                if let Ok(entities) = self.report.part::<M>(id).map(|part| part.entities()) {
-                    extend_entity_rows::<M>(entities, &encode_part_path(id), &mut rows);
-                }
-            }
-        });
-        rows.sort_by(|a, b| {
-            a.part_id
-                .cmp(&b.part_id)
-                .then(a.entity_id.cmp(&b.entity_id))
-        });
-        rows
-    }
+impl ExportCsv for Anonymized {
+    /// The same tables as an [`Audit`]'s, read from the applied
+    /// report: each entity's provenance now ends in the redaction
+    /// that ran on it.
+    const TABLES: &'static [Table] = <Audit as ExportCsv>::TABLES;
 
-    /// One row per event on every entity's provenance chain,
-    /// sorted by `(entity_id, event_index)`.
-    fn provenance_rows(&self) -> Vec<ProvenanceRow<'_>> {
-        let mut rows = Vec::new();
-        let parts = sorted_part_ids(&self.report);
-        each_modality!(|M| {
-            for id in &parts {
-                if let Ok(entities) = self.report.part::<M>(id).map(|part| part.entities()) {
-                    extend_provenance_rows(entities, &mut rows);
-                }
-            }
-        });
-        rows.sort_by(|a, b| {
-            a.entity_id
-                .cmp(&b.entity_id)
-                .then(a.event_index.cmp(&b.event_index))
-        });
-        rows
-    }
-
-    /// One row per reviewer override, sorted by `(entity_id,
-    /// timestamp)`.
+    /// Write one table of what this anonymize redacted as CSV, in
+    /// the columns and order [`Audit`]'s export documents.
     ///
-    /// Empty for an audit no reviewer touched, which is the common
-    /// case: an export runs whether or not a review happened, and
-    /// an empty table says "nothing was overridden" rather than
-    /// failing.
-    fn review_rows(&self) -> Vec<ReviewRow<'_>> {
-        let mut rows = Vec::new();
-        let parts = sorted_part_ids(&self.report);
-        each_modality!(|M| {
-            for id in &parts {
-                if let Ok(entities) = self.report.part::<M>(id).map(|part| part.entities()) {
-                    extend_review_rows(entities, &mut rows);
-                }
-            }
-        });
-        // By timestamp within an entity, so two overrides on one
-        // entity read in the order a reviewer made them.
-        rows.sort_by(|a, b| {
-            a.entity_id
-                .cmp(&b.entity_id)
-                .then_with(|| a.timestamp.cmp(&b.timestamp))
-        });
-        rows
+    /// # Errors
+    ///
+    /// Returns [`ErrorKind::Processing`] on I/O or serialization
+    /// failure.
+    fn write_csv<W: io::Write>(&self, table: Table, writer: W) -> Result<()> {
+        write_table(self.report.parts(), table, writer)
     }
+}
+
+/// Write `table` of the report `parts` reads.
+fn write_table<W: io::Write>(parts: Parts<'_>, table: Table, writer: W) -> Result<()> {
+    match table {
+        Table::Entities => write_rows(writer, EntityRow::header(), entity_rows(parts)),
+        Table::Provenance => write_rows(writer, ProvenanceRow::header(), provenance_rows(parts)),
+        Table::Reviews => write_rows(writer, ReviewRow::header(), review_rows(parts)),
+        // `Table` is `#[non_exhaustive]`: a table added there
+        // that a report cannot project is a caller error, not
+        // a silent empty file.
+        other => Err(Error::new(
+            ErrorKind::Configuration,
+            format!("a report has no `{other}` table to export"),
+        )),
+    }
+}
+
+/// Iterate every entity across every part, sorted by
+/// `(part_id, entity_id)` for stable output.
+fn entity_rows(parts: Parts<'_>) -> Vec<EntityRow<'_>> {
+    let mut rows = Vec::new();
+    let ids = sorted_part_ids(parts);
+    each_modality!(|M| {
+        for id in &ids {
+            if let Ok(entities) = parts.get::<M>(id).map(|part| part.entities()) {
+                extend_entity_rows::<M>(entities, &encode_part_path(id), &mut rows);
+            }
+        }
+    });
+    rows.sort_by(|a, b| {
+        a.part_id
+            .cmp(&b.part_id)
+            .then(a.entity_id.cmp(&b.entity_id))
+    });
+    rows
+}
+
+/// One row per event on every entity's provenance chain,
+/// sorted by `(entity_id, event_index)`.
+fn provenance_rows(parts: Parts<'_>) -> Vec<ProvenanceRow<'_>> {
+    let mut rows = Vec::new();
+    let ids = sorted_part_ids(parts);
+    each_modality!(|M| {
+        for id in &ids {
+            if let Ok(entities) = parts.get::<M>(id).map(|part| part.entities()) {
+                extend_provenance_rows(entities, &mut rows);
+            }
+        }
+    });
+    rows.sort_by(|a, b| {
+        a.entity_id
+            .cmp(&b.entity_id)
+            .then(a.event_index.cmp(&b.event_index))
+    });
+    rows
+}
+
+/// One row per reviewer override, sorted by `(entity_id,
+/// timestamp)`.
+///
+/// Empty for a report no reviewer touched, which is the common
+/// case: an export runs whether or not a review happened, and
+/// an empty table says "nothing was overridden" rather than
+/// failing.
+fn review_rows(parts: Parts<'_>) -> Vec<ReviewRow<'_>> {
+    let mut rows = Vec::new();
+    let ids = sorted_part_ids(parts);
+    each_modality!(|M| {
+        for id in &ids {
+            if let Ok(entities) = parts.get::<M>(id).map(|part| part.entities()) {
+                extend_review_rows(entities, &mut rows);
+            }
+        }
+    });
+    // By timestamp within an entity, so two overrides on one
+    // entity read in the order a reviewer made them.
+    rows.sort_by(|a, b| {
+        a.entity_id
+            .cmp(&b.entity_id)
+            .then_with(|| a.timestamp.cmp(&b.timestamp))
+    });
+    rows
 }
 
 /// One entity row for CSV export. Every borrowed field points
-/// into the source [`Audit`] for the lifetime of the export.
+/// into the source report for the lifetime of the export.
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 struct EntityRow<'a> {

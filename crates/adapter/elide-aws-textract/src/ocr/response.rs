@@ -14,7 +14,7 @@
 use std::num::NonZeroU32;
 
 use aws_sdk_textract::types::{Block, BlockType};
-use elide_core::entity::audit::ModelId;
+use elide_core::audit::recognition::ModelId;
 use elide_core::primitive::{Confidence, UnitBoundingBox};
 use elide_image::modality::{ImageLocation, LayoutRegion};
 use elide_image::ocr::OcrResponse;

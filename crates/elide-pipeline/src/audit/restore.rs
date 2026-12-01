@@ -10,7 +10,7 @@
 //! reads back through the same registry directly:
 //! `Restorer::builtin().restore(&expected, deserializer)`.
 
-use elide::entity::audit::AuditHash;
+use elide::audit::AuditHash;
 use elide::{Error, ErrorKind, Report, Restorer, Result};
 use elide_provider::{CodecParams, ComponentSelection, DocumentContext};
 use elide_schema::recognition::Recognition;

@@ -8,7 +8,7 @@ mod rule;
 mod scope;
 
 use elide::entity::LabelRef;
-use elide::entity::audit::Attribution;
+use elide::redaction::Attribution;
 use hipstr::HipStr;
 pub use predicate::Predicate;
 use schemars::JsonSchema;
@@ -35,8 +35,8 @@ pub struct Policy {
     /// when a rule that fired carried no [`Attribution::Cited`]
     /// attribution to render.
     ///
-    /// [`Attribution`]: elide::entity::audit::Attribution
-    /// [`Attribution::Cited`]: elide::entity::audit::Attribution::Cited
+    /// [`Attribution`]: elide::redaction::Attribution
+    /// [`Attribution::Cited`]: elide::redaction::Attribution::Cited
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
     /// Optional description for reviewers.
@@ -130,7 +130,7 @@ impl Policy {
     /// both cite §164.514(b)(2) — therefore read alike in the trail.
     /// Distinguishing them means giving each a distinct attribution.
     ///
-    /// [`Freeform`]: elide::entity::audit::Attribution::Freeform
+    /// [`Freeform`]: elide::redaction::Attribution::Freeform
     #[must_use]
     pub fn rule_attribution(&self, rule: &PolicyRule) -> Attribution {
         match &rule.attribution {

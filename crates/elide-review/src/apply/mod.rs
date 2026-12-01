@@ -29,12 +29,12 @@
 
 mod hidden;
 
-use elide::entity::audit::Attribution;
 use elide::modality::Modality;
 use elide::modality::audio::Audio;
 use elide::modality::image::Image;
 use elide::modality::tabular::Tabular;
 use elide::modality::text::Text;
+use elide::redaction::Attribution;
 use elide::{Orchestrator, PartId, Report, Review, ReviewPart};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -161,7 +161,8 @@ fn added_to<M: EditBucket>(report: &Report, edit: &Edit<M>) -> Option<PartId> {
     match &add.part {
         Some(path) => Some(PartId::from_segments(path.clone())),
         None => report
-            .part_ids()
+            .parts()
+            .ids()
             .map(|(id, _)| id)
             .find(|id| id.depth() == 1)
             .cloned(),
@@ -170,12 +171,13 @@ fn added_to<M: EditBucket>(report: &Report, edit: &Edit<M>) -> Option<PartId> {
 
 /// The part of `report` holding the `M` entity `id`.
 fn part_of<M: Modality>(report: &Report, id: Uuid) -> Option<PartId> {
-    report
-        .part_ids()
+    let parts = report.parts();
+    parts
+        .ids()
         .map(|(part, _)| part)
         .find(|part| {
-            report
-                .part::<M>(part)
+            parts
+                .get::<M>(part)
                 .is_ok_and(|entities| entities.entity(id).is_some())
         })
         .cloned()

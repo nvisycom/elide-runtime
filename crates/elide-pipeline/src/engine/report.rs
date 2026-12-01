@@ -32,7 +32,8 @@ pub(super) fn has_documents(report: &Report) -> bool {
 /// part.
 pub(super) fn document_names(report: &Report) -> impl Iterator<Item = &str> {
     report
-        .part_ids()
+        .parts()
+        .ids()
         .filter(|(id, _)| id.depth() == 1)
         .map(|(id, _)| id.last_segment())
 }

@@ -31,7 +31,7 @@
 //! `name` from the policy's UUID, `description` from the rule's
 //! UUID (or omitted for the policy fallback).
 //!
-//! [`Attribution`]: elide::entity::audit::Attribution
+//! [`Attribution`]: elide::redaction::Attribution
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

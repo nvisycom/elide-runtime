@@ -39,6 +39,10 @@ mod image;
 mod tabular;
 mod text;
 
+/// Who answers for a redaction: the citation or name a rule or scope
+/// carries, stamped onto every redaction event it causes.
+#[doc(inline)]
+pub use elide::redaction::Attribution;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

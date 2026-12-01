@@ -25,9 +25,8 @@
 //! [`Rule::fallback`]: elide::redaction::Rule::fallback
 
 use elide::Result;
-use elide::entity::audit::Attribution;
 use elide::modality::Modality;
-use elide::redaction::{Anonymizer, MatchContext, Operator, Rule};
+use elide::redaction::{Anonymizer, Attribution, MatchContext, Operator, Rule};
 use elide_schema::policy::{Policy, Predicate};
 use elide_schema::redaction::ModalityRedactions;
 use uuid::Uuid;

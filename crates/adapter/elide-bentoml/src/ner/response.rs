@@ -1,6 +1,6 @@
 //! Adapt Python Unicode code-point offsets to Rust UTF-8 byte ranges.
 
-use elide_core::entity::audit::ModelId;
+use elide_core::audit::recognition::ModelId;
 use elide_core::primitive::LanguageTag;
 use elide_ner::backend::{NerRequest, NerResponse, NerSpan};
 

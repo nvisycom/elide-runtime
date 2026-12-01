@@ -85,7 +85,7 @@ fn decide<M: Modality>(
 where
     M::Location: Serialize + DeserializeOwned,
 {
-    let part = report.part::<M>(&item.part)?;
+    let part = report.parts().get::<M>(&item.part)?;
     // The index was built from this report, so the entity is there.
     let Some(entity) = part.entity(item.id) else {
         return Ok(());

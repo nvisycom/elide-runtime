@@ -18,6 +18,19 @@ updates:
     rebase-strategy: "auto"
     versioning-strategy: "auto"
     groups:
+      # Every elide crate tracks one commit of elide's main branch, so they
+      # always move together. A dependency joins the first group it matches.
+      elide:
+        patterns:
+          - "elide"
+          - "elide-*"
+      # Test and bench tooling: a breaking bump here cannot break a user.
+      # Named rather than matched by dependency type, as they are declared in
+      # the workspace table, not in a crate's dev-dependencies.
+      dev-dependencies:
+        patterns:
+          - "criterion"
+          - "testcontainers"
       rust-dependencies:
         patterns:
           - "*"
@@ -48,6 +61,7 @@ updates:
   - package-ecosystem: "uv"
     directories:
       - "/"
+      - "/packages/elide-core"
       - "/packages/elide-ner"
       - "/packages/elide-ocr"
       - "/packages/elide-stt"
@@ -66,6 +80,23 @@ updates:
     rebase-strategy: "auto"
     versioning-strategy: "auto"
     groups:
+      # torchaudio and torchcodec are built against one torch release, so
+      # they always move together, a breaking bump included.
+      torch:
+        patterns:
+          - "torch"
+          - "torchaudio"
+          - "torchcodec"
+      # pydantic-settings is versioned against one pydantic API.
+      pydantic:
+        patterns:
+          - "pydantic"
+          - "pydantic-settings"
+      # Test and lint tooling: a breaking bump here cannot break a service.
+      dev-dependencies:
+        patterns:
+          - "pytest"
+          - "ruff"
       python-dependencies:
         patterns:
           - "*"

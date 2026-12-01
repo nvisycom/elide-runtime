@@ -21,7 +21,7 @@ impl Engine {
     /// a reviewer is shown is what happens.
     ///
     /// A reviewer changes it through
-    /// [`EditSet::hidden`](crate::entity::EditSet::hidden): remove
+    /// [`EditSet::hidden`](crate::review::EditSet::hidden): remove
     /// an item, keep one, or remove all. Call this again after
     /// applying those edits to see the result.
     ///

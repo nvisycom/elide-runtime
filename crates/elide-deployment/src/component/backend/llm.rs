@@ -23,8 +23,7 @@
 //!
 //! [`elide::recognition::llm::provider::Provider`]: https://docs.rs/elide-llm/latest/elide_llm/provider/enum.Provider.html
 
-#[doc(inline)]
-pub use elide::recognition::llm::provider::{AuthenticatedProvider, UnauthenticatedProvider};
+use elide::recognition::llm::provider::{AuthenticatedProvider, UnauthenticatedProvider};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

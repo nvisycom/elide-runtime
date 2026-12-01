@@ -107,7 +107,7 @@ pub struct Anonymized {
 ///
 /// Reviewer edits are not here. They are the caller's own input,
 /// applied to the report before anonymize
-/// ([`EditSet::apply`](crate::entity::EditSet::apply)), so an audit
+/// ([`EditSet::apply`](crate::review::EditSet::apply)), so an audit
 /// carries what analysis found *as amended* rather than the
 /// amendments themselves.
 ///
@@ -140,7 +140,7 @@ pub struct Audit {
     ///
     /// [`Report`]: elide::report::Report
     /// [`Report::parts`]: elide::report::Report::parts
-    /// [`EditSet::apply`]: crate::entity::EditSet::apply
+    /// [`EditSet::apply`]: crate::review::EditSet::apply
     pub report: Report,
     /// The digest of the file analyzed.
     ///

@@ -5,7 +5,7 @@
 //! [`Certificate`]: what anonymize withheld from a document, with
 //! what only the runtime knows about the run around it.
 //!
-//! elide's own certificate, [`redaction::Certificate`], is read from
+//! elide's own certificate, [`elide::certificate::Certificate`], is read from
 //! an applied report and says only what that report can back: each
 //! finding withheld or left visible, why, and who reviewed it. What
 //! the report cannot know — which files went in and came out, which
@@ -23,11 +23,6 @@
 #[cfg(feature = "pdf")]
 mod pdf;
 mod record;
-
-/// elide's certificate, read from the applied report: what each
-/// document withheld and left visible, and why.
-#[doc(inline)]
-pub use elide::certificate as redaction;
 
 #[cfg(feature = "pdf")]
 #[cfg_attr(docsrs, doc(cfg(feature = "pdf")))]

@@ -12,8 +12,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::redaction;
-
 /// What one anonymize withheld from a document, the files it read
 /// and wrote, and the policies it ran under.
 ///
@@ -48,7 +46,7 @@ pub struct Certificate {
     /// What was withheld and left visible, and why: elide's
     /// certificate, naming the applied report it was read from by id
     /// and digest.
-    pub redaction: redaction::Certificate,
+    pub redaction: elide::certificate::Certificate,
 }
 
 /// The file a certificate vouches for: the one anonymize read, and

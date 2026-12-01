@@ -56,11 +56,6 @@ mod request;
 pub use elide_deployment as deployment;
 #[doc(inline)]
 pub use elide_deployment::Deployment;
-/// The raster mode a request carries on [`CodecParams`].
-///
-/// Re-exported so a caller naming the field's type does not need
-/// its own dependency on the PDF codec crate.
-pub use elide_pdf::primitive::RasterMode;
 /// What a caller asserts about a document, carried on
 /// [`RequestContext`]: re-exported so a caller building one does not
 /// need its own dependency on the schema crate.
@@ -74,9 +69,8 @@ pub use elide_schema::context::DocumentContext;
 pub use elide_schema::recognition::{CustomMatcher, MatchOn, Recognition};
 
 pub use self::detect::{
-    AttachTo, AuthenticatedProvider, Availability, Backend, Component, ComponentKeys,
-    ComponentSelection, Enrichers, LlmBackend, LlmSource, NerBackend, OcrBackend, Recognizers,
-    SttBackend, UnauthenticatedProvider,
+    AttachTo, Availability, Backend, Component, ComponentKeys, ComponentSelection, Enrichers,
+    LlmBackend, LlmSource, NerBackend, OcrBackend, Recognizers, SttBackend,
 };
 pub use self::orchestrator::{CodecParams, KeyConfig, Pass, Provider, RequestContext};
 pub use self::redact::hidden_content_policy;

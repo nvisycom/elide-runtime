@@ -8,14 +8,16 @@
 mod support;
 
 use bytes::Bytes;
+use elide::ErrorKind;
 use elide::audit::AuditKind;
 use elide::entity::{Label, LabelRef};
 use elide::modality::text::Text;
 use elide::primitive::Confidence;
 use elide::redaction::Attribution;
+use elide::report::AppliedReport;
 use elide_pipeline::file::Document;
 use elide_pipeline::provider::{Deployment, Provider, Recognition, RequestContext};
-use elide_pipeline::{AnonymizeRequest, AppliedReport, Audit, Engine, ErrorKind};
+use elide_pipeline::{AnonymizeRequest, Audit, Engine};
 use elide_schema::policy::{LabelEntry, LabelScope, Policy, PolicyRule, Predicate, RuleDispatch};
 use elide_schema::recognition::{CustomMatcher, MatchOn};
 use elide_schema::redaction::{ModalityRedactions, TextRedaction};

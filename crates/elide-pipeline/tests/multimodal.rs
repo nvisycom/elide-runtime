@@ -14,12 +14,13 @@ use elide::entity::LabelRef;
 use elide::modality::image::Image;
 use elide::modality::text::Text;
 use elide::report::Report;
+use elide::schema::Schema;
 use elide::{ErrorKind, PartId};
 use elide_pipeline::file::{Document, Sha256};
 use elide_pipeline::provider::{
     CodecParams, Deployment, DocumentContext, OcrBackend, Provider, RequestContext,
 };
-use elide_pipeline::{AnonymizeRequest, Audit, Engine, Schema};
+use elide_pipeline::{AnonymizeRequest, Audit, Engine};
 use elide_schema::policy::{LabelScope, Policy};
 use elide_schema::redaction::ModalityRedactions;
 use support::SoleDocument;

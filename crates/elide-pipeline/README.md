@@ -25,8 +25,10 @@ configuration came from.
 
 This crate is the umbrella entry point: everything a caller needs is
 surfaced here, including the provider vocabulary, the request schemas
-(plan and file), the underlying Elide toolkit, and the governance
-vocabulary. A host depends on this crate alone, and on elide-certificate
+(plan and file), and the governance vocabulary. The Elide toolkit is
+re-exported whole as `elide`, at the version the runtime was built
+with, rather than mirrored type by type, so a host names elide's own
+types through it and they always match the engine's. A host depends on this crate alone, and on elide-certificate
 as well only to render certificates as PDFs.
 
 ## Project

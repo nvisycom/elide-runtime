@@ -22,7 +22,7 @@
 use bytes::Bytes;
 use elide::codec::{Document as CodecDocument, FormatRegistry};
 use elide::{Error, ErrorKind, NamedDocument, Result};
-use elide_provider::{CodecParams, RasterMode, hidden_content_policy};
+use elide_provider::{CodecParams, hidden_content_policy};
 
 use super::Engine;
 use crate::file::Document;
@@ -102,7 +102,7 @@ async fn decode_configured(
     // the renderer. Refuse rather than decode without it:
     // silently falling back to `Auto` would hand a text-layer
     // extraction to a caller who asked to rasterize.
-    if codec.raster_mode != RasterMode::default() {
+    if codec.raster_mode != Default::default() {
         #[cfg(feature = "codec-pdf-render")]
         {
             registry = registry

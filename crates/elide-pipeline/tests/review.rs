@@ -11,17 +11,19 @@
 mod support;
 
 use bytes::Bytes;
+use elide::ErrorKind;
 use elide::audit::{Actor, AuditKind};
+use elide::certificate::{Disclosure, Finding};
 use elide::entity::{Entity, LabelRef};
 use elide::modality::image::{Image, ImageLocation};
 use elide::modality::text::{Text, TextLocation};
 use elide::primitive::{BoundingBox, Point};
 use elide::redaction::Attribution;
-use elide_pipeline::certificate::redaction::{Disclosure, Finding};
-use elide_pipeline::entity::{Add, Edit, EditError, EditSet, Retag, Suppress};
+use elide::report::AppliedReport;
 use elide_pipeline::file::{Document, Sha256};
 use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::{AnonymizeRequest, AppliedReport, Audit, Engine, ErrorKind};
+use elide_pipeline::review::{Add, Edit, EditError, EditSet, Retag, Suppress};
+use elide_pipeline::{AnonymizeRequest, Audit, Engine};
 use elide_schema::policy::{LabelScope, Policy};
 use elide_schema::redaction::{ModalityRedactions, TextRedaction};
 use support::SoleDocument;

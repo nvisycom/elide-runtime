@@ -14,7 +14,10 @@ does today rather than how it got here.
 
 - **elide-pipeline** — the stateless engine and the umbrella entry
   point: decode, analyze, review, anonymize. Re-exports what the
-  other crates define, so a host reaches everything from here.
+  other crates define, so a host reaches everything from here, and
+  elide itself whole as `elide`. No crate mirrors elide's types one
+  by one: a host names them through that path, so they are always
+  the version the engine was built with.
 - **elide-provider** — deployment-owned configuration: which NER, LLM,
   OCR and STT backends exist, and the per-modality orchestrator built
   from them. A request toggles them; it does not choose them.

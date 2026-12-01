@@ -21,9 +21,7 @@ pub mod backend {
     mod ocr;
     mod stt;
 
-    pub use self::llm::{
-        AttachTo, AuthenticatedProvider, LlmBackend, LlmSource, UnauthenticatedProvider,
-    };
+    pub use self::llm::{AttachTo, LlmBackend, LlmSource};
     pub use self::ner::NerBackend;
     pub use self::ocr::OcrBackend;
     pub use self::stt::SttBackend;
@@ -36,10 +34,7 @@ use serde::{Deserialize, Serialize};
 pub use self::availability::{
     Availability, ComponentKeys, ComponentSelection, ResolvedComponents, Resolver,
 };
-pub use self::backend::{
-    AttachTo, AuthenticatedProvider, LlmBackend, LlmSource, NerBackend, OcrBackend, SttBackend,
-    UnauthenticatedProvider,
-};
+pub use self::backend::{AttachTo, LlmBackend, LlmSource, NerBackend, OcrBackend, SttBackend};
 pub use self::enrichers::Enrichers;
 pub use self::recognizers::Recognizers;
 use crate::feature::RateLimit;

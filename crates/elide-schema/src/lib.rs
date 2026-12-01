@@ -71,4 +71,9 @@ pub mod policy;
 pub mod recognition;
 pub mod redaction;
 
+/// The path [`each_modality!`] names elide's modality markers by, so
+/// the macro expands the same in any crate. Not part of the API.
+#[doc(hidden)]
+pub use elide as __elide;
+
 pub use self::catalog::compile_catalog;

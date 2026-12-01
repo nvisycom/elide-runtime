@@ -6,11 +6,12 @@
 mod fixtures;
 
 use bytes::Bytes;
+use elide::ErrorKind;
 use elide::entity::LabelRef;
 use elide_certificate::{HistoryEvent, Letterhead, Logo, PolicyRecord};
 use elide_pipeline::file::{Document, Sha256};
 use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::{AnonymizeRequest, Anonymized, Certificate, Engine, ErrorKind};
+use elide_pipeline::{AnonymizeRequest, Anonymized, Certificate, Engine};
 use elide_schema::policy::{LabelScope, Policy};
 use elide_schema::redaction::{ModalityRedactions, TextRedaction};
 

@@ -12,11 +12,11 @@ use std::io::Read;
 use bytes::Bytes;
 use elide::entity::LabelRef;
 use elide::modality::text::Text;
-use elide_pipeline::entity::{
-    Edit, EditError, EditSet, HiddenChoice, HiddenChoices, HiddenItem, Removal, RemoveAll, Suppress,
-};
 use elide_pipeline::file::Document;
 use elide_pipeline::provider::{Deployment, Provider, RequestContext};
+use elide_pipeline::review::{
+    Edit, EditError, EditSet, HiddenChoice, HiddenChoices, HiddenItem, Removal, RemoveAll, Suppress,
+};
 use elide_pipeline::{AnonymizeRequest, Audit, Engine};
 use elide_schema::policy::{LabelScope, Policy};
 

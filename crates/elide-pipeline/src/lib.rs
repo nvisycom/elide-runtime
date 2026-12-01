@@ -53,107 +53,18 @@
 
 mod audit;
 mod engine;
-pub mod entity;
 pub mod file;
 
-#[doc(inline)]
-pub use elide::codec::FormatRegistry;
-
-/// The modality markers every typed call is generic over.
+/// The elide toolkit this runtime is built on, at the exact version
+/// it was built with.
 ///
-/// Reading an [`Audit`] means naming one:
-/// `audit.report.entities::<Text>()`, `audit.review::<Image>(..)`.
-///
-/// All four are always available: the modalities compile in
-/// unconditionally, and only their codecs are feature-gated.
-pub mod modality {
-    #[doc(inline)]
-    pub use elide::modality::audio::Audio;
-    #[doc(inline)]
-    pub use elide::modality::image::Image;
-    #[doc(inline)]
-    pub use elide::modality::tabular::Tabular;
-    #[doc(inline)]
-    pub use elide::modality::text::Text;
-    #[doc(inline)]
-    pub use elide::modality::{Modality, ModalityLocation};
-    /// Each medium's own vocabulary: its location and coordinate
-    /// types, its data and replacement types.
-    ///
-    /// The marker types above name a modality; these say where
-    /// something sits inside one — an [`image::ImageLocation`]'s
-    /// bounding box, a [`text::TextLocation`]'s coordinate, an
-    /// [`audio::AudioLocation`]'s time span, a
-    /// [`tabular::TabularLocation`]'s row and column. A consumer
-    /// addressing an entity needs the whole set.
-    #[doc(inline)]
-    pub use elide::modality::{audio, image, tabular, text};
-}
-
-/// The scalar types a location or a request is described with.
-///
-/// Grouped rather than re-exported flat: nothing here appears on
-/// this crate's own signatures, they are reached *through* the
-/// types that do. A consumer naming an
-/// [`ImageLocation`](modality::image::ImageLocation) needs
-/// [`BoundingBox`](primitive::BoundingBox) to read its geometry,
-/// and one configuring a request needs
-/// [`LanguageTag`](primitive::LanguageTag) — but neither
-/// should have to depend on elide directly to say so.
-pub mod primitive {
-    /// How a PDF is sampled when its pages are rasterised.
-    ///
-    /// From the PDF codec rather than the shared primitives: it
-    /// configures that codec alone, and only a build carrying it
-    /// can honour a non-default mode.
-    #[cfg(feature = "codec-pdf")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "codec-pdf")))]
-    #[doc(inline)]
-    pub use elide::codec::pdf::RasterMode;
-    /// The geometry and time primitives a modality location is
-    /// built from: an image bounding box and polygon, a point, an
-    /// audio time span.
-    #[doc(inline)]
-    pub use elide::primitive::{BoundingBox, Point, Polygon, TimeSpan};
-    /// How a request describes its content: the country a document
-    /// is from, and the languages it is in.
-    #[doc(inline)]
-    pub use elide::primitive::{CountryCode, LanguageTag};
-    /// Free-form classification a request asserts about its
-    /// document, carried on its context.
-    #[doc(inline)]
-    pub use elide::recognition::ScopeMetadata;
-}
-
-/// The key source the keyed operators (`HmacHash`, `Encrypt`) read
-/// from: what a [`KeyConfig`](provider::KeyConfig) on an
-/// [`AnonymizeRequest`] builds.
-#[doc(inline)]
-pub use elide::redaction::operators::KeyProvider;
-/// What the two passes produce, re-exported so a consumer can name
-/// what [`Analyzed`] and [`Anonymized`] hand it.
-///
-/// [`Report`] is the reference half of an analysis — entities and
-/// their audit trails, no content — and rides on [`Audit::report`].
-/// [`Artifacts`] are the content half, the enrichment a pass
-/// extracted, and ride on [`Analyzed::artifacts`].
-/// [`AppliedReport`] is what anonymize redacted, on
-/// [`Anonymized::report`]; the [`Certificate`] beside it says
-/// what was withheld, from which file, under which policies.
-/// [`Parts`] reads either report the same way, through
-/// `report.parts()`.
-///
-/// [`Schema`] reads artifacts or an applied report back from its
-/// serialized form:
-/// `Schema::builtin().read(&expected, deserializer)`.
-///
-/// [`Audit::report`]: Audit::report
-/// [`Analyzed::artifacts`]: Analyzed::artifacts
-/// [`Anonymized::report`]: Anonymized::report
-#[doc(inline)]
-pub use elide::report::{AppliedReport, Artifacts, Parts, Report};
-pub use elide::schema::Schema;
-pub use elide::{Error, ErrorKind, Result};
+/// Re-exported whole rather than mirrored type by type. The
+/// runtime's signatures speak elide's types — its reports, errors,
+/// modalities, entities — and naming them through this path
+/// guarantees they are the very types the engine returns. A host
+/// that depends on elide itself must resolve the same version, or
+/// Cargo builds two and their types do not meet.
+pub use elide;
 pub use elide_certificate::Certificate;
 
 /// Rendering an [`Audit`] into a transport format.
@@ -199,6 +110,13 @@ pub use elide_certificate as certificate;
 /// import list here to drift out of step with it.
 #[doc(inline)]
 pub use elide_provider as provider;
+/// Review: a reviewer's edits over an audit's detections — add,
+/// retag, suppress, and the choices over hidden content.
+///
+/// Re-exported whole, like [`provider`]: elide reports what was
+/// detected, and this is the layer it does not model.
+#[doc(inline)]
+pub use elide_review as review;
 /// Governance: what happens to sensitive data, and the vocabulary
 /// a request introduces.
 ///

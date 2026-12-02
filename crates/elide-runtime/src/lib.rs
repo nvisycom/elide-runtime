@@ -71,9 +71,10 @@ pub mod file;
 pub use elide;
 /// Certificates: what anonymize issues with a redacted file.
 ///
-/// Re-exported whole, like [`provider`]. The engine takes the crate
-/// without its `pdf` feature; a host that renders certificates
-/// depends on it directly with the feature on.
+/// Re-exported whole, like [`provider`]. The engine only issues
+/// certificates; a host that renders them as PDFs turns on the
+/// `certificate-pdf` feature (and `certificate-noto` for names in
+/// non-Latin scripts).
 #[doc(inline)]
 pub use elide_runtime_certificate as certificate;
 pub use elide_runtime_certificate::Certificate;

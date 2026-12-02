@@ -29,8 +29,9 @@ document a call takes, the governance vocabulary, review, templates,
 and certificates. The Elide toolkit is
 re-exported whole as `elide`, at the version the runtime was built
 with, rather than mirrored type by type, so a host names elide's own
-types through it and they always match the engine's. A host depends on this crate alone, and on elide-runtime-certificate
-as well only to render certificates as PDFs.
+types through it and they always match the engine's. A host depends
+on this crate alone, turning on `certificate-pdf` to render
+certificates as PDFs.
 
 ## Project
 

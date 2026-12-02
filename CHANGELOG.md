@@ -171,6 +171,9 @@ does today rather than how it got here.
   Bengali, Tamil, Thai, Armenian, or Georgian prints in its own
   script rather than as empty boxes. Off by default: it adds about
   20 MB.
+- `elide-runtime` forwards both as `certificate-pdf` and
+  `certificate-noto`, so a host renders certificates without
+  depending on the certificate crate itself.
 
 ### Inference
 

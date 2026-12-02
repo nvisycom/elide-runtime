@@ -83,6 +83,15 @@ audit-csv = ["dep:csv"]
 ## `export::ExportCsv::write_zip`.
 audit-zip = ["audit-csv", "dep:zip"]
 
+## Render the certificate anonymize issues as a PDF/A-2b document,
+## via `certificate::Certificate::to_pdf`. Off by default: it pulls
+## in Typst, and the engine itself only issues certificates.
+certificate-pdf = ["elide-runtime-certificate/pdf"]
+## Bundle Noto Sans fallbacks for a certificate's PDF, so a name in a
+## non-Latin script prints in its own script rather than as empty
+## boxes. Off by default: the fonts add about 20 MB, nearly all CJK.
+certificate-noto = ["certificate-pdf", "elide-runtime-certificate/noto"]
+
 ## Ship the Deepgram-backed STT backend, so a deployment can
 ## transcribe through Deepgram's hosted API instead of a self-hosted
 ## service. Off by default: it pulls a third-party HTTP client, and

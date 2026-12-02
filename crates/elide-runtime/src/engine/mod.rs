@@ -51,7 +51,7 @@
 //! [`Audit::recognition`]: crate::Audit::recognition
 //! [`FormatRegistry`]: elide::codec::FormatRegistry
 //! [`Orchestrator`]: elide::Orchestrator
-//! [`Provider`]: elide_provider::Provider
+//! [`Provider`]: elide_runtime_provider::Provider
 
 mod analyze;
 mod anonymize;
@@ -60,7 +60,7 @@ mod hidden;
 mod report;
 
 use elide::codec::FormatRegistry;
-use elide_provider::Provider;
+use elide_runtime_provider::Provider;
 
 pub use self::anonymize::AnonymizeRequest;
 use crate::audit::RegisteredComponents;

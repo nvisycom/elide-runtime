@@ -16,7 +16,7 @@
 //! All three join on `entity_id`. The design choice for CSV is
 //! honest scalar columns everywhere: no JSON blobs, no
 //! polymorphic locations. Callers that need location details or
-//! nested payloads use [`ExportJson`](elide_export::ExportJson).
+//! nested payloads use [`ExportJson`](crate::export::ExportJson).
 
 use std::{io, result};
 
@@ -26,14 +26,14 @@ use elide::entity::Entity;
 use elide::modality::Modality;
 use elide::redaction::Attribution;
 use elide::report::Parts;
-use elide::{Error, ErrorKind, PartId, Result};
-use elide_export::{ExportCsv, Table, write_rows};
-use elide_review::sorted_part_ids;
+use elide::{PartId, Result};
 use elide_runtime_core::each_modality;
+use elide_runtime_review::sorted_part_ids;
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
 use super::{Anonymized, Audit};
+use crate::export::{ExportCsv, Table, write_rows};
 
 impl ExportCsv for Audit {
     /// Entities first, then their provenance, then reviewer
@@ -70,16 +70,16 @@ impl ExportCsv for Audit {
     ///
     /// Locations and nested event payloads are dropped: CSV holds
     /// neither polymorphic locations nor event chains. Callers who
-    /// need them use [`ExportJson`](elide_export::ExportJson).
+    /// need them use [`ExportJson`](crate::export::ExportJson).
     ///
-    /// [`EditSet`]: elide_review::EditSet
+    /// [`EditSet`]: elide_runtime_review::EditSet
     /// [`Entities`]: Table::Entities
     /// [`Provenance`]: Table::Provenance
     /// [`Reviews`]: Table::Reviews
     ///
     /// # Errors
     ///
-    /// Returns [`ErrorKind::Processing`] on I/O or serialization
+    /// Returns [`Processing`](elide::ErrorKind::Processing) on I/O or serialization
     /// failure.
     fn write_csv<W: io::Write>(&self, table: Table, writer: W) -> Result<()> {
         write_table(self.report.parts(), table, writer)
@@ -97,7 +97,7 @@ impl ExportCsv for Anonymized {
     ///
     /// # Errors
     ///
-    /// Returns [`ErrorKind::Processing`] on I/O or serialization
+    /// Returns [`Processing`](elide::ErrorKind::Processing) on I/O or serialization
     /// failure.
     fn write_csv<W: io::Write>(&self, table: Table, writer: W) -> Result<()> {
         write_table(self.report.parts(), table, writer)
@@ -110,13 +110,6 @@ fn write_table<W: io::Write>(parts: Parts<'_>, table: Table, writer: W) -> Resul
         Table::Entities => write_rows(writer, EntityRow::header(), entity_rows(parts)),
         Table::Provenance => write_rows(writer, ProvenanceRow::header(), provenance_rows(parts)),
         Table::Reviews => write_rows(writer, ReviewRow::header(), review_rows(parts)),
-        // `Table` is `#[non_exhaustive]`: a table added there
-        // that a report cannot project is a caller error, not
-        // a silent empty file.
-        other => Err(Error::new(
-            ErrorKind::Configuration,
-            format!("a report has no `{other}` table to export"),
-        )),
     }
 }
 

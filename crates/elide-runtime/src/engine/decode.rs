@@ -17,12 +17,12 @@
 //!
 //! [`Document`]: crate::file::Document
 //! [`Engine`]: super::Engine
-//! [`Provider`]: elide_provider::Provider
+//! [`Provider`]: elide_runtime_provider::Provider
 
 use bytes::Bytes;
 use elide::codec::{Document as CodecDocument, FormatRegistry};
 use elide::{Error, ErrorKind, NamedDocument, Result};
-use elide_provider::{CodecParams, hidden_content_policy};
+use elide_runtime_provider::{CodecParams, hidden_content_policy};
 
 use super::Engine;
 use crate::file::Document;

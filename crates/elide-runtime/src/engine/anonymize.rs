@@ -7,12 +7,13 @@
 //! each would otherwise return the wrong bytes with a clean `Ok`.
 
 use elide::{Error, ErrorKind, Result};
-use elide_certificate::{Certificate, DocumentRecord, PolicyRecord};
-use elide_provider::{KeyConfig, Pass};
-use elide_schema::policy::Policy;
+use elide_runtime_certificate::{Certificate, DocumentRecord, PolicyRecord};
+use elide_runtime_governance::policy::Policy;
+use elide_runtime_provider::{KeyConfig, Pass};
 use jiff::Timestamp;
 
 use super::Engine;
+use super::hidden::removals;
 use super::report::{document_names, encode_redacted, has_documents, names_a_document};
 use crate::audit::{Anonymized, Audit};
 use crate::file::{Document, Sha256};
@@ -25,7 +26,7 @@ use crate::file::{Document, Sha256};
 /// policies stay live between the two passes, a key is never
 /// recorded, and the actor is whoever runs this pass.
 ///
-/// [`RequestContext`]: elide_provider::RequestContext
+/// [`RequestContext`]: elide_runtime_provider::RequestContext
 #[derive(Debug, Clone, Copy)]
 pub struct AnonymizeRequest<'a> {
     /// The policies to apply, in precedence order.
@@ -42,8 +43,8 @@ pub struct AnonymizeRequest<'a> {
     /// operator; a policy that names one without a key fails the
     /// call.
     ///
-    /// [`Encrypt`]: elide_schema::redaction::TextRedaction::Encrypt
-    /// [`HmacHash`]: elide_schema::redaction::TextRedaction::HmacHash
+    /// [`Encrypt`]: elide_runtime_governance::redaction::TextRedaction::Encrypt
+    /// [`HmacHash`]: elide_runtime_governance::redaction::TextRedaction::HmacHash
     pub key: Option<&'a KeyConfig>,
     /// Who runs this redaction, as the certificate names them: an
     /// account, an email, a service.
@@ -128,8 +129,8 @@ impl Engine {
     /// the codec cannot decode.
     ///
     /// [`AppliedReport`]: elide::report::AppliedReport
-    /// [`Pseudonymize`]: elide_schema::redaction::TextRedaction::Pseudonymize
-    /// [`RequestContext`]: elide_provider::RequestContext
+    /// [`Pseudonymize`]: elide_runtime_governance::redaction::TextRedaction::Pseudonymize
+    /// [`RequestContext`]: elide_runtime_provider::RequestContext
     pub async fn anonymize(
         &self,
         document: Document,
@@ -211,9 +212,13 @@ impl Engine {
             recognition: &audit.recognition,
             correlation_id,
         };
-        let orchestrator =
-            self.provider()
-                .anonymize_orchestrator(&pass, &audit.report, request.key)?;
+        // The review decides which flagged hidden content goes; the
+        // provider redacts by that decision.
+        let catalog = elide_runtime_provider::catalog(pass.policies, pass.recognition)?;
+        let removed = removals(&audit.report, &catalog);
+        let orchestrator = self
+            .provider()
+            .anonymize_orchestrator(&pass, &removed, request.key)?;
 
         let report = orchestrator
             .anonymize_with(&mut decoded, audit.report)

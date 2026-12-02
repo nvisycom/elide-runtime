@@ -22,7 +22,7 @@ use elide::report::AppliedReport;
 use elide_runtime::file::{Document, Sha256};
 use elide_runtime::review::{Add, Edit, EditError, EditSet, Retag, Suppress};
 use elide_runtime::{AnonymizeRequest, Audit};
-use elide_schema::policy::Policy;
+use elide_runtime_governance::policy::Policy;
 use support::{
     REVIEWER, SAMPLE_NAME, SoleDocument, analyze, anonymize, assert_error, body, engine,
     expect_err, removing, round_trip, scoped, suppress,

@@ -14,7 +14,7 @@ use elide_runtime::provider::{
     CodecParams, Deployment, DocumentContext, OcrBackend, Provider, RequestContext,
 };
 use elide_runtime::{AnonymizeRequest, Audit, Engine};
-use elide_schema::policy::{Policy, Predicate};
+use elide_runtime_governance::policy::{Policy, Predicate};
 use support::{
     REDACTOR, SoleDocument, analyze, analyze_with, anonymize, assert_err, doc, expect_err, remove,
     removing, rule, scoped, zip_entry,

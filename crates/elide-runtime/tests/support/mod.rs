@@ -19,8 +19,8 @@ use elide_runtime::review::{Edit, EditSet, Suppress};
 use elide_runtime::{AnonymizeRequest, Anonymized, Audit, Engine};
 pub use elide_runtime_core::testing::assert_error;
 pub use elide_runtime_core::{assert_err, expect_err};
-use elide_schema::policy::{LabelScope, Policy, PolicyRule, Predicate, RuleDispatch};
-use elide_schema::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::policy::{LabelScope, Policy, PolicyRule, Predicate, RuleDispatch};
+use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
 use uuid::Uuid;
 
 /// Who runs a redaction, as its certificate names them.

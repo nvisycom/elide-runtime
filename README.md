@@ -61,28 +61,25 @@ Any service reproducing the wire contract replaces a shipped one, including self
 **[elide-runtime](crates/elide-runtime)**  
 The entry point: `analyze` and `anonymize` over one document, and the audit that carries the handoff between them.
 
-**[elide-deployment](crates/elide-deployment)**  
+**[elide-runtime-deployment](crates/elide-runtime-deployment)**  
 What an operator decides once: which backends exist, how to reach them, and which of them a caller may select. Loadable from TOML.
 
-**[elide-provider](crates/elide-provider)**  
+**[elide-runtime-provider](crates/elide-runtime-provider)**  
 Turns that configuration into the Elide values a request needs: recognizers, enrichers, anonymizers.
 
-**[elide-schema](crates/elide-schema)**  
+**[elide-runtime-governance](crates/elide-runtime-governance)**  
 The request-side wire vocabulary: policies, scopes, rules, predicates, redactions.
 
 **[elide-runtime-core](crates/elide-runtime-core)**  
 The primitives every crate shares: document context, file digests, and the walk over every modality.
 
-**[elide-template](crates/elide-template)**  
+**[elide-runtime-template](crates/elide-runtime-template)**  
 The regulatory postures, each a single policy a caller hands to the engine.
 
-**[elide-review](crates/elide-review)**  
+**[elide-runtime-review](crates/elide-runtime-review)**  
 Reviewer decisions over detected entities: add, retag, suppress.
 
-**[elide-export](crates/elide-export)**  
-Rendering an audit into JSON or flat CSV tables.
-
-**[elide-certificate](crates/elide-certificate)**  
+**[elide-runtime-certificate](crates/elide-runtime-certificate)**  
 The certificate anonymize issues with a redacted file, and its PDF summary.
 
 ## Services

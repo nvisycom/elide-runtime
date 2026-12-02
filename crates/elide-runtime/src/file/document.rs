@@ -12,9 +12,9 @@ use uuid::Uuid;
 /// plus a per-document correlation id the orchestrator threads
 /// into tracing spans.
 ///
-/// In-memory carrier: not persisted, not on the wire. Built from
-/// a [`FileMetadata`] + its bytes when the engine reads a stored
-/// file, or from an upload's body + headers at ingest.
+/// In-memory carrier: not persisted, not on the wire. A host builds
+/// one from whatever it holds: a stored file's bytes, or an upload's
+/// body and headers.
 ///
 /// # Bound the bytes before you hand them over
 ///
@@ -35,7 +35,6 @@ use uuid::Uuid;
 ///
 /// [`bytes`]: Document::bytes
 /// [`Engine::analyze`]: crate::Engine::analyze
-/// [`FileMetadata`]: super::FileMetadata
 #[derive(Debug, Clone)]
 pub struct Document {
     /// What to call this document.

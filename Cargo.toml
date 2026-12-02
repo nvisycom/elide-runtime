@@ -8,15 +8,14 @@ members = [
     "./crates/adapter/elide-deepgram",
     "./crates/adapter/elide-google-document-ai",
     "./crates/adapter/elide-pioneer-gliner",
-    "./crates/elide-certificate",
-    "./crates/elide-deployment",
-    "./crates/elide-provider",
-    "./crates/elide-export",
-    "./crates/elide-schema",
     "./crates/elide-runtime",
+    "./crates/elide-runtime-certificate",
     "./crates/elide-runtime-core",
-    "./crates/elide-review",
-    "./crates/elide-template",
+    "./crates/elide-runtime-deployment",
+    "./crates/elide-runtime-governance",
+    "./crates/elide-runtime-provider",
+    "./crates/elide-runtime-review",
+    "./crates/elide-runtime-template",
 ]
 # The Python (uv) workspace lives in `packages/`. Excluded so cargo
 # does not scan it or complain about absent Cargo.toml files.
@@ -42,12 +41,12 @@ documentation = "https://docs.rs/elide-runtime"
 
 # Elide
 elide = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
+elide-audio = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
 elide-core = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
 elide-image = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
-elide-pdf = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
-elide-audio = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
 elide-llm = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
 elide-ner = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
+elide-pdf = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
 
 # Elide Runtime: backend adapters, one per hosted service, each
 # implementing elide's `Backend` trait.
@@ -58,14 +57,13 @@ elide-google-document-ai = { path = "./crates/adapter/elide-google-document-ai",
 elide-pioneer-gliner = { path = "./crates/adapter/elide-pioneer-gliner", version = "0.1.0" }
 
 # Elide Runtime: internal crates
-elide-certificate = { path = "./crates/elide-certificate", version = "0.1.0", default-features = false }
-elide-deployment = { path = "./crates/elide-deployment", version = "0.1.0" }
-elide-export = { path = "./crates/elide-export", version = "0.1.0" }
-elide-provider = { path = "./crates/elide-provider", version = "0.1.0" }
-elide-review = { path = "./crates/elide-review", version = "0.1.0" }
+elide-runtime-certificate = { path = "./crates/elide-runtime-certificate", version = "0.1.0", default-features = false }
 elide-runtime-core = { path = "./crates/elide-runtime-core", version = "0.1.0" }
-elide-schema = { path = "./crates/elide-schema", version = "0.1.0" }
-elide-template = { path = "./crates/elide-template", version = "0.1.0" }
+elide-runtime-deployment = { path = "./crates/elide-runtime-deployment", version = "0.1.0" }
+elide-runtime-governance = { path = "./crates/elide-runtime-governance", version = "0.1.0" }
+elide-runtime-provider = { path = "./crates/elide-runtime-provider", version = "0.1.0" }
+elide-runtime-review = { path = "./crates/elide-runtime-review", version = "0.1.0" }
+elide-runtime-template = { path = "./crates/elide-runtime-template", version = "0.1.0" }
 
 # Hosted-service clients, used only by the adapters that wrap them.
 aws-sdk-textract = { version = "1.125", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio"] }

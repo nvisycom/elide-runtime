@@ -8,10 +8,11 @@
 
 use elide::report::{AnalyzedDocument, Artifacts};
 use elide::{Error, ErrorKind, Result};
-use elide_provider::{Pass, RequestContext};
-use elide_schema::policy::Policy;
+use elide_runtime_governance::policy::Policy;
+use elide_runtime_provider::{Pass, RequestContext};
 
 use super::Engine;
+use super::hidden::removals;
 use super::report::has_documents;
 use crate::audit::{Analyzed, Audit};
 use crate::file::{Document, Sha256};
@@ -55,8 +56,8 @@ impl Engine {
     /// [`MalformedInput`](ErrorKind::MalformedInput) for a document
     /// the codec cannot decode.
     ///
-    /// [`LabelInScope`]: elide_schema::policy::Predicate::LabelInScope
-    /// [`LabelScope`]: elide_schema::policy::LabelScope
+    /// [`LabelInScope`]: elide_runtime_governance::policy::Predicate::LabelInScope
+    /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope
     /// [`Orchestrator::analyze`]: elide::Orchestrator::analyze
     pub async fn analyze(
         &self,
@@ -159,7 +160,11 @@ impl Engine {
         //
         // The observable signal is an audit carrying no `Selected`
         // events.
-        let _: Result<()> = self.provider().record_picks(&pass, &mut report);
+        let _: Result<()> = elide_runtime_provider::catalog(pass.policies, pass.recognition)
+            .and_then(|catalog| {
+                let removed = removals(&report, &catalog);
+                self.provider().record_picks(&pass, &removed, &mut report)
+            });
 
         Ok(Analyzed {
             audit: Audit {

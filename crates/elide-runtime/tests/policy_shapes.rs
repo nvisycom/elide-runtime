@@ -1,4 +1,4 @@
-//! End-to-end tests for the wire shapes in [`elide_schema`]:
+//! End-to-end tests for the wire shapes in [`elide_runtime_governance`]:
 //! per-label table rules, label-group predicates, and any other
 //! policy-side sugar the engine flattens at compile time.
 //!
@@ -16,9 +16,11 @@ use elide::redaction::Attribution;
 use elide::report::AppliedReport;
 use elide_runtime::provider::{Recognition, RequestContext};
 use elide_runtime::{AnonymizeRequest, Audit};
-use elide_schema::policy::{LabelEntry, LabelScope, Policy, PolicyRule, Predicate, RuleDispatch};
-use elide_schema::recognition::{CustomMatcher, MatchOn};
-use elide_schema::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::policy::{
+    LabelEntry, LabelScope, Policy, PolicyRule, Predicate, RuleDispatch,
+};
+use elide_runtime_governance::recognition::{CustomMatcher, MatchOn};
+use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
 use support::{
     REDACTOR, SAMPLE_NAME, SoleDocument, analyze_with, anonymize, assert_err, body, doc, engine,
     expect_err, redact, remove, removing, round_trip, rule, sample, scoped,

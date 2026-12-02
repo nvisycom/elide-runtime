@@ -9,7 +9,7 @@
 //! [`RegisteredEnricher`] is a type alias for the same shape,
 //! used for the OCR and STT lineups.
 
-use elide_provider::{Backend, Component};
+use elide_runtime_provider::{Backend, Component};
 use hipstr::HipStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

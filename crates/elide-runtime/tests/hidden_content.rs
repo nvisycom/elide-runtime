@@ -15,7 +15,7 @@ use elide_runtime::review::{
     Edit, EditError, EditSet, HiddenChoice, HiddenChoices, HiddenItem, Removal, RemoveAll, Suppress,
 };
 use elide_runtime::{Audit, Engine};
-use elide_schema::policy::Policy;
+use elide_runtime_governance::policy::Policy;
 use support::{REVIEWER, analyze, anonymize, body, doc, engine, round_trip, scoped, zip_entry};
 
 /// A page carrying three hidden items: an author `<meta>` naming a
@@ -251,7 +251,7 @@ async fn contradictory_or_misdirected_decisions_are_rejected() {
 
 #[tokio::test]
 async fn a_removed_item_goes_whole_whatever_the_policy_does_to_its_finding() {
-    use elide_schema::redaction::{ModalityRedactions, TextRedaction};
+    use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
 
     let policy = Policy {
         fallback: Some(ModalityRedactions::text(TextRedaction::Replace {

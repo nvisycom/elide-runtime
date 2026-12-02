@@ -25,8 +25,8 @@
 //! [`decode`](mod@decode) resolves bytes and a codec into
 //! addressable content, and [`report`](mod@report) holds the
 //! probes both verbs refuse on and the closing re-encode.
-//! Reading an [`Audit`] back from serialized form is
-//! [`Audit::restore`], beside the type it rebuilds.
+//! An [`Audit`] reads back from serialized form through
+//! [`Schema::read`], as elide's own stored values do.
 //!
 //! ## What may change between the two calls
 //!
@@ -47,11 +47,11 @@
 //!
 //! [`Audit`]: crate::Audit
 //! [`Audit::context`]: crate::Audit::context
-//! [`Audit::restore`]: crate::Audit::restore
 //! [`Audit::recognition`]: crate::Audit::recognition
 //! [`FormatRegistry`]: elide::codec::FormatRegistry
 //! [`Orchestrator`]: elide::Orchestrator
 //! [`Provider`]: elide_runtime_provider::Provider
+//! [`Schema::read`]: elide::schema::Schema::read
 
 mod analyze;
 mod anonymize;

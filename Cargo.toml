@@ -75,7 +75,6 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "rus
 # Serialization
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = [] }
-serde-value = { version = "0.7", features = [] }
 schemars = { version = "1.2", features = ["uuid1", "bytes1"] }
 csv = { version = "1.4", features = [] }
 toml = { version = "1.2", default-features = false }

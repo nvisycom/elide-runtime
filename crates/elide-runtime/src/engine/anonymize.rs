@@ -85,7 +85,7 @@ impl Engine {
     /// `audit` is consumed: applying it is final, and what comes
     /// back is elide's read-only [`AppliedReport`], each entity's
     /// trail ending in the redaction that ran on it. To anonymize
-    /// again, restore the stored audit.
+    /// again, read the stored audit back.
     ///
     /// `document` must be the file analyzed, byte for byte: the
     /// report's entities sit at offsets into it, so it is checked

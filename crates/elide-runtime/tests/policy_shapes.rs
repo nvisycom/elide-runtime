@@ -9,11 +9,12 @@ mod support;
 
 use elide::ErrorKind;
 use elide::audit::AuditKind;
-use elide::entity::{Label, LabelRef};
+use elide::entity::{Label, LabelLocale, LabelRef};
 use elide::modality::text::Text;
-use elide::primitive::Confidence;
+use elide::primitive::{Confidence, LanguageTag};
 use elide::redaction::Attribution;
 use elide::report::AppliedReport;
+use elide::schema::Schema;
 use elide_runtime::provider::{Recognition, RequestContext};
 use elide_runtime::{AnonymizeRequest, Audit};
 use elide_runtime_governance::policy::{
@@ -567,6 +568,32 @@ async fn a_matcher_the_engine_cannot_honour_is_refused() {
     }
 }
 
+/// A label named in many languages digests the same on every read:
+/// its localizations serialize in key order, not a hash map's, so
+/// an audit carrying it reads back against the digest it was
+/// written with every time.
+#[tokio::test]
+async fn an_audit_with_a_localized_vocabulary_reads_back_every_time() {
+    let engine = engine();
+    let policy = removing(employee_id_policy());
+    let label = ["de", "es", "fr", "it", "ja", "nl", "pl", "pt", "sv", "uk"]
+        .into_iter()
+        .fold(Label::new("employee_id", "Employee ID"), |label, tag| {
+            let language = LanguageTag::parse(tag).expect("a valid tag");
+            label.with_localization(language, LabelLocale::new(format!("employee id ({tag})")))
+        });
+    let mut request = employee_id_request(MatchOn::Pattern {
+        pattern: r"EMP-\d{4}".to_owned(),
+    });
+    request.recognition[0].custom = vec![label];
+    let document = doc(SAMPLE_NAME, b"Employee EMP-4471 filed.");
+
+    let mut audit = analyze_with(&engine, document, std::slice::from_ref(&policy), &request).await;
+    for _ in 0..20 {
+        audit = round_trip(&audit);
+    }
+}
+
 /// The request's vocabulary is recorded onto the audit, so a
 /// stateless host that persists one and comes back still redacts
 /// its custom labels.
@@ -628,7 +655,7 @@ async fn an_audit_without_its_vocabulary_is_refused() {
     let stripped = serde_json::to_string(&wire).expect("re-serializes");
     let mut de = serde_json::Deserializer::from_str(&stripped);
     let err = expect_err!(
-        Audit::restore(&audit.digest(), &mut de),
+        Schema::builtin().read::<Audit, _>(&audit.digest(), &mut de),
         "an audit stripped of its vocabulary must not read back"
     );
     assert_eq!(err.kind(), ErrorKind::Integrity, "{err}");

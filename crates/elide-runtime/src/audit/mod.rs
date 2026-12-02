@@ -8,7 +8,10 @@
 //! Hosts hold an [`Audit`] between the two passes and may persist
 //! it however they like: serialize it directly, keep its
 //! [`digest`](Audit::digest) where its carrier cannot change it, and
-//! read it back against that digest with [`Audit::restore`].
+//! read it back against that digest with
+//! [`Schema::read`](elide::schema::Schema::read), as they would a
+//! report: an audit is an elide [`Stored`](elide::schema::Stored)
+//! value.
 //!
 //! The enrichment content an analysis produced — an image's OCR
 //! layout, an audio clip's transcript — is *not* on the audit. It
@@ -30,11 +33,10 @@
 #[cfg(feature = "audit-csv")]
 mod csv;
 mod registered;
-mod restore;
+mod stored;
 
-use elide::audit::AuditHash;
-use elide::modality::Modality;
-use elide::report::{AppliedReport, Artifacts, Report};
+use elide::audit::{AuditHash, AuditKindTag};
+use elide::report::{AppliedReport, Artifacts, PartEntity, Report};
 use elide_runtime_governance::recognition::Recognition;
 use elide_runtime_provider::{CodecParams, DocumentContext};
 use schemars::JsonSchema;
@@ -115,20 +117,19 @@ pub struct Anonymized {
 ///
 /// [`Serialize`] but deliberately **not** `Deserialize`: reading
 /// one back checks it against its digest, so it returns through
-/// [`Audit::restore`], which takes the digest it had when written.
-///
-/// # Schema
-///
-/// Generate under the **serialize** contract
-/// ([`SchemaSettings::for_serialize`]). Fields that are
-/// `skip_serializing_if` are optional only under that contract —
-/// `schema_for!` defaults to deserialize and declares them
-/// required, so a generated client would reject responses this
-/// crate really emits.
+/// [`Schema::read`], which takes the digest it had when written,
+/// and the registry its report's modalities are read under.
+/// [`Schema::json_schema`] describes its wire form under that
+/// registry; its `JsonSchema` describes it under
+/// [`Schema::builtin`]. Both are the same derived schema, but for
+/// the report's modalities.
 ///
 /// [`Report`]: elide::report::Report
-/// [`SchemaSettings::for_serialize`]: schemars::generate::SchemaSettings::for_serialize
+/// [`Schema::read`]: elide::schema::Schema::read
+/// [`Schema::json_schema`]: elide::schema::Schema::json_schema
+/// [`Schema::builtin`]: elide::schema::Schema::builtin
 #[derive(Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
 pub struct Audit {
     /// The detections: elide's own report, every document and the
     /// parts nested in one, each entity carrying its provenance
@@ -141,6 +142,7 @@ pub struct Audit {
     /// [`Report`]: elide::report::Report
     /// [`Report::parts`]: elide::report::Report::parts
     /// [`EditSet::apply`]: crate::review::EditSet::apply
+    #[schemars(schema_with = "stored::builtin_report")]
     pub report: Report,
     /// The digest of the file analyzed.
     ///
@@ -184,25 +186,19 @@ impl Audit {
     /// trail, the file it was read from, and what the request
     /// asserted about it.
     ///
-    /// What [`restore`](Self::restore) checks an audit against when
-    /// it is read back. Keep it where the audit's carrier
-    /// cannot change it: on the side that wrote the audit, in a
-    /// write-once store, or signed with a key the deployment holds.
-    /// The source digest, context, vocabularies and decode settings
-    /// are covered as well as the report, since anonymize acts on
-    /// each.
+    /// What [`Schema::read`](elide::schema::Schema::read) checks an
+    /// audit against when it is read back. Keep it where the audit's
+    /// carrier cannot change it: on the side that wrote the audit,
+    /// in a write-once store, or signed with a key the deployment
+    /// holds. The source digest, context, vocabularies and decode
+    /// settings are covered as well as the report, since anonymize
+    /// acts on each.
     ///
     /// Changes when the report does, so take it again after
     /// applying a review.
     #[must_use]
     pub fn digest(&self) -> AuditHash {
-        AuditHash::of_fields([
-            self.report.digest().as_bytes().to_vec(),
-            self.source.as_bytes().to_vec(),
-            json(&self.context),
-            json(&self.recognition),
-            json(&self.codec),
-        ])
+        elide::schema::digest(self)
     }
 
     /// Entities no policy acted on, by modality and label: a preview,
@@ -231,38 +227,33 @@ impl Audit {
     /// [`Unmatched`]: elide::certificate::Disclosure::Unmatched
     #[must_use]
     pub fn unhandled(&self) -> Vec<Unhandled> {
-        let mut unhandled = Vec::new();
-        elide_runtime_core::each_modality!(|M| unhandled.extend(self.unhandled_in::<M>()));
-        unhandled
-    }
-
-    /// One modality's unhandled detections, across the body and
-    /// every container part.
-    ///
-    /// A nested part is where this matters most: a DOCX's embedded
-    /// image is exactly the place a text-only policy leaves
-    /// something behind, so reading the document alone would miss
-    /// the case the method exists for.
-    fn unhandled_in<M: Modality>(&self) -> impl Iterator<Item = Unhandled> + '_ {
-        // The part tree alone: the sole document is itself a
-        // depth-1 part, so reading it as well would report every
+        // The part tree alone, every modality and container part: a
+        // DOCX's embedded image is exactly the place a text-only
+        // policy leaves something behind. The sole document is itself
+        // a depth-1 part, so reading it as well would report every
         // entity of a single-document report twice.
-        let parts = self.report.parts();
-        parts
-            .ids()
-            .flat_map(move |(id, _)| {
-                parts
-                    .get::<M>(id)
-                    .map(|part| part.entities())
-                    .unwrap_or_default()
-                    .iter()
+        self.report
+            .parts()
+            .entities()
+            .filter(|PartEntity { entity, .. }| {
+                // The pick on the entity's line, not anywhere in its
+                // trail: one an absorbed detection carried in is not
+                // what the entity is picked for now.
+                !entity.is_suppressed()
+                    && !entity
+                        .line()
+                        .any(|event| event.tag() == AuditKindTag::Selected)
             })
-            .filter(|e| e.audit().selection().is_none() && !e.is_suppressed())
-            .map(|e| Unhandled {
-                entity_id: e.id(),
-                modality: M::NAME,
-                label: e.label().as_str().to_owned(),
-            })
+            .map(
+                |PartEntity {
+                     modality, entity, ..
+                 }| Unhandled {
+                    entity_id: entity.id(),
+                    modality,
+                    label: entity.label().as_str().to_owned(),
+                },
+            )
+            .collect()
     }
 }
 
@@ -276,13 +267,4 @@ pub struct Unhandled {
     pub modality: &'static str,
     /// What it was detected as.
     pub label: String,
-}
-
-/// `value` as JSON, for a digest.
-///
-/// Infallible for the request types an audit carries: plain data,
-/// with no map keyed by anything but a string, and fields in
-/// declaration order, so the same value always encodes the same.
-fn json<T: Serialize>(value: &T) -> Vec<u8> {
-    serde_json::to_vec(value).expect("an audit's request data serializes as JSON")
 }

@@ -12,6 +12,7 @@ use elide::entity::{Entity, LabelRef};
 use elide::modality::Modality;
 use elide::modality::text::Text;
 use elide::report::{AppliedReport, Part, Parts, Report};
+use elide::schema::Schema;
 use elide::{Error, Result};
 use elide_runtime::file::Document;
 use elide_runtime::provider::{Deployment, Provider, RequestContext};
@@ -143,7 +144,9 @@ pub fn body(anonymized: &Anonymized) -> String {
 pub fn round_trip(audit: &Audit) -> Audit {
     let json = serde_json::to_string(audit).expect("an audit serializes");
     let mut de = serde_json::Deserializer::from_str(&json);
-    Audit::restore(&audit.digest(), &mut de).expect("an audit reads back")
+    Schema::builtin()
+        .read::<Audit, _>(&audit.digest(), &mut de)
+        .expect("an audit reads back")
 }
 
 /// Suppress the text entity `id`, applied as [`REVIEWER`].

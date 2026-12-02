@@ -35,7 +35,7 @@ ocr = ["dep:elide-image", "elide-image/ocr", "dep:base64"]
 stt = ["dep:elide-audio", "elide-audio/stt", "dep:base64"]
 
 [dependencies]
-# Elide crates
+# Elide
 elide-core = { workspace = true, features = [] }
 elide-ner = { workspace = true, features = [], optional = true }
 elide-audio = { workspace = true, features = [], optional = true }

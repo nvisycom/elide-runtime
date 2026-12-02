@@ -12,7 +12,7 @@ does today rather than how it got here.
 
 ### Crates
 
-- **elide-pipeline** — the stateless engine and the umbrella entry
+- **elide-runtime** — the stateless engine and the umbrella entry
   point: decode, analyze, review, anonymize. Re-exports what the
   other crates define, so a host reaches everything from here, and
   elide itself whole as `elide`. No crate mirrors elide's types one
@@ -24,6 +24,9 @@ does today rather than how it got here.
 - **elide-schema** — the wire schema for what happens to sensitive
   data: policies, scopes, rules, predicates, operator specs, and the
   vocabulary a request introduces.
+- **elide-runtime-core** — the primitives every runtime crate shares
+  and none owns: what a caller asserts about a document, the SHA-256
+  a file is identified by, and the one walk over every modality.
 - **elide-template** — ready-to-run policy postures for HIPAA
   §164.514, GDPR Article 9, PCI DSS §3.3.1/§3.5.1 and CCPA. Each
   carries its own version and the effective date of the text it

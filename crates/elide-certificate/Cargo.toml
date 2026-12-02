@@ -36,10 +36,11 @@ pdf = ["dep:bytes", "dep:typst", "dep:typst-layout", "dep:typst-pdf", "dep:qrcod
 noto = ["pdf"]
 
 [dependencies]
-# Elide crates
+# Elide
 elide = { workspace = true, features = ["schema"] }
 
-# Internal crates
+# Elide Runtime
+elide-runtime-core = { workspace = true, features = [] }
 elide-schema = { workspace = true, features = [] }
 
 # Serialization
@@ -60,4 +61,8 @@ typst-pdf = { workspace = true, optional = true }
 qrcode = { workspace = true, optional = true }
 
 [dev-dependencies]
+# Elide Runtime
+elide-runtime-core = { workspace = true, features = ["testing"] }
+
+# Primitive datatypes
 uuid = { workspace = true, features = ["v7"] }

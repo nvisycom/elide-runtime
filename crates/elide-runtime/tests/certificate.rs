@@ -3,52 +3,29 @@
 //! report it was read from, and anonymize refuses a file other
 //! than the one analyzed.
 
-mod fixtures;
+mod support;
 
 use bytes::Bytes;
 use elide::ErrorKind;
-use elide::entity::LabelRef;
 use elide_certificate::{HistoryEvent, Letterhead, Logo, PolicyRecord};
-use elide_pipeline::file::{Document, Sha256};
-use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::{AnonymizeRequest, Anonymized, Certificate, Engine};
-use elide_schema::policy::{LabelScope, Policy};
+use elide_runtime::file::Sha256;
+use elide_runtime::provider::RequestContext;
+use elide_runtime::{AnonymizeRequest, Anonymized, Certificate};
+use elide_schema::policy::Policy;
 use elide_schema::redaction::{ModalityRedactions, TextRedaction};
 
-use self::fixtures::write_artefact;
-
-/// Who runs every redaction here, as its certificate names them.
-const REDACTOR: &str = "redactor@example.com";
-
-const SAMPLE_TXT: &[u8] = include_bytes!("testdata/sample.txt");
-const NAME: &str = "sample.txt";
-
-fn engine() -> Engine {
-    Engine::new(Provider::new(Deployment::default()))
-}
-
-fn sample() -> Document {
-    Document::new(NAME, Bytes::from_static(SAMPLE_TXT))
-}
+use self::support::{
+    REDACTOR, SAMPLE_NAME, SAMPLE_TXT, analyze_with, assert_err, doc, engine, expect_err, removing,
+    sample, scoped, write_artefact,
+};
 
 /// Remove every email address and phone number.
 fn policy() -> Policy {
-    Policy {
-        id: uuid::Uuid::now_v7(),
-        name: "remove-contacts".into(),
-        scopes: vec![LabelScope::new(
-            "contact",
-            vec![
-                LabelRef::new("email_address"),
-                LabelRef::new("phone_number"),
-            ],
-        )],
-        fallback: Some(ModalityRedactions {
-            text: Some(TextRedaction::Remove),
-            ..Default::default()
-        }),
-        ..Policy::default()
-    }
+    removing(scoped(
+        "remove-contacts",
+        "contact",
+        &["email_address", "phone_number"],
+    ))
 }
 
 /// A request asserting a purpose, so the certificate has something
@@ -61,19 +38,9 @@ fn request() -> RequestContext {
 
 async fn anonymize(policy: &Policy) -> Anonymized {
     let engine = engine();
-    let audit = engine
-        .analyze(sample(), std::slice::from_ref(policy), &request())
-        .await
-        .expect("analyze succeeds")
-        .audit;
-    engine
-        .anonymize(
-            sample(),
-            audit,
-            &AnonymizeRequest::new(std::slice::from_ref(policy), REDACTOR),
-        )
-        .await
-        .expect("anonymize succeeds")
+    let policies = std::slice::from_ref(policy);
+    let audit = analyze_with(&engine, sample(), policies, &request()).await;
+    support::anonymize(&engine, sample(), audit, policies, REDACTOR).await
 }
 
 #[tokio::test]
@@ -84,7 +51,7 @@ async fn a_certificate_names_the_files_the_policies_and_the_report() {
 
     // The files, by digests anyone can recompute with `sha256sum`.
     let document = &certificate.document;
-    assert_eq!(document.name, NAME);
+    assert_eq!(document.name, SAMPLE_NAME);
     assert_eq!(document.source, Sha256::of(SAMPLE_TXT));
     assert_eq!(document.output, Sha256::of(&anonymized.document.bytes));
     assert_ne!(
@@ -125,7 +92,7 @@ async fn a_certificate_names_the_files_the_policies_and_the_report() {
     let [redacted] = certificate.redaction.documents.as_slice() else {
         panic!("one document was anonymized");
     };
-    assert_eq!(redacted.name, NAME);
+    assert_eq!(redacted.name, SAMPLE_NAME);
     assert!(
         !redacted.withheld.is_empty(),
         "the sample's contacts are withheld",
@@ -174,31 +141,20 @@ async fn anonymize_refuses_a_different_file_under_the_analyzed_name() {
     // different content, redacting the wrong spans.
     let engine = engine();
     let policy = policy();
-    let audit = engine
-        .analyze(sample(), std::slice::from_ref(&policy), &request())
-        .await
-        .expect("analyze succeeds")
-        .audit;
-    let edited = Document::new(
-        NAME,
-        Bytes::from_static(b"Email someone@example.org instead."),
-    );
+    let audit = analyze_with(&engine, sample(), std::slice::from_ref(&policy), &request()).await;
+    let edited = doc(SAMPLE_NAME, b"Email someone@example.org instead.");
 
-    let Err(err) = engine
-        .anonymize(
-            edited,
-            audit,
-            &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
-        )
-        .await
-    else {
-        panic!("a file other than the one analyzed must be refused");
-    };
-    assert_eq!(err.kind(), ErrorKind::Configuration, "{err}");
-    assert!(
-        err.to_string()
-            .contains("not the file this audit was analyzed from"),
-        "the error says why; got: {err}",
+    assert_err!(
+        engine
+            .anonymize(
+                edited,
+                audit,
+                &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
+            )
+            .await,
+        ErrorKind::Configuration,
+        "not the file this audit was analyzed from",
+        "a file other than the one analyzed must be refused"
     );
 }
 
@@ -208,25 +164,19 @@ async fn anonymize_refuses_a_request_naming_no_one() {
     let engine = engine();
     let policy = policy();
     for by in ["", "   "] {
-        let audit = engine
-            .analyze(sample(), std::slice::from_ref(&policy), &request())
-            .await
-            .expect("analyze succeeds")
-            .audit;
-        let Err(err) = engine
-            .anonymize(
-                sample(),
-                audit,
-                &AnonymizeRequest::new(std::slice::from_ref(&policy), by),
-            )
-            .await
-        else {
-            panic!("a request with `by` = {by:?} must be refused");
-        };
-        assert_eq!(err.kind(), ErrorKind::Configuration, "{err}");
-        assert!(
-            err.to_string().contains("`by`"),
-            "names the field; got: {err}"
+        let audit =
+            analyze_with(&engine, sample(), std::slice::from_ref(&policy), &request()).await;
+        assert_err!(
+            engine
+                .anonymize(
+                    sample(),
+                    audit,
+                    &AnonymizeRequest::new(std::slice::from_ref(&policy), by),
+                )
+                .await,
+            ErrorKind::Configuration,
+            "`by`",
+            "a request with `by` = {by:?} must be refused"
         );
     }
 }
@@ -273,10 +223,11 @@ async fn a_certificate_renders_as_an_archival_pdf() {
 #[tokio::test]
 async fn a_logo_that_is_not_its_format_is_refused() {
     let anonymized = anonymize(&policy()).await;
-    let Err(err) = anonymized.certificate.to_pdf(
-        &Letterhead::new("nvisy.com").with_logo(Logo::Png(Bytes::from_static(b"not a png"))),
-    ) else {
-        panic!("a broken logo must not render");
-    };
+    let err = expect_err!(
+        anonymized.certificate.to_pdf(
+            &Letterhead::new("nvisy.com").with_logo(Logo::Png(Bytes::from_static(b"not a png"))),
+        ),
+        "a broken logo must not render"
+    );
     assert_eq!(err.kind(), ErrorKind::Processing, "{err}");
 }

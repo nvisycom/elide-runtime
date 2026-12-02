@@ -16,9 +16,9 @@ use std::hint::black_box;
 
 use bytes::Bytes;
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
-use elide_pipeline::file::Document;
-use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::{AnonymizeRequest, Audit, Engine};
+use elide_runtime::file::Document;
+use elide_runtime::provider::{Deployment, Provider, RequestContext};
+use elide_runtime::{AnonymizeRequest, Audit, Engine};
 use elide_schema::policy::Policy;
 use elide_template::PolicyTemplate;
 use tokio::runtime::{Builder, Runtime};

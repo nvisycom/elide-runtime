@@ -103,9 +103,7 @@ fn a_malformed_tag_is_refused_when_the_deployment_is_built() {
         Availability::All,
     );
 
-    let Err(err) = result else {
-        panic!("a malformed language tag must be refused");
-    };
+    let err = elide_runtime_core::expect_err!(result, "a malformed language tag must be refused");
     let message = err.message();
     assert!(
         message.contains("enrichers.lingua.candidates"),

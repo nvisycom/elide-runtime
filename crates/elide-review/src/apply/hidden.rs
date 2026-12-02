@@ -65,7 +65,7 @@ pub(super) fn record(
             continue;
         };
         let mut recorded = Ok(());
-        elide_schema::each_modality!(|M| {
+        elide_runtime_core::each_modality!(|M| {
             if <M as Modality>::NAME == item.modality {
                 recorded = decide::<M>(report, review, item, decision, reason);
             }

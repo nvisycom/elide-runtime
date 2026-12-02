@@ -1,7 +1,7 @@
 # https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [package]
-name = "elide-pipeline"
+name = "elide-runtime"
 description = "Stateless document pipeline on top of elide: analyzer + anonymizer + orchestrator"
 keywords = ["elide", "pipeline", "engine", "redaction"]
 categories = ["data-structures"]
@@ -123,15 +123,16 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
-# Elide crates
+# Elide
 elide = { workspace = true, features = ["codec-text", "tabular", "image", "audio", "schema"] }
 
-# Internal crates
+# Elide Runtime
 elide-certificate = { workspace = true, features = [] }
 elide-export = { workspace = true, features = [], optional = true }
-elide-schema = { workspace = true, features = [] }
 elide-provider = { workspace = true, features = [] }
 elide-review = { workspace = true, features = [] }
+elide-runtime-core = { workspace = true, features = [] }
+elide-schema = { workspace = true, features = [] }
 elide-template = { workspace = true }
 
 # Serialization
@@ -147,10 +148,11 @@ hipstr = { workspace = true, features = ["serde"] }
 jiff = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
-# Internal crates
+# Elide Runtime
 elide-certificate = { workspace = true, features = ["pdf"] }
 elide-export = { workspace = true, features = ["json", "csv", "zip"] }
-elide-pipeline = { path = ".", features = ["mocks", "audit-json", "audit-csv", "audit-zip"] }
+elide-runtime = { path = ".", features = ["mocks", "audit-json", "audit-csv", "audit-zip"] }
+elide-runtime-core = { workspace = true, features = ["testing"] }
 
 # Serialization
 serde_json = { workspace = true, features = [] }

@@ -32,7 +32,7 @@ csv = ["dep:csv"]
 zip = ["csv", "dep:zip"]
 
 [dependencies]
-# Elide crates
+# Elide
 elide = { workspace = true, features = [] }
 
 # Serialization

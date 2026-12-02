@@ -30,11 +30,11 @@
 //! takes a [`Document`], and that is where it lives: one id, on the
 //! thing it identifies.
 //!
-//! [`Document`]: https://docs.rs/elide-pipeline
+//! [`Document`]: https://docs.rs/elide-runtime
 //!
 //! [`Provider`]: crate::Provider
 
-use elide_schema::context::DocumentContext;
+use elide_runtime_core::context::DocumentContext;
 use elide_schema::recognition::Recognition;
 
 use super::CodecParams;

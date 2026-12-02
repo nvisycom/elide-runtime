@@ -21,10 +21,10 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
-# Elide crates
+# Elide
 elide = { workspace = true, features = ["operator-datetime", "operator-sha2"] }
 
-# Internal crates
+# Elide Runtime
 elide-schema = { workspace = true }
 
 # Serialization

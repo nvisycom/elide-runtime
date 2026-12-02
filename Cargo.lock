@@ -1898,6 +1898,7 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "elide",
+ "elide-runtime-core",
  "elide-schema",
  "hipstr",
  "jiff 1.0.3",
@@ -2196,31 +2197,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "elide-pipeline"
-version = "0.1.0"
-dependencies = [
- "bytes",
- "criterion",
- "elide",
- "elide-certificate",
- "elide-export",
- "elide-pipeline",
- "elide-provider",
- "elide-review",
- "elide-schema",
- "elide-template",
- "hipstr",
- "jiff 1.0.3",
- "schemars 1.2.3",
- "serde",
- "serde-value",
- "serde_json",
- "tokio",
- "uuid",
- "zip",
-]
-
-[[package]]
 name = "elide-plain"
 version = "0.1.0"
 source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
@@ -2247,6 +2223,7 @@ dependencies = [
  "elide-pioneer-gliner",
  "elide-provider",
  "elide-review",
+ "elide-runtime-core",
  "elide-schema",
  "elide-template",
  "schemars 1.2.3",
@@ -2286,11 +2263,49 @@ name = "elide-review"
 version = "0.1.0"
 dependencies = [
  "elide",
+ "elide-runtime-core",
  "elide-schema",
  "schemars 1.2.3",
  "serde",
  "serde_json",
  "uuid",
+]
+
+[[package]]
+name = "elide-runtime"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "criterion",
+ "elide",
+ "elide-certificate",
+ "elide-export",
+ "elide-provider",
+ "elide-review",
+ "elide-runtime",
+ "elide-runtime-core",
+ "elide-schema",
+ "elide-template",
+ "hipstr",
+ "jiff 1.0.3",
+ "schemars 1.2.3",
+ "serde",
+ "serde-value",
+ "serde_json",
+ "tokio",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "elide-runtime-core"
+version = "0.1.0"
+dependencies = [
+ "elide",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2303,7 +2318,6 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "sha2 0.11.3",
  "uuid",
 ]
 

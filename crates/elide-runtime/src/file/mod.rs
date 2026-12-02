@@ -13,7 +13,7 @@
 mod document;
 mod metadata;
 
-pub use elide_schema::digest::Sha256;
+pub use elide_runtime_core::digest::Sha256;
 
 pub use self::document::Document;
 pub use self::metadata::FileMetadata;

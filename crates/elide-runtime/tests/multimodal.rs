@@ -3,32 +3,24 @@
 //! assert the body changed and the image part round-tripped
 //! unchanged.
 
-mod fixtures;
-
 mod support;
 
-use std::io::{Cursor, Read};
-
-use bytes::Bytes;
-use elide::entity::LabelRef;
 use elide::modality::image::Image;
-use elide::modality::text::Text;
 use elide::report::Report;
 use elide::schema::Schema;
 use elide::{ErrorKind, PartId};
-use elide_pipeline::file::{Document, Sha256};
-use elide_pipeline::provider::{
+use elide_runtime::file::{Document, Sha256};
+use elide_runtime::provider::{
     CodecParams, Deployment, DocumentContext, OcrBackend, Provider, RequestContext,
 };
-use elide_pipeline::{AnonymizeRequest, Audit, Engine};
-use elide_schema::policy::{LabelScope, Policy};
-use elide_schema::redaction::ModalityRedactions;
-use support::SoleDocument;
+use elide_runtime::{AnonymizeRequest, Audit, Engine};
+use elide_schema::policy::{Policy, Predicate};
+use support::{
+    REDACTOR, SoleDocument, analyze, analyze_with, anonymize, assert_err, doc, expect_err, remove,
+    removing, rule, scoped, zip_entry,
+};
 
-use self::fixtures::write_artefact;
-
-/// Who runs every redaction here, as its certificate names them.
-const REDACTOR: &str = "redactor@example.com";
+use self::support::write_artefact;
 
 const SAMPLE_DOCX: &[u8] = include_bytes!("testdata/sample.docx");
 const IMAGE_PART_ID: &str = "word/media/image1.png";
@@ -37,7 +29,7 @@ const IMAGE_PART_ID: &str = "word/media/image1.png";
 const DOCUMENT: &str = "sample.docx";
 
 fn raw_docx() -> Document {
-    Document::new(DOCUMENT, Bytes::from_static(SAMPLE_DOCX))
+    doc(DOCUMENT, SAMPLE_DOCX)
 }
 
 fn engine() -> Engine {
@@ -49,51 +41,22 @@ fn engine() -> Engine {
     Engine::new(Provider::new(deployment))
 }
 
-fn default_spec() -> RequestContext {
-    RequestContext::new()
-}
-
 /// Detect the fixture's contact labels without redacting them.
 /// A request names the labels to find; these tests assert on what
 /// detection produced and on part round-tripping.
 fn detect_only() -> Policy {
-    Policy {
-        id: uuid::Uuid::now_v7(),
-        name: "detect-contacts".into(),
-        scopes: vec![LabelScope::new(
-            "contact",
-            vec![
-                LabelRef::new("email_address"),
-                LabelRef::new("phone_number"),
-            ],
-        )],
-        ..Policy::default()
-    }
-}
-
-fn read_zip_entry(buf: &[u8], name: &str) -> Option<Vec<u8>> {
-    let mut zip = zip::ZipArchive::new(Cursor::new(buf.to_vec())).ok()?;
-    let mut entry = zip.by_name(name).ok()?;
-    let mut out = Vec::new();
-    entry.read_to_end(&mut out).ok()?;
-    Some(out)
+    scoped(
+        "detect-contacts",
+        "contact",
+        &["email_address", "phone_number"],
+    )
 }
 
 #[tokio::test]
 async fn analyze_captures_text_body_and_image_part() {
-    let engine = engine();
-    let analyzed = engine
-        .analyze(raw_docx(), &[detect_only()], &default_spec())
-        .await
-        .expect("analyze succeeds")
-        .audit;
+    let analyzed = analyze(&engine(), raw_docx(), &[detect_only()]).await;
 
-    let text_entities = analyzed
-        .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("expected a Text body");
+    let text_entities = analyzed.report.text_entities();
     assert!(
         !text_entities.is_empty(),
         "fixture should carry at least one body entity",
@@ -115,60 +78,28 @@ async fn analyze_captures_text_body_and_image_part() {
 #[tokio::test]
 async fn anonymize_redacts_targeted_entity_and_preserves_other_parts() {
     let engine = engine();
-    let analyzed = engine
-        .analyze(raw_docx(), &[detect_only()], &default_spec())
-        .await
-        .expect("analyze succeeds")
-        .audit;
-    let entities = analyzed
-        .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("expected a Text body");
+    let analyzed = analyze(&engine, raw_docx(), &[detect_only()]).await;
+    let entities = analyzed.report.text_entities();
     assert!(
         !entities.is_empty(),
         "fixture should carry at least one entity"
     );
     // A policy that erases everything it sees, so the body is
     // guaranteed to change while the image part is left alone.
-    let review_policy = Policy {
-        id: uuid::Uuid::now_v7(),
-        name: "erase-everything".into(),
-        scopes: vec![LabelScope::new(
-            "contact",
-            vec![LabelRef::new("email_address")],
-        )],
-        fallback: Some(ModalityRedactions {
-            text: Some(elide_schema::redaction::TextRedaction::Remove),
-            ..Default::default()
-        }),
-        ..Policy::default()
-    };
+    let review_policy = removing(scoped("erase-everything", "contact", &["email_address"]));
 
-    let outcome = engine
-        .anonymize(
-            raw_docx(),
-            analyzed,
-            &AnonymizeRequest::new(std::slice::from_ref(&review_policy), REDACTOR),
-        )
-        .await
-        .expect("anonymize succeeds");
+    let outcome = anonymize(&engine, raw_docx(), analyzed, &[review_policy], REDACTOR).await;
     write_artefact("sample", "out.docx", &outcome.document.bytes);
 
-    let original_body =
-        read_zip_entry(SAMPLE_DOCX, "word/document.xml").expect("fixture has word/document.xml");
-    let redacted_body = read_zip_entry(&outcome.document.bytes, "word/document.xml")
-        .expect("redacted docx still has word/document.xml");
+    let original_body = zip_entry(SAMPLE_DOCX, "word/document.xml");
+    let redacted_body = zip_entry(&outcome.document.bytes, "word/document.xml");
     assert_ne!(
         redacted_body, original_body,
         "the policy's erase must change the body XML",
     );
 
-    let image_bytes =
-        read_zip_entry(&outcome.document.bytes, IMAGE_PART_ID).expect("image part survives apply");
-    let original_image =
-        read_zip_entry(SAMPLE_DOCX, IMAGE_PART_ID).expect("fixture has the image part");
+    let image_bytes = zip_entry(&outcome.document.bytes, IMAGE_PART_ID);
+    let original_image = zip_entry(SAMPLE_DOCX, IMAGE_PART_ID);
     assert_eq!(
         image_bytes, original_image,
         "image part must round-trip unchanged when no override targets it",
@@ -177,19 +108,12 @@ async fn anonymize_redacts_targeted_entity_and_preserves_other_parts() {
 
 #[tokio::test]
 async fn audit_context_mirrors_spec_scope_and_carries_correlation_id() {
-    let engine = engine();
-
-    let mut spec = default_spec();
+    let mut spec = RequestContext::new();
     spec.context.metadata.tags = vec!["gdpr-request".into()];
     spec.context.metadata.purpose = Some("dsar-response".into());
     spec.context.metadata.audience = vec!["data-subject".into(), "compliance-review".into()];
-    let doc = raw_docx();
 
-    let audit = engine
-        .analyze(doc, &[detect_only()], &spec)
-        .await
-        .expect("analyze succeeds")
-        .audit;
+    let audit = analyze_with(&engine(), raw_docx(), &[detect_only()], &spec).await;
 
     assert_eq!(
         audit.context.metadata.tags, spec.context.metadata.tags,
@@ -210,11 +134,7 @@ async fn anonymize_succeeds_when_policies_supply_catalog_afresh() {
     let engine = engine();
 
     let policy = detect_only();
-    let analyzed = engine
-        .analyze(raw_docx(), std::slice::from_ref(&policy), &default_spec())
-        .await
-        .expect("analyze succeeds")
-        .audit;
+    let analyzed = analyze(&engine, raw_docx(), std::slice::from_ref(&policy)).await;
 
     engine
         .anonymize(
@@ -228,12 +148,7 @@ async fn anonymize_succeeds_when_policies_supply_catalog_afresh() {
 
 #[tokio::test]
 async fn audit_rejects_a_missing_round_trip_field_on_deserialize() {
-    let engine = engine();
-    let analyzed = engine
-        .analyze(raw_docx(), &[detect_only()], &default_spec())
-        .await
-        .expect("analyze succeeds")
-        .audit;
+    let analyzed = analyze(&engine(), raw_docx(), &[detect_only()]).await;
     let serialized = serde_json::to_value(&analyzed).expect("serialize");
 
     // Each is always serialized, and each pins something anonymize
@@ -252,9 +167,10 @@ async fn audit_rejects_a_missing_round_trip_field_on_deserialize() {
 
         let json = serde_json::to_string(&value).expect("re-serialize");
         let mut de = serde_json::Deserializer::from_str(&json);
-        let Err(err) = Audit::restore(&analyzed.digest(), &mut de) else {
-            panic!("deserializing without `{field}` must fail");
-        };
+        let err = expect_err!(
+            Audit::restore(&analyzed.digest(), &mut de),
+            "deserializing without `{field}` must fail"
+        );
         assert!(
             err.to_string().contains(field),
             "missing-field error must name `{field}`, got: {err}",
@@ -264,25 +180,14 @@ async fn audit_rejects_a_missing_round_trip_field_on_deserialize() {
 
 #[tokio::test]
 async fn analyze_rejects_policy_that_references_unknown_group() {
-    use elide_schema::policy::{PolicyRule, Predicate, RuleDispatch};
-    use elide_schema::redaction::TextRedaction;
-
     let engine = engine();
-    let rule = PolicyRule {
-        id: uuid::Uuid::now_v7(),
-        name: "sweep".into(),
-        description: None,
-        attribution: None,
-        dispatch: RuleDispatch::Predicated {
-            predicate: Predicate::LabelInScope {
-                scope: "definitely_no_such_group".to_owned(),
-            },
-            action: Box::new(ModalityRedactions {
-                text: Some(TextRedaction::Remove),
-                ..Default::default()
-            }),
+    let rule = rule(
+        "sweep",
+        Predicate::LabelInScope {
+            scope: "definitely_no_such_group".to_owned(),
         },
-    };
+        remove(),
+    );
     let policy = Policy {
         id: uuid::Uuid::now_v7(),
         name: "unknown-group".into(),
@@ -290,14 +195,16 @@ async fn analyze_rejects_policy_that_references_unknown_group() {
         ..Policy::default()
     };
 
-    // `Audit` is not `Debug` (it holds an elide `Report`), so the
-    // error is matched out rather than `expect_err`ed.
-    let Err(err) = engine
-        .analyze(raw_docx(), std::slice::from_ref(&policy), &default_spec())
-        .await
-    else {
-        panic!("analyze must reject unknown group references");
-    };
+    let err = expect_err!(
+        engine
+            .analyze(
+                raw_docx(),
+                std::slice::from_ref(&policy),
+                &RequestContext::new(),
+            )
+            .await,
+        "analyze must reject unknown group references"
+    );
     assert!(
         err.to_string().contains("definitely_no_such_group"),
         "error must name the unknown group, got: {err}",
@@ -320,20 +227,17 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
         selection: Default::default(),
     };
 
-    let Err(err) = engine
-        .anonymize(
-            raw_docx(),
-            audit,
-            &AnonymizeRequest::new(&[detect_only()], REDACTOR),
-        )
-        .await
-    else {
-        panic!("an audit with no body must not silently redact nothing");
-    };
-    assert_eq!(err.kind(), ErrorKind::Configuration, "{err}");
-    assert!(
-        err.to_string().contains("analyze must run first"),
-        "the error names the missing step; got: {err}",
+    assert_err!(
+        engine
+            .anonymize(
+                raw_docx(),
+                audit,
+                &AnonymizeRequest::new(&[detect_only()], REDACTOR),
+            )
+            .await,
+        ErrorKind::Configuration,
+        "analyze must run first",
+        "an audit with no body must not silently redact nothing"
     );
 }
 
@@ -346,7 +250,7 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
 async fn artifacts_round_trip_beside_the_audit_and_seed_a_re_run() {
     let engine = engine();
     let analyzed = engine
-        .analyze(raw_docx(), &[detect_only()], &default_spec())
+        .analyze(raw_docx(), &[detect_only()], &RequestContext::new())
         .await
         .expect("analyze succeeds");
 
@@ -368,26 +272,17 @@ async fn artifacts_round_trip_beside_the_audit_and_seed_a_re_run() {
 
     // The restored set seeds a re-run, which detects as the first pass did.
     let again = engine
-        .re_analyze(raw_docx(), &[detect_only()], &default_spec(), &restored)
+        .re_analyze(
+            raw_docx(),
+            &[detect_only()],
+            &RequestContext::new(),
+            &restored,
+        )
         .await
         .expect("re_analyze succeeds");
 
-    let first = analyzed
-        .audit
-        .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("expected a Text body")
-        .len();
-    let second = again
-        .audit
-        .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("expected a Text body")
-        .len();
+    let first = analyzed.audit.report.text_entities().len();
+    let second = again.audit.report.text_entities().len();
     assert_eq!(
         first, second,
         "a seeded re-run finds what the first pass found",

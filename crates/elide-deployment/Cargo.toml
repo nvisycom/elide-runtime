@@ -46,7 +46,7 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
-# Elide crates
+# Elide
 elide = { workspace = true, features = ["schema", "llm", "llm-rig"] }
 
 # Serialization

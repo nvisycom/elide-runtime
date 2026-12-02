@@ -21,7 +21,7 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
-# Elide crates
+# Elide
 elide = { workspace = true, features = ["schema", "audio", "image", "tabular", "operator-datetime", "operator-sha2"] }
 
 # Serialization
@@ -34,9 +34,6 @@ semver = { workspace = true, features = ["serde"] }
 # Primitive datatypes
 uuid = { workspace = true, features = ["v7"] }
 hipstr = { workspace = true, features = ["serde"] }
-
-# Hashing
-sha2 = { workspace = true, features = [] }
 
 [dev-dependencies]
 # Wire round-trip assertions for the serde derives above.

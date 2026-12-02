@@ -7,21 +7,16 @@
 //! the path a stateless host takes, so the flagged items and the
 //! reviewer's decisions have to survive it.
 
-use std::io::Read;
+mod support;
 
-use bytes::Bytes;
-use elide::entity::LabelRef;
 use elide::modality::text::Text;
-use elide_pipeline::file::Document;
-use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::review::{
+use elide_runtime::file::Document;
+use elide_runtime::review::{
     Edit, EditError, EditSet, HiddenChoice, HiddenChoices, HiddenItem, Removal, RemoveAll, Suppress,
 };
-use elide_pipeline::{AnonymizeRequest, Audit, Engine};
-use elide_schema::policy::{LabelScope, Policy};
-
-/// The reviewer every edit is applied as.
-const REVIEWER: &str = "reviewer@example.com";
+use elide_runtime::{Audit, Engine};
+use elide_schema::policy::Policy;
+use support::{REVIEWER, analyze, anonymize, body, doc, engine, round_trip, scoped, zip_entry};
 
 /// A page carrying three hidden items: an author `<meta>` naming a
 /// person, a description `<meta>` holding an address, and a
@@ -43,30 +38,18 @@ const EDITOR: &str = "Ada Lovelace";
 /// When `PROPERTIES_DOCX` says it was created.
 const CREATED: &str = "2021-11-24T18:48:00";
 
-fn engine() -> Engine {
-    Engine::new(Provider::new(Deployment::default()))
-}
-
 fn page() -> Document {
-    Document::new("page.html", Bytes::from_static(PAGE))
+    doc("page.html", PAGE)
 }
 
 fn docx() -> Document {
-    Document::new("plan.docx", Bytes::from_static(PROPERTIES_DOCX))
+    doc("plan.docx", PROPERTIES_DOCX)
 }
 
 /// A policy whose catalog is `labels` and that redacts nothing by
 /// rule: what happens to hidden content is the plan's alone.
 fn catalog(labels: &[&str]) -> Policy {
-    Policy {
-        id: uuid::Uuid::now_v7(),
-        name: "hidden".into(),
-        scopes: vec![LabelScope::new(
-            "sensitive",
-            labels.iter().map(|label| LabelRef::new(*label)),
-        )],
-        ..Policy::default()
-    }
+    scoped("hidden", "sensitive", labels)
 }
 
 /// Analyze `document`, apply what `review` records, and serialize
@@ -77,48 +60,15 @@ async fn reviewed(
     policy: &Policy,
     review: impl FnOnce(&[HiddenItem], &mut EditSet),
 ) -> Result<Audit, EditError> {
-    let mut audit = engine
-        .analyze(
-            document,
-            std::slice::from_ref(policy),
-            &RequestContext::new(),
-        )
-        .await
-        .expect("analyze succeeds")
-        .audit;
+    let policies = std::slice::from_ref(policy);
+    let mut audit = analyze(engine, document, policies).await;
     let items = engine
-        .hidden_content(&audit, std::slice::from_ref(policy))
+        .hidden_content(&audit, policies)
         .expect("the preview compiles");
     let mut edits = EditSet::default();
     review(&items, &mut edits);
     edits.apply(&mut audit.report, REVIEWER)?;
-
-    let digest = audit.digest();
-    let json = serde_json::to_string(&audit).expect("audit serializes");
-    let mut de = serde_json::Deserializer::from_str(&json);
-    Ok(Audit::restore(&digest, &mut de).expect("audit deserializes"))
-}
-
-/// `audit` serialized and read back, as a host stores one.
-fn copy(audit: &Audit) -> Audit {
-    let json = serde_json::to_string(audit).expect("audit serializes");
-    let mut de = serde_json::Deserializer::from_str(&json);
-    Audit::restore(&audit.digest(), &mut de).expect("audit deserializes")
-}
-
-/// Anonymize `document` under `audit`, returning the output bytes.
-async fn anonymize(engine: &Engine, document: Document, policy: &Policy, audit: Audit) -> Vec<u8> {
-    engine
-        .anonymize(
-            document,
-            audit,
-            &AnonymizeRequest::new(std::slice::from_ref(policy), REVIEWER),
-        )
-        .await
-        .expect("anonymize succeeds")
-        .document
-        .bytes
-        .to_vec()
+    Ok(round_trip(&audit))
 }
 
 /// The page, reviewed by `review` under `policy`, anonymized.
@@ -127,8 +77,8 @@ async fn page_after(policy: &Policy, review: impl FnOnce(&[HiddenItem], &mut Edi
     let audit = reviewed(&engine, page(), policy, review)
         .await
         .expect("the review applies");
-    let out = anonymize(&engine, page(), policy, audit).await;
-    String::from_utf8(out).expect("html output is utf-8")
+    let policies = std::slice::from_ref(policy);
+    body(&anonymize(&engine, page(), audit, policies, REVIEWER).await)
 }
 
 /// The docx, reviewed by `review` under `policy`, anonymized: its
@@ -138,16 +88,10 @@ async fn core_after(policy: &Policy, review: impl FnOnce(&[HiddenItem], &mut Edi
     let audit = reviewed(&engine, docx(), policy, review)
         .await
         .expect("the review applies");
-    let out = anonymize(&engine, docx(), policy, audit).await;
-    let mut archive =
-        zip::ZipArchive::new(std::io::Cursor::new(out)).expect("output is a zip package");
-    let mut core = String::new();
-    archive
-        .by_name("docProps/core.xml")
-        .expect("core properties survive")
-        .read_to_string(&mut core)
-        .expect("core properties are utf-8");
-    core
+    let policies = std::slice::from_ref(policy);
+    let out = anonymize(&engine, docx(), audit, policies, REVIEWER).await;
+    let core = zip_entry(&out.document.bytes, "docProps/core.xml");
+    String::from_utf8(core).expect("core properties are utf-8")
 }
 
 /// The item whose label is `label`.
@@ -333,17 +277,10 @@ async fn the_latest_review_decides_an_item() {
             .apply(&mut audit.report, REVIEWER)
             .expect("the review applies");
     };
-    let mut audit = engine
-        .analyze(
-            page(),
-            std::slice::from_ref(&policy),
-            &RequestContext::new(),
-        )
-        .await
-        .expect("analyze succeeds")
-        .audit;
+    let policies = std::slice::from_ref(&policy);
+    let mut audit = analyze(&engine, page(), policies).await;
     let items = engine
-        .hidden_content(&audit, std::slice::from_ref(&policy))
+        .hidden_content(&audit, policies)
         .expect("the preview compiles");
     let description = labelled(&items, "communications_content").id;
 
@@ -358,8 +295,7 @@ async fn the_latest_review_decides_an_item() {
         .remove(HiddenChoice::new(description))
         .into();
     decide(&mut audit, remove);
-    let html = String::from_utf8(anonymize(&engine, page(), &policy, copy(&audit)).await)
-        .expect("html output is utf-8");
+    let html = body(&anonymize(&engine, page(), round_trip(&audit), policies, REVIEWER).await);
     assert!(
         !html.contains("write to"),
         "the later removal wins; got: {html}"
@@ -372,11 +308,10 @@ async fn the_latest_review_decides_an_item() {
         .into();
     decide(&mut audit, keep);
     let items = engine
-        .hidden_content(&audit, std::slice::from_ref(&policy))
+        .hidden_content(&audit, policies)
         .expect("the preview compiles");
     assert!(labelled(&items, "communications_content").kept_by_reviewer);
-    let html = String::from_utf8(anonymize(&engine, page(), &policy, audit).await)
-        .expect("html output is utf-8");
+    let html = body(&anonymize(&engine, page(), audit, policies, REVIEWER).await);
     assert!(
         html.contains("write to ada@example.com"),
         "the later keep wins, and keeps the item whole; got: {html}"

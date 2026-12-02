@@ -1087,11 +1087,12 @@ mod tests {
             .push(other);
         let forged: Certificate = serde_json::from_value(value).expect("well-formed");
 
-        let Err(err) = forged.to_pdf(&Letterhead::new("nvisy.com")) else {
-            panic!("a certificate covering two documents must not render");
-        };
-        assert_eq!(err.kind(), ErrorKind::MalformedInput, "{err}");
-        assert!(err.to_string().contains("other.pdf"), "{err}");
+        elide_runtime_core::assert_err!(
+            forged.to_pdf(&Letterhead::new("nvisy.com")),
+            ErrorKind::MalformedInput,
+            "other.pdf",
+            "a certificate covering two documents must not render",
+        );
     }
 
     #[test]

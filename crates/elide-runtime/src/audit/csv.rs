@@ -29,7 +29,7 @@ use elide::report::Parts;
 use elide::{Error, ErrorKind, PartId, Result};
 use elide_export::{ExportCsv, Table, write_rows};
 use elide_review::sorted_part_ids;
-use elide_schema::each_modality;
+use elide_runtime_core::each_modality;
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 

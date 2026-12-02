@@ -3,8 +3,8 @@
 use elide::Result;
 use elide::entity::LabelCatalog;
 use elide::recognition::Scope;
+use elide_runtime_core::context::DocumentContext;
 use elide_schema::compile_catalog;
-use elide_schema::context::DocumentContext;
 use elide_schema::policy::Policy;
 use elide_schema::recognition::Recognition;
 use uuid::Uuid;

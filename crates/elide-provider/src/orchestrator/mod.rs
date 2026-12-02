@@ -294,7 +294,7 @@ impl Provider {
     /// worked out from it. `key` is what `HmacHash` and `Encrypt`
     /// resolve through.
     ///
-    /// [`DocumentContext`]: elide_schema::context::DocumentContext
+    /// [`DocumentContext`]: elide_runtime_core::context::DocumentContext
     /// [`with_anonymizer`]: Orchestrator::with_anonymizer
     pub fn anonymize_orchestrator(
         &self,

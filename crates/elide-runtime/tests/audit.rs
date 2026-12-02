@@ -7,67 +7,30 @@
 //! Reviewer-override paths are exercised by tagging one detected
 //! entity with a `review` before the CSV export runs.
 
-mod fixtures;
-
 mod support;
 
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 
-use bytes::Bytes;
-use elide::entity::LabelRef;
-use elide::modality::text::Text;
 use elide_export::{ExportCsv, ExportJson, Table};
-use elide_pipeline::file::Document;
-use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::review::{Edit, EditSet, Suppress};
-use elide_pipeline::{AnonymizeRequest, Audit, Engine};
-use elide_schema::policy::{LabelScope, Policy};
-use elide_schema::redaction::{ModalityRedactions, TextRedaction};
-use support::SoleDocument;
+use elide_runtime::Audit;
+use elide_schema::policy::Policy;
+use support::{REVIEWER, SoleDocument, engine, redact, removing, sample, scoped, zip_entry};
 
-use self::fixtures::write_artefact;
-
-/// The reviewer every edit is applied as.
-const REVIEWER: &str = "reviewer@example.com";
-
-const SAMPLE_TXT: &[u8] = include_bytes!("testdata/sample.txt");
-
-fn raw_txt() -> Document {
-    Document::new("sample.txt", Bytes::from_static(SAMPLE_TXT))
-}
-
-fn engine() -> Engine {
-    Engine::new(Provider::new(Deployment::default()))
-}
-
-fn default_spec() -> RequestContext {
-    RequestContext::new()
-}
+use self::support::write_artefact;
 
 /// Detect the sample's contact labels without redacting them: a
 /// request names the labels to find, and these tests exercise the
 /// export writers over what detection produced.
 fn detect_only() -> Policy {
-    Policy {
-        id: uuid::Uuid::now_v7(),
-        name: "detect-contacts".into(),
-        scopes: vec![LabelScope::new(
-            "contact",
-            vec![
-                LabelRef::new("email_address"),
-                LabelRef::new("phone_number"),
-            ],
-        )],
-        ..Policy::default()
-    }
+    scoped(
+        "detect-contacts",
+        "contact",
+        &["email_address", "phone_number"],
+    )
 }
 
 async fn analyze() -> Audit {
-    engine()
-        .analyze(raw_txt(), &[detect_only()], &default_spec())
-        .await
-        .expect("analyze succeeds")
-        .audit
+    support::analyze(&engine(), sample(), &[detect_only()]).await
 }
 
 /// The body's text entity ids, in the order the recognizer emitted
@@ -75,10 +38,7 @@ async fn analyze() -> Audit {
 fn text_entity_ids(audit: &Audit) -> Vec<uuid::Uuid> {
     audit
         .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("body present")
+        .text_entities()
         .iter()
         .map(|entity| entity.id())
         .collect()
@@ -94,14 +54,7 @@ fn text_entity_ids(audit: &Audit) -> Vec<uuid::Uuid> {
 fn suppress_first_as_reviewer(audit: &mut Audit, reason: Option<&str>) -> uuid::Uuid {
     let ids = text_entity_ids(audit);
     assert!(!ids.is_empty(), "sample fixture must produce entities");
-    let mut edits = EditSet::default();
-    edits.edit(Edit::<Text>::Suppress(Suppress {
-        id: ids[0],
-        reason: reason.map(Into::into),
-    }));
-    edits
-        .apply(&mut audit.report, REVIEWER)
-        .expect("the edit names an entity the report holds");
+    support::suppress(audit, ids[0], reason);
     ids[0]
 }
 
@@ -118,18 +71,8 @@ async fn write_json_round_trips_via_serde_and_drops_artefact() {
     // against the digest it had when written.
     let mut de = serde_json::Deserializer::from_slice(&buf);
     let round = Audit::restore(&audit.digest(), &mut de).expect("round-trip deserialize");
-    let original = audit
-        .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("body is text");
-    let round = round
-        .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("body is text");
+    let original = audit.report.text_entities();
+    let round = round.report.text_entities();
     assert_eq!(
         original.len(),
         round.len(),
@@ -160,12 +103,7 @@ async fn write_entities_csv_has_header_and_one_row_per_entity() {
     );
 
     let row_count = lines.count();
-    let entities = audit
-        .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("body is text");
+    let entities = audit.report.text_entities();
     assert_eq!(
         row_count,
         entities.len(),
@@ -193,12 +131,7 @@ async fn write_provenance_csv_emits_one_row_per_event() {
     );
 
     let row_count = lines.count();
-    let entities = audit
-        .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("body is text");
+    let entities = audit.report.text_entities();
     let expected_events: usize = entities
         .iter()
         .map(|entity| entity.audit().events().len())
@@ -213,30 +146,10 @@ async fn write_provenance_csv_emits_one_row_per_event() {
 /// so what was redacted exports from [`Anonymized`], in the same
 /// tables: each entity's provenance now ends in its redaction.
 ///
-/// [`Anonymized`]: elide_pipeline::Anonymized
+/// [`Anonymized`]: elide_runtime::Anonymized
 #[tokio::test]
 async fn an_anonymized_document_exports_its_redactions() {
-    let policy = Policy {
-        fallback: Some(ModalityRedactions {
-            text: Some(TextRedaction::Remove),
-            ..Default::default()
-        }),
-        ..detect_only()
-    };
-    let engine = engine();
-    let audit = engine
-        .analyze(raw_txt(), std::slice::from_ref(&policy), &default_spec())
-        .await
-        .expect("analyze succeeds")
-        .audit;
-    let anonymized = engine
-        .anonymize(
-            raw_txt(),
-            audit,
-            &AnonymizeRequest::new(std::slice::from_ref(&policy), REVIEWER),
-        )
-        .await
-        .expect("anonymize succeeds");
+    let anonymized = redact(&engine(), sample(), &[removing(detect_only())], REVIEWER).await;
 
     let mut buf = Vec::new();
     anonymized
@@ -252,10 +165,7 @@ async fn an_anonymized_document_exports_its_redactions() {
     // Entities detection dropped stay in the report, unredacted.
     let removed = anonymized
         .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("body is text")
+        .text_entities()
         .iter()
         .filter(|entity| entity.audit().redaction().is_some())
         .count();
@@ -297,7 +207,7 @@ async fn export_csv_bundles_every_table_into_one_zip() {
     let archive = audit.to_zip().expect("audit bundles into a zip");
     write_artefact("sample", "audit-tables.zip", &archive);
 
-    let mut zip = zip::ZipArchive::new(Cursor::new(archive)).expect("archive opens");
+    let zip = zip::ZipArchive::new(Cursor::new(&archive)).expect("archive opens");
     // zip 9 yields `Result<Cow<str>>` per entry rather than `&str`:
     // a name can be invalid UTF-8, which it now reports instead of
     // hiding.
@@ -316,11 +226,7 @@ async fn export_csv_bundles_every_table_into_one_zip() {
     }
 
     // Entries are real CSV, not empty placeholders.
-    let mut entry = zip
-        .by_name("entities.csv")
-        .expect("the entities table is in the archive");
-    let mut csv = String::new();
-    entry.read_to_string(&mut csv).expect("entry is utf-8");
+    let csv = String::from_utf8(zip_entry(&archive, "entities.csv")).expect("entry is utf-8");
     assert!(
         csv.lines()
             .next()
@@ -364,10 +270,7 @@ async fn write_reviews_csv_emits_one_row_per_override_with_its_reason() {
         "and the reviewer's reason, which is the whole point of this table — \
          the provenance table renders the intent but has no column for it: {row}",
     );
-    assert!(
-        row.contains("reviewer@example.com"),
-        "and who made it: {row}",
-    );
+    assert!(row.contains(REVIEWER), "and who made it: {row}",);
 }
 
 #[tokio::test]

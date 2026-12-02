@@ -7,7 +7,7 @@
 //! against the first decode, and a differently-rendered second one
 //! would not line up.
 //!
-//! [`DocumentContext`]: elide_schema::context::DocumentContext
+//! [`DocumentContext`]: elide_runtime_core::context::DocumentContext
 
 use elide_pdf::primitive::RasterMode;
 use schemars::JsonSchema;

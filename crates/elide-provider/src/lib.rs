@@ -59,7 +59,7 @@ pub use elide_deployment::Deployment;
 /// What a caller asserts about a document, carried on
 /// [`RequestContext`]: re-exported so a caller building one does not
 /// need its own dependency on the schema crate.
-pub use elide_schema::context::DocumentContext;
+pub use elide_runtime_core::context::DocumentContext;
 /// The vocabulary a request introduces, carried on
 /// [`RequestContext`], with the matcher types it is built from.
 ///

@@ -3,43 +3,30 @@
 //! survives the audit round-trip so anonymize decodes what analyze
 //! decoded.
 
-use bytes::Bytes;
+mod support;
+
 use elide::PartId;
-use elide::entity::LabelRef;
 use elide::modality::tabular::Tabular;
-use elide_pipeline::Engine;
-use elide_pipeline::file::Document;
-use elide_pipeline::provider::{CodecParams, Deployment, Provider, RequestContext};
-use elide_schema::policy::{LabelScope, Policy};
+use elide_runtime::file::Document;
+use elide_runtime::provider::{CodecParams, RequestContext};
+use elide_schema::policy::Policy;
+
+use self::support::{analyze_with, doc, engine, scoped};
 
 /// A headerless CSV: every row is data, and the first row carries
 /// an address like the others.
 const HEADERLESS: &[u8] = b"ada@example.com,1\ngrace@example.com,2\n";
 
-/// An engine with no enrichers: these tests exercise the codec,
-/// not detection backends.
-fn engine() -> Engine {
-    Engine::new(Provider::new(Deployment::default()))
-}
-
 /// A policy finding the fixture's addresses, so there is something
 /// for a row-drop to act on.
 fn detect_email() -> Policy {
-    Policy {
-        id: uuid::Uuid::now_v7(),
-        name: "detect-email".into(),
-        scopes: vec![LabelScope::new(
-            "contact",
-            vec![LabelRef::new("email_address")],
-        )],
-        ..Policy::default()
-    }
+    scoped("detect-email", "contact", &["email_address"])
 }
 
 /// The fixture as a named `.csv`, so the extension resolves to the
 /// CSV codec.
 fn csv(bytes: &'static [u8]) -> Document {
-    Document::new("contacts.csv", Bytes::from_static(bytes))
+    doc("contacts.csv", bytes)
 }
 
 /// `csv_has_headers: false` reaches the codec, and the difference
@@ -69,11 +56,7 @@ async fn headerless_csv_names_no_columns() {
 /// address is addressed by.
 async fn column_names_under(codec: CodecParams) -> Vec<Option<String>> {
     let spec = RequestContext::new().with_codec(codec);
-    let audit = engine()
-        .analyze(csv(HEADERLESS), &[detect_email()], &spec)
-        .await
-        .expect("analyze succeeds")
-        .audit;
+    let audit = analyze_with(&engine(), csv(HEADERLESS), &[detect_email()], &spec).await;
     audit
         .report
         .parts()

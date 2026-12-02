@@ -113,7 +113,7 @@ impl HiddenContentPlan {
             while let Some(next) = refs.next_if(|next| next.part == first.part) {
                 group.push(next.id);
             }
-            elide_schema::each_modality!(|M| {
+            elide_runtime_core::each_modality!(|M| {
                 if <M as Modality>::NAME == first.modality {
                     plan.part::<M>(report, &first.part, &group, catalog);
                 }

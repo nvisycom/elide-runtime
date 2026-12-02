@@ -2,8 +2,8 @@
 //! policies.
 
 use elide::{Error, ErrorKind, Result};
-use elide_schema::context::DocumentContext;
-use elide_schema::digest::Sha256;
+use elide_runtime_core::context::DocumentContext;
+use elide_runtime_core::digest::Sha256;
 use elide_schema::policy::{Policy, TemplateOrigin};
 use hipstr::HipStr;
 use jiff::Timestamp;

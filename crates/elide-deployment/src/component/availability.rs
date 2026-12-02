@@ -18,7 +18,7 @@
 //! than it asked for cannot tell that result from a clean
 //! document.
 //!
-//! [`Engine`]: https://docs.rs/elide-pipeline/latest/elide_pipeline/struct.Engine.html
+//! [`Engine`]: https://docs.rs/elide-runtime/latest/elide_runtime/struct.Engine.html
 //! [`RequestContext`]: https://docs.rs/elide-provider/latest/elide_provider/struct.RequestContext.html
 
 use elide::{Error, ErrorKind, Result};

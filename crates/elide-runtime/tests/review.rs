@@ -10,7 +10,6 @@
 
 mod support;
 
-use bytes::Bytes;
 use elide::ErrorKind;
 use elide::audit::{Actor, AuditKind};
 use elide::certificate::{Disclosure, Finding};
@@ -20,22 +19,20 @@ use elide::modality::text::{Text, TextLocation};
 use elide::primitive::{BoundingBox, Point};
 use elide::redaction::Attribution;
 use elide::report::AppliedReport;
-use elide_pipeline::file::{Document, Sha256};
-use elide_pipeline::provider::{Deployment, Provider, RequestContext};
-use elide_pipeline::review::{Add, Edit, EditError, EditSet, Retag, Suppress};
-use elide_pipeline::{AnonymizeRequest, Audit, Engine};
-use elide_schema::policy::{LabelScope, Policy};
-use elide_schema::redaction::{ModalityRedactions, TextRedaction};
-use support::SoleDocument;
+use elide_runtime::file::{Document, Sha256};
+use elide_runtime::review::{Add, Edit, EditError, EditSet, Retag, Suppress};
+use elide_runtime::{AnonymizeRequest, Audit};
+use elide_schema::policy::Policy;
+use support::{
+    REVIEWER, SAMPLE_NAME, SoleDocument, analyze, anonymize, assert_error, body, engine,
+    expect_err, removing, round_trip, scoped, suppress,
+};
 use uuid::Uuid;
 
-/// The reviewer every edit is applied as.
-const REVIEWER: &str = "reviewer@example.com";
-
+/// The sample this file reviews, analyzed under [`SAMPLE_NAME`],
+/// which roots every part path in the report. Not the shared sample:
+/// these tests need two addresses and a span no recognizer flags.
 const SAMPLE: &[u8] = b"Email alice@example.com or bob@example.com. Case SECRET-9 open.";
-/// The name the sample is analyzed under, which roots every part
-/// path in the report.
-const DOCUMENT: &str = "sample.txt";
 const POLICY_ID: uuid::Uuid = uuid::Uuid::from_u128(0x0123_4567_89ab_7000_8000_0000_0000_0042);
 
 /// Byte range of `needle` in the sample, so a hand-built entity
@@ -52,34 +49,22 @@ fn span_of(needle: &[u8]) -> TextLocation {
 fn policy() -> Policy {
     Policy {
         id: POLICY_ID,
-        name: "sweep".into(),
-        scopes: vec![LabelScope::new(
-            "contact",
-            vec![LabelRef::new("email_address")],
-        )],
-        fallback: Some(ModalityRedactions {
-            text: Some(TextRedaction::Remove),
-            ..Default::default()
-        }),
-        ..Policy::default()
+        ..removing(scoped("sweep", "contact", &["email_address"]))
     }
 }
 
+/// The sample, as a document.
 fn doc() -> Document {
-    Document::new(DOCUMENT, Bytes::from_static(SAMPLE))
+    support::doc(SAMPLE_NAME, SAMPLE)
 }
 
 /// Analyze, collect reviewer edits, apply them, then round-trip the
 /// audit through JSON before anonymizing: the path a stateless host
 /// actually takes.
 async fn review_and_apply(review: impl FnOnce(&Audit, &mut EditSet)) -> (String, AppliedReport) {
-    let engine = Engine::new(Provider::new(Deployment::default()));
-    let policy = policy();
-    let mut audit = engine
-        .analyze(doc(), std::slice::from_ref(&policy), &RequestContext::new())
-        .await
-        .expect("analyze")
-        .audit;
+    let engine = engine();
+    let policies = [policy()];
+    let mut audit = analyze(&engine, doc(), &policies).await;
 
     // The reviewer's edits are the caller's own value; applying
     // them amends the report, and the audit carries the amended
@@ -91,27 +76,8 @@ async fn review_and_apply(review: impl FnOnce(&Audit, &mut EditSet)) -> (String,
         .expect("edits apply to this report");
 
     let posted_back = round_trip(&audit);
-    let out = engine
-        .anonymize(
-            doc(),
-            posted_back,
-            &AnonymizeRequest::new(std::slice::from_ref(&policy), REVIEWER),
-        )
-        .await
-        .expect("anonymize");
-    (
-        String::from_utf8_lossy(&out.document.bytes).into_owned(),
-        out.report,
-    )
-}
-
-/// Serialize `audit` and read it back the way a host does: against
-/// the digest kept when it was written.
-fn round_trip(audit: &Audit) -> Audit {
-    let digest = audit.digest();
-    let json = serde_json::to_string(audit).expect("audit serializes");
-    let mut de = serde_json::Deserializer::from_str(&json);
-    Audit::restore(&digest, &mut de).expect("audit deserializes")
+    let out = anonymize(&engine, doc(), posted_back, &policies, REVIEWER).await;
+    (body(&out), out.report)
 }
 
 /// Every finding the applied report's certificate discloses because
@@ -135,10 +101,7 @@ fn unmatched(report: &AppliedReport) -> Vec<Finding> {
 fn ordered(audit: &Audit) -> Vec<Uuid> {
     let mut entities: Vec<&Entity<Text>> = audit
         .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("a text body")
+        .text_entities()
         .iter()
         .filter(|e| !e.is_dropped())
         .collect();
@@ -149,10 +112,7 @@ fn ordered(audit: &Audit) -> Vec<Uuid> {
 /// The body entity `id`, for asserting on its trail.
 fn entity<R: SoleDocument>(report: &R, id: Uuid) -> &Entity<Text> {
     report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("a text body")
+        .text_entities()
         .iter()
         .find(|e| e.id() == id)
         .expect("entity present")
@@ -189,10 +149,7 @@ async fn suppress_leaves_the_entity_alone() {
 
     // The decision is auditable, not merely effective.
     let suppressed = report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("a text body")
+        .text_entities()
         .iter()
         .find(|e| e.is_suppressed())
         .expect("an entity reports itself suppressed after the round-trip");
@@ -240,13 +197,9 @@ async fn include_redacts_what_recognition_missed() {
 
 #[tokio::test]
 async fn include_stamps_manual_provenance() {
-    let engine = Engine::new(Provider::new(Deployment::default()));
-    let policy = policy();
-    let mut audit = engine
-        .analyze(doc(), std::slice::from_ref(&policy), &RequestContext::new())
-        .await
-        .expect("analyze")
-        .audit;
+    let engine = engine();
+    let policies = [policy()];
+    let mut audit = analyze(&engine, doc(), &policies).await;
 
     let before = ordered(&audit);
     let mut edits = EditSet::default();
@@ -279,19 +232,15 @@ async fn include_stamps_manual_provenance() {
 
 #[tokio::test]
 async fn include_rejects_a_foreign_modality() {
-    let engine = Engine::new(Provider::new(Deployment::default()));
-    let policy = policy();
-    let mut audit = engine
-        .analyze(doc(), std::slice::from_ref(&policy), &RequestContext::new())
-        .await
-        .expect("analyze")
-        .audit;
+    let engine = engine();
+    let policies = [policy()];
+    let mut audit = analyze(&engine, doc(), &policies).await;
 
     let mut edits = EditSet::default();
     edits.edit(Edit::Add(Add::<Image> {
         label: LabelRef::new("person_name"),
         location: ImageLocation::new(BoundingBox::new(Point::new(0.0, 0.0), Point::new(4.0, 4.0))),
-        part: Some(vec![DOCUMENT.to_owned()]),
+        part: Some(vec![SAMPLE_NAME.to_owned()]),
         reason: None,
     }));
     assert!(
@@ -338,22 +287,15 @@ async fn several_edits_compose_in_one_pass() {
 async fn analyze_records_the_policy_pick_for_review() {
     // The point of the pick pass: a reviewer must be able to see
     // *what would happen and why* before overriding anything.
-    let engine = Engine::new(Provider::new(Deployment::default()));
-    let policy = policy();
-    let audit = engine
-        .analyze(doc(), std::slice::from_ref(&policy), &RequestContext::new())
-        .await
-        .expect("analyze")
-        .audit;
+    let engine = engine();
+    let policies = [policy()];
+    let audit = analyze(&engine, doc(), &policies).await;
 
     let posted_back = round_trip(&audit);
 
     for entity in posted_back
         .report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("a text body")
+        .text_entities()
         .iter()
         .filter(|e| !e.is_dropped())
     {
@@ -385,13 +327,9 @@ async fn a_suppression_supersedes_the_pick_before_it() {
     // pick lands after it: the trail reads "we would have erased
     // this, then a human said leave it", which is the history, and
     // the entity is skipped.
-    let engine = Engine::new(Provider::new(Deployment::default()));
-    let policy = policy();
-    let mut audit = engine
-        .analyze(doc(), std::slice::from_ref(&policy), &RequestContext::new())
-        .await
-        .expect("analyze")
-        .audit;
+    let engine = engine();
+    let policies = [policy()];
+    let mut audit = analyze(&engine, doc(), &policies).await;
 
     let target = ordered(&audit)[0];
     assert!(
@@ -399,22 +337,8 @@ async fn a_suppression_supersedes_the_pick_before_it() {
         "precondition: analyze recorded a pick",
     );
 
-    let mut edits = EditSet::default();
-    edits.edit(Edit::<Text>::Suppress(Suppress {
-        id: target,
-        reason: Some("false positive".to_owned()),
-    }));
-    edits
-        .apply(&mut audit.report, REVIEWER)
-        .expect("the edits apply to this report");
-    let anonymized = engine
-        .anonymize(
-            doc(),
-            audit,
-            &AnonymizeRequest::new(std::slice::from_ref(&policy), REVIEWER),
-        )
-        .await
-        .expect("anonymize");
+    suppress(&mut audit, target, Some("false positive"));
+    let anonymized = anonymize(&engine, doc(), audit, &policies, REVIEWER).await;
 
     let record = entity(&anonymized.report, target);
     assert!(
@@ -451,31 +375,13 @@ async fn anonymize_does_not_restamp_a_reviewers_decision() {
     // `apply_suppressions` runs on every anonymize, over a report the
     // reviewer's edit already stamped: the decision is recorded once,
     // by the review, not again by the pass that honours it.
-    let engine = Engine::new(Provider::new(Deployment::default()));
-    let policy = policy();
-    let mut audit = engine
-        .analyze(doc(), std::slice::from_ref(&policy), &RequestContext::new())
-        .await
-        .expect("analyze")
-        .audit;
+    let engine = engine();
+    let policies = [policy()];
+    let mut audit = analyze(&engine, doc(), &policies).await;
 
     let target = ordered(&audit)[0];
-    let mut edits = EditSet::default();
-    edits.edit(Edit::<Text>::Suppress(Suppress {
-        id: target,
-        reason: None,
-    }));
-    edits
-        .apply(&mut audit.report, REVIEWER)
-        .expect("the edits apply to this report");
-    let anonymized = engine
-        .anonymize(
-            doc(),
-            audit,
-            &AnonymizeRequest::new(std::slice::from_ref(&policy), REVIEWER),
-        )
-        .await
-        .expect("anonymize");
+    suppress(&mut audit, target, None);
+    let anonymized = anonymize(&engine, doc(), audit, &policies, REVIEWER).await;
 
     let manual_count = entity(&anonymized.report, target)
         .audit()
@@ -521,10 +427,7 @@ async fn an_add_edit_redacts_what_recognition_missed() {
     );
 
     let added = report
-        .document::<Text>()
-        .ok()
-        .map(|part| part.entities())
-        .expect("text body")
+        .text_entities()
         .iter()
         .find(|e| *e.location() == span_of(b"SECRET-9"))
         .expect("the added entity is on the report");
@@ -587,16 +490,7 @@ async fn unhandled_names_a_detection_no_policy_acted_on() {
         fallback: None,
         ..policy()
     };
-    let engine = Engine::new(Provider::new(Deployment::default()));
-    let audit = engine
-        .analyze(
-            doc(),
-            std::slice::from_ref(&detect_only),
-            &RequestContext::new(),
-        )
-        .await
-        .expect("analyze")
-        .audit;
+    let audit = analyze(&engine(), doc(), &[detect_only]).await;
 
     let unhandled = audit.unhandled();
     assert!(
@@ -632,11 +526,9 @@ async fn unhandled_reaches_into_container_parts() {
     // the case this method exists for.
     use elide::PartId;
     use elide::audit::recognition::{Pattern, PatternRule};
-    use elide::entity::{Entity, LabelRef};
-    use elide::modality::text::{Text, TextLocation};
     use elide::primitive::{ComponentId, Confidence};
     use elide::report::Report;
-    use elide_provider::{CodecParams, DocumentContext};
+    use elide_runtime::provider::{CodecParams, DocumentContext};
 
     let detection = |label: &str| {
         let location = TextLocation::inline(0..4);
@@ -656,9 +548,9 @@ async fn unhandled_reaches_into_container_parts() {
     let audit = Audit {
         recognition: Vec::new(),
         report: Report::new()
-            .insert_part::<Text>(PartId::leaf(DOCUMENT), vec![detection("email_address")])
+            .insert_part::<Text>(PartId::leaf(SAMPLE_NAME), vec![detection("email_address")])
             .insert_part::<Text>(
-                PartId::leaf(DOCUMENT).child("word/embedded.txt"),
+                PartId::leaf(SAMPLE_NAME).child("word/embedded.txt"),
                 vec![detection("phone_number")],
             ),
         source: Sha256::of(SAMPLE),
@@ -691,29 +583,19 @@ async fn unhandled_reaches_into_container_parts() {
 /// a different route.
 #[tokio::test]
 async fn anonymize_rejects_a_document_renamed_since_analyze() {
-    let engine = Engine::new(Provider::new(Deployment::default()));
-    let policy = policy();
-    let audit = engine
-        .analyze(doc(), std::slice::from_ref(&policy), &RequestContext::new())
-        .await
-        .expect("analyze")
-        .audit;
+    let engine = engine();
+    let policies = [policy()];
+    let audit = analyze(&engine, doc(), &policies).await;
 
     // Same bytes, different name.
-    let renamed = Document::new("renamed.txt", Bytes::from_static(SAMPLE));
-    let Err(err) = engine
-        .anonymize(
-            renamed,
-            audit,
-            &AnonymizeRequest::new(std::slice::from_ref(&policy), REVIEWER),
-        )
-        .await
-    else {
-        panic!("a renamed document must not come back reported as redacted");
-    };
-    assert_eq!(err.kind(), ErrorKind::Configuration, "{err}");
-    assert!(
-        err.to_string().contains("renamed.txt") && err.to_string().contains(DOCUMENT),
-        "the error names both what was sent and what the audit holds: {err}",
+    let renamed = support::doc("renamed.txt", SAMPLE);
+    let err = expect_err!(
+        engine
+            .anonymize(renamed, audit, &AnonymizeRequest::new(&policies, REVIEWER))
+            .await,
+        "a renamed document must not come back reported as redacted"
     );
+    // The error names both what was sent and what the audit holds.
+    assert_error(&err, ErrorKind::Configuration, "renamed.txt");
+    assert_error(&err, ErrorKind::Configuration, SAMPLE_NAME);
 }

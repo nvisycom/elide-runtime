@@ -67,9 +67,10 @@ fn the_sync_constructor_refuses_rather_than_skipping() {
         },
         &ComponentSelection::new(),
     );
-    let Err(err) = result else {
-        panic!("must refuse: the Document AI client cannot exist yet");
-    };
+    let err = elide_runtime_core::expect_err!(
+        result,
+        "must refuse: the Document AI client cannot exist yet"
+    );
 
     assert_eq!(err.kind(), ErrorKind::Configuration);
     let message = err.to_string();
@@ -119,9 +120,10 @@ fn duplicate_names_cannot_reach_the_client_cache() {
         Availability::All,
     );
 
-    let Err(err) = result else {
-        panic!("two components named `gcp-ocr` must be refused, not collapsed");
-    };
+    let err = elide_runtime_core::expect_err!(
+        result,
+        "two components named `gcp-ocr` must be refused, not collapsed"
+    );
     assert!(
         err.message().contains("gcp-ocr"),
         "the message must name the collision: {err}",

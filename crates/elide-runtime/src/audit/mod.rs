@@ -244,7 +244,7 @@ impl Audit {
     #[must_use]
     pub fn unhandled(&self) -> Vec<Unhandled> {
         let mut unhandled = Vec::new();
-        elide_schema::each_modality!(|M| unhandled.extend(self.unhandled_in::<M>()));
+        elide_runtime_core::each_modality!(|M| unhandled.extend(self.unhandled_in::<M>()));
         unhandled
     }
 

@@ -58,21 +58,21 @@ google-document-ai = [
 ignored = ["elide-llm"]
 
 [dependencies]
-# Elide crates
+# Elide
 elide = { workspace = true, features = ["tabular", "image", "audio", "pattern", "ner", "ocr", "stt", "llm", "llm-rig", "lingua", "operator-fake", "schema", "operator-sha2", "operator-hmac", "operator-aes", "operator-datetime", "ratelimit"] }
 
-# Elide extensions
-elide-bentoml = { workspace = true, features = ["ner", "ocr", "stt"] }
-elide-deepgram = { workspace = true, optional = true }
-elide-google-document-ai = { workspace = true, features = [], optional = true }
-elide-pioneer-gliner = { workspace = true, features = [], optional = true }
-
-# Internal crates
 elide-llm = { workspace = true, features = ["rig", "openai-gpt", "anthropic-claude", "google-gemini"] }
 elide-pdf = { workspace = true, features = ["schema"] }
+
+# Elide Runtime
+elide-bentoml = { workspace = true, features = ["ner", "ocr", "stt"] }
+elide-deepgram = { workspace = true, optional = true }
 elide-deployment = { workspace = true, features = [] }
-elide-schema = { workspace = true, features = [] }
+elide-google-document-ai = { workspace = true, features = [], optional = true }
+elide-pioneer-gliner = { workspace = true, features = [], optional = true }
 elide-review = { workspace = true, features = [] }
+elide-runtime-core = { workspace = true, features = [] }
+elide-schema = { workspace = true, features = [] }
 
 # Serialization
 serde = { workspace = true, features = ["derive"] }
@@ -82,6 +82,9 @@ schemars = { workspace = true, features = [] }
 uuid = { workspace = true, features = [] }
 
 [dev-dependencies]
+# Elide Runtime
+elide-runtime-core = { workspace = true, features = ["testing"] }
+
 # Benchmarking
 criterion = { workspace = true }
 elide-template = { workspace = true }

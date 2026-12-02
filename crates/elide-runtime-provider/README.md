@@ -17,8 +17,9 @@ hold: the policies in force, the caller's scope and key, and a
 correlation id. Config is parsed once; an orchestrator is constructed
 per request.
 
-This crate depends only on Elide and the governance vocabulary, never
-on the pipeline: it is the half that turns configuration into Elide
+This crate depends only on Elide, the governance vocabulary, and the
+deployment config, never on the engine: it is the half that turns
+configuration into Elide
 runtime values, and knows nothing about documents, audits, or reviewer
 decisions. A host reads a file, an environment variable, or an
 encrypted row in its own database, loads a Deployment, and

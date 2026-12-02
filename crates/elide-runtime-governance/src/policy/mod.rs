@@ -24,6 +24,7 @@ use crate::redaction::ModalityRedactions;
 ///
 /// Identity is the UUID; `name` is display-only.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Policy {
     /// Stable identifier. UUIDv7 recommended (time-ordered);
     /// customer-supplied so re-submissions carry the same id.
@@ -79,31 +80,27 @@ pub struct Policy {
     pub fallback: Option<ModalityRedactions>,
 }
 
-/// A policy with a fresh identity and nothing else set: no scopes,
-/// no custom labels or matchers, no rules, no fallback.
-///
-/// Hand-written rather than derived so `id` is a fresh UUIDv7
-/// rather than nil — identity is the UUID, and a derived default
-/// would hand every policy the same one, which two policies in a
-/// request would silently collide on.
-///
-/// For construction where most fields are absent, chiefly tests
-/// and callers building a policy up field by field:
-///
-/// ```
-/// # use elide_runtime_governance::policy::Policy;
-/// # use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
-/// let sweep = Policy {
-///     name: "sweep".into(),
-///     fallback: Some(ModalityRedactions::textual(TextRedaction::Remove)),
-///     ..Policy::default()
-/// };
-/// ```
-impl Default for Policy {
-    fn default() -> Self {
+impl Policy {
+    /// A policy named `name` with identity `id`, and no description,
+    /// template, scopes, rules, or fallback yet.
+    ///
+    /// The id is required: it is the policy's identity, chosen by its
+    /// author and kept across edits, so a certificate can say which
+    /// policy ran. A template passes its fixed id; a caller wanting a
+    /// fresh one passes `Uuid::now_v7()`.
+    ///
+    /// ```
+    /// # use elide_runtime_governance::policy::{LabelScope, Policy};
+    /// # use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+    /// # use elide::entity::LabelRef;
+    /// let sweep = Policy::new(uuid::Uuid::now_v7(), "sweep")
+    ///     .with_scopes([LabelScope::new("contact", [LabelRef::new("email_address")])])
+    ///     .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove));
+    /// ```
+    pub fn new(id: Uuid, name: impl Into<HipStr<'static>>) -> Self {
         Self {
-            id: Uuid::now_v7(),
-            name: HipStr::default(),
+            id,
+            name: name.into(),
             description: None,
             template: None,
             scopes: Vec::new(),
@@ -111,9 +108,42 @@ impl Default for Policy {
             fallback: None,
         }
     }
-}
 
-impl Policy {
+    /// The policy with `description`.
+    #[must_use]
+    pub fn with_description(mut self, description: impl Into<HipStr<'static>>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// The policy, recorded as built from the template `origin`.
+    #[must_use]
+    pub fn with_template(mut self, origin: TemplateOrigin) -> Self {
+        self.template = Some(origin);
+        self
+    }
+
+    /// The policy with `scopes` added after any it declares.
+    #[must_use]
+    pub fn with_scopes(mut self, scopes: impl IntoIterator<Item = LabelScope>) -> Self {
+        self.scopes.extend(scopes);
+        self
+    }
+
+    /// The policy with `rules` added after any it has, in order.
+    #[must_use]
+    pub fn with_rules(mut self, rules: impl IntoIterator<Item = PolicyRule>) -> Self {
+        self.rules.extend(rules);
+        self
+    }
+
+    /// The policy with `fallback` for whatever its rules do not claim.
+    #[must_use]
+    pub fn with_fallback(mut self, fallback: ModalityRedactions) -> Self {
+        self.fallback = Some(fallback);
+        self
+    }
+
     /// Build an [`Attribution`] for a concrete rule that fired.
     ///
     /// A rule carrying an attribution passes it through verbatim, so
@@ -237,5 +267,82 @@ impl Policy {
             .iter()
             .find(|s| s.name == name)
             .map(|s| s.labels.as_slice())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// A policy as an author writes it, with one rule and a fallback.
+    fn authored() -> serde_json::Value {
+        json!({
+            "id": "0190f5a0-0000-7000-8000-000000000000",
+            "name": "contacts",
+            "scopes": [{ "name": "contact", "labels": ["email_address"] }],
+            "rules": [{
+                "id": "0190f5a0-0000-7000-8000-000000000001",
+                "name": "erase",
+                "dispatch": {
+                    "kind": "predicated",
+                    "predicate": {
+                        "kind": "all",
+                        "predicates": [{ "kind": "label_in_scope", "scope": "contact" }],
+                    },
+                    "action": { "text": { "kind": "remove" } },
+                },
+            }],
+            "fallback": { "text": { "kind": "remove" } },
+        })
+    }
+
+    /// The error `value` fails to parse as a policy with.
+    fn refused(value: serde_json::Value) -> String {
+        serde_json::from_value::<Policy>(value)
+            .expect_err("an unknown field must be refused")
+            .to_string()
+    }
+
+    #[test]
+    fn an_authored_policy_parses() {
+        let policy: Policy = serde_json::from_value(authored()).expect("parses");
+        assert!(policy.fallback.is_some());
+        assert_eq!(policy.rules.len(), 1);
+    }
+
+    #[test]
+    fn a_misspelled_fallback_is_refused_not_ignored() {
+        // Ignored, it would leave the policy with no fallback, and
+        // everything its rules do not claim would go unredacted.
+        let mut value = authored();
+        let fallback = value["fallback"].take();
+        value["fallbak"] = fallback;
+        assert!(refused(value).contains("fallbak"));
+    }
+
+    #[test]
+    fn unknown_fields_are_refused_at_every_level() {
+        let mut in_rule = authored();
+        in_rule["rules"][0]["notes"] = json!("x");
+        assert!(refused(in_rule).contains("notes"));
+
+        let mut in_dispatch = authored();
+        in_dispatch["rules"][0]["dispatch"]["priority"] = json!(1);
+        assert!(refused(in_dispatch).contains("priority"));
+
+        // The pre-rename spelling of a conjunction's members.
+        let mut in_predicate = authored();
+        in_predicate["rules"][0]["dispatch"]["predicate"] = json!({ "kind": "all", "all": [] });
+        assert!(refused(in_predicate).contains("all"));
+
+        // A variant with fields of its own. A field-less one such as
+        // `remove` cannot refuse one: serde applies the check only to
+        // variants that declare fields. Its `kind` alone decides what
+        // runs, so a stray field beside it changes nothing.
+        let mut in_action = authored();
+        in_action["fallback"]["text"] = json!({ "kind": "mask", "keep_prefx": 2 });
+        assert!(refused(in_action).contains("keep_prefx"));
     }
 }

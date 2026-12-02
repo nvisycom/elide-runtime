@@ -20,9 +20,17 @@ does today rather than how it got here.
   the version the engine was built with. Audits export as JSON
   documents or flat CSV tables, optionally zipped, behind the
   `audit-json`, `audit-csv`, and `audit-zip` features.
-- **elide-runtime-provider** — deployment-owned configuration: which NER, LLM,
-  OCR and STT backends exist, and the per-modality orchestrator built
-  from them. A request toggles them; it does not choose them.
+- **elide-runtime-deployment** — what an operator decides once: which
+  NER, LLM, OCR and STT backends exist, how to reach them, and which a
+  caller may select, loadable from TOML with `${VAR}` expanded inside
+  string values, after the file is parsed, so a variable can never add
+  or override configuration. Every
+  `Deployment` is validated however it is made, serde included, and
+  every failure is an elide `Configuration` error. An LLM recognizer
+  attached to no modality is refused there, not on every request.
+- **elide-runtime-provider** — turns a deployment into the backends it
+  names, and the per-modality orchestrator built from them. A request
+  toggles them; it does not choose them.
 - **elide-runtime-governance** — the wire schema for what happens to sensitive
   data: policies, scopes, rules, predicates, operator specs, and the
   vocabulary a request introduces.
@@ -32,7 +40,11 @@ does today rather than how it got here.
 - **elide-runtime-template** — ready-to-run policy postures for HIPAA
   §164.514, GDPR Article 9, PCI DSS §3.3.1/§3.5.1 and CCPA. Each
   carries its own version and the effective date of the text it
-  encodes, independent of the crate release.
+  encodes, independent of the crate release. Its policy records the exact
+  template and version it came from, option included, and its id
+  is derived from the template's own, so every posture has a
+  distinct, reproducible identity. Choosing a template refuses an
+  option it does not know.
 - **elide-runtime-review** — reviewer edits over a report: add, retag,
   suppress, and remove, keep or remove all hidden content. Validated
   against the report, then applied as one elide review under the
@@ -90,10 +102,28 @@ does today rather than how it got here.
   who is running the redaction, whom the certificate names.
 - Every JSON and TOML field is snake_case, matching elide's report,
   trail and certificate, and the inference services' contracts.
+- A policy, and everything inside it, refuses a field it does not
+  know, as do a `Recognition`, a document's context, and a reviewer's
+  edits: a misspelled `fallback` is an error, not a policy that
+  silently redacts less, and a misspelled `label` is not a retag that
+  changes nothing. An edit is tagged by `kind`, like every other
+  tagged value. A
+  rule's `dispatch` and a matcher's `match_on` are nested objects
+  rather than flattened into their parent, and a predicate's members
+  are `predicates` (in `all` and `any`) and `predicate` (in `not`),
+  with a co-reference matching its `cluster`. Codec parameters, a
+  request's key config, and an audit being restored are as strict.
 - A **`Recognition`** introduces labels elide does not ship, and
   matchers — a regex or a term list — that find them. A label without
   a matcher is legitimate: it joins the catalog for a reviewer to add
-  entities under, and nothing detects it automatically.
+  entities under, and nothing detects it automatically. A request
+  declares at most 64 matchers, each detecting a label the request
+  introduces, with between one and 4096 terms; the governance crate
+  refuses anything else when it compiles the request's catalog, before
+  a regex is built.
+- Every check on what a policy or a request declares runs in one
+  place, when the catalog compiles: a clamp side setting its threshold
+  without its bucket is refused there, naming the policy.
 
 ### Auditing
 

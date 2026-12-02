@@ -5,8 +5,10 @@
 //! Each document lives in `tests/testdata/`, so a fixture reads as
 //! the file an operator would actually write.
 
+use elide::ErrorKind;
+use elide::primitive::LanguageTag;
+use elide_runtime_deployment::Deployment;
 use elide_runtime_deployment::component::{Availability, NerBackend};
-use elide_runtime_deployment::{Deployment, ErrorKind};
 
 /// One fixture from `tests/testdata/`.
 macro_rules! testdata {
@@ -47,7 +49,13 @@ fn a_full_document_round_trips_into_the_config_types() {
     );
 
     assert_eq!(
-        deployment.enrichers().lingua.candidates,
+        deployment
+            .enrichers()
+            .lingua
+            .candidates
+            .iter()
+            .map(LanguageTag::as_str)
+            .collect::<Vec<_>>(),
         ["en", "es"],
         "language candidates reach the deployment, which is what lets a \
          deployment narrow detection at all",
@@ -62,9 +70,9 @@ fn an_unset_variable_fails_rather_than_becoming_empty() {
     let err = Deployment::from_toml_resolved(testdata!("full.toml"), |_| None)
         .expect_err("must not load");
 
-    assert_eq!(err.kind(), ErrorKind::MissingVariable);
+    assert_eq!(err.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("OPENAI_KEY"),
+        err.to_string().contains("OPENAI_KEY"),
         "the message must name the variable so an operator can fix it: {err}",
     );
 }
@@ -95,9 +103,9 @@ fn an_unknown_key_is_refused() {
     let err = Deployment::from_toml_resolved(testdata!("unknown_key.toml"), |_| None)
         .expect_err("must not load");
 
-    assert_eq!(err.kind(), ErrorKind::Malformed);
+    assert_eq!(err.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("candidate"),
+        err.to_string().contains("candidate"),
         "the message must name the offending key: {err}",
     );
 }
@@ -143,9 +151,9 @@ fn a_zero_batch_size_is_refused_at_load() {
     let err = Deployment::from_toml_resolved(testdata!("zero_batch_size.toml"), |_| None)
         .expect_err("must not load");
 
-    assert_eq!(err.kind(), ErrorKind::Invalid);
+    assert_eq!(err.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("max_batch_size"),
+        err.to_string().contains("max_batch_size"),
         "the message must name the field: {err}",
     );
 }
@@ -158,9 +166,9 @@ fn a_zero_rate_limit_is_refused_at_load() {
     let err = Deployment::from_toml_resolved(testdata!("zero_rate_limit.toml"), |_| None)
         .expect_err("must not load");
 
-    assert_eq!(err.kind(), ErrorKind::Invalid);
+    assert_eq!(err.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("never-runs") && err.message().contains("requests"),
+        err.to_string().contains("never-runs") && err.to_string().contains("requests"),
         "the message must name the component and the field: {err}",
     );
 }
@@ -173,9 +181,9 @@ fn a_duplicated_component_name_is_refused() {
     let err = Deployment::from_toml_resolved(testdata!("duplicate_names.toml"), |_| None)
         .expect_err("must not load");
 
-    assert_eq!(err.kind(), ErrorKind::Invalid);
+    assert_eq!(err.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("ambiguous"),
+        err.to_string().contains("ambiguous"),
         "the message must name the collision: {err}",
     );
 }
@@ -204,13 +212,10 @@ fn the_cloud_ocr_backend_names_its_vendor() {
 /// An unterminated `$${` is refused, and does not consume the next
 /// real reference.
 ///
-/// Regression: the escape branch searched for `}` across the whole
-/// remaining document, so a `$${` with no closing brace of its own
-/// ran to the *next* reference's `}` and emitted it literally. A
-/// `base_url = "${REAL_URL}"` silently became the nine characters
-/// `${REAL_URL}` — never looked up, no error — which is the
-/// literal-credential version of the empty-credential failure this
-/// expander exists to prevent.
+/// An escape that ran on to the next `}` would emit the reference
+/// after it literally: `${REAL_URL}` would become those characters,
+/// never looked up and with no error, which is the literal-credential
+/// version of the empty-credential failure expansion refuses.
 #[test]
 fn an_unterminated_escape_cannot_swallow_the_next_reference() {
     let mut looked_up = Vec::new();
@@ -220,11 +225,23 @@ fn an_unterminated_escape_cannot_swallow_the_next_reference() {
     });
 
     let err = result.expect_err("an unterminated escape must be refused");
-    assert_eq!(err.kind(), ErrorKind::Invalid);
+    assert_eq!(err.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("unterminated"),
+        err.to_string().contains("unterminated"),
         "the message must say what is wrong: {err}",
     );
+    assert!(err.to_string().contains("line 7"), "and where: {err}");
+    assert!(looked_up.is_empty(), "nothing was looked up: {looked_up:?}");
+}
+
+/// A comment is not a value, so a `${VAR}` in one is never expanded
+/// and an unset variable there fails nothing.
+#[test]
+fn a_reference_in_a_comment_is_left_alone() {
+    Deployment::from_toml_resolved(testdata!("commented_reference.toml"), |key| {
+        panic!("nothing should be looked up, got {key}")
+    })
+    .expect("loads");
 }
 
 /// `validate` runs on the environment-backed loader too.
@@ -240,82 +257,35 @@ fn the_environment_loader_validates_too() {
     let err = Deployment::from_toml(include_str!("testdata/zero_rate_limit.toml"))
         .expect_err("a zero rate must be refused on every path");
 
-    assert_eq!(err.kind(), ErrorKind::Invalid);
+    assert_eq!(err.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("never-runs"),
+        err.to_string().contains("never-runs"),
         "the message must name the component: {err}",
     );
 }
 
-/// Deserializing directly does not validate, and the error kinds
-/// stay distinguishable.
+/// Every way in validates: deserializing directly refuses what the
+/// loaders refuse, so no `Deployment` value can describe a limiter
+/// that never admits a call.
 ///
-/// `Deserialize` cannot report this crate's [`ErrorKind`], so
-/// validating inside it would collapse `Invalid` into `Malformed`
-/// and leave an operator unable to tell a syntax error from a rate
-/// limit that can never admit a call. The loaders validate instead,
-/// which is why a host that deserializes through serde itself must
-/// call `validate`.
-///
-/// This pins both halves: the bypass exists, and it is the only
-/// one.
+/// A loader reports the check's own message as a configuration
+/// error. Deserializing directly reports it through the
+/// deserializer's error, with the same message.
 #[test]
-fn deserializing_directly_leaves_validation_to_the_caller() {
-    let unvalidated: Deployment = toml::from_str(testdata!("zero_rate_limit.toml"))
-        .expect("the document is well-formed, so parsing succeeds");
-
-    let err = unvalidated
-        .validate()
-        .expect_err("but it describes a limiter that never admits a call");
-    assert_eq!(
-        err.kind(),
-        ErrorKind::Invalid,
-        "validating by hand keeps the semantic kind, unlike a parse error",
+fn deserializing_directly_validates_too() {
+    let direct = toml::from_str::<Deployment>(testdata!("zero_rate_limit.toml"))
+        .expect_err("a zero rate must be refused through serde as well");
+    assert!(
+        direct.to_string().contains("never-runs"),
+        "the message names the component: {direct}",
     );
 
-    // The same document through a loader is refused with that kind
-    // intact rather than wrapped as a syntax error.
     let loaded = Deployment::from_toml_resolved(testdata!("zero_rate_limit.toml"), |_| None)
         .expect_err("the loader validates");
-    assert_eq!(loaded.kind(), ErrorKind::Invalid);
-}
-
-/// The file loader reads a deployment from disk and validates it,
-/// exactly as the string loader does.
-#[test]
-fn the_file_loader_reads_and_validates() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testdata");
-
-    let deployment = Deployment::from_toml_file(dir.join("empty.toml"))
-        .expect("an empty document is a valid deployment");
-    assert!(deployment.recognizers().ner.is_empty());
-
-    let err = Deployment::from_toml_file(dir.join("zero_rate_limit.toml"))
-        .expect_err("and the same validation applies");
-    assert_eq!(err.kind(), ErrorKind::Invalid);
-}
-
-/// A path that cannot be read is reported as [`Unreadable`] and
-/// names the path.
-///
-/// Naming it is the whole reason this constructor exists rather
-/// than leaving the host to call `fs::read_to_string`: an operator
-/// with several config files needs to know which one is missing.
-///
-/// [`Unreadable`]: ErrorKind::Unreadable
-#[test]
-fn an_unreadable_path_is_named_in_the_error() {
-    let err = Deployment::from_toml_file("/nonexistent/elide/deployment.toml")
-        .expect_err("the file does not exist");
-
-    assert_eq!(
-        err.kind(),
-        ErrorKind::Unreadable,
-        "a missing file is not a malformed document: nothing was parsed",
-    );
+    assert_eq!(loaded.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("/nonexistent/elide/deployment.toml"),
-        "the message must name the path: {err}",
+        loaded.to_string().contains("never-runs"),
+        "the message names the component: {loaded}",
     );
 }
 
@@ -332,42 +302,32 @@ fn a_misspelled_lineup_key_is_refused() {
     let err = Deployment::from_toml_resolved(testdata!("unknown_lineup.toml"), |_| None)
         .expect_err("must not load");
 
-    assert_eq!(err.kind(), ErrorKind::Malformed);
+    assert_eq!(err.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("ocrr") && err.message().contains("ocr"),
+        err.to_string().contains("ocrr") && err.to_string().contains("ocr"),
         "the message must name the typo and the valid keys: {err}",
     );
 }
 
-/// A parse error carries no source text.
+/// A syntax error keeps its detail and its location.
 ///
-/// Regression: `toml`'s own `Display` quotes the offending line,
-/// and by the time parsing runs `${VAR}` has been expanded — so a
-/// syntax error on the line holding a credential put that
-/// credential in the error, and from there into whatever collects
-/// startup logs.
+/// The document is parsed before anything is expanded, so a syntax
+/// error can quote only the operator's own text, and nothing is
+/// looked up for a document that does not parse.
 #[test]
-fn a_parse_error_does_not_quote_the_expanded_document() {
-    const SECRET: &str = "sk-must-not-appear-in-the-error";
-
+fn a_syntax_error_keeps_its_detail_and_location() {
     let err = Deployment::from_toml_resolved(
-        "[[recognizers.llm]]\nname = \"x\"\nkind = \"open-ai\"\napi_key = \"${K}\" oops\n",
-        |_| Some(SECRET.to_owned()),
+        "[[recognizers.llm]]\nname = \"x\"\nkind = \"openai\"\napi_key = \"${K}\" oops\n",
+        |key| panic!("nothing should be looked up, got {key}"),
     )
     .expect_err("the document is malformed");
 
-    assert_eq!(err.kind(), ErrorKind::Malformed);
-    assert!(
-        !err.message().contains(SECRET),
-        "the expanded secret reached the error: {err}",
-    );
-    assert!(
-        err.message().contains("line 4"),
-        "but the location must survive, or an operator cannot find it: {err}",
-    );
+    assert_eq!(err.kind(), ErrorKind::Configuration);
+    assert!(err.to_string().contains("line 4"), "{err}");
+    assert!(!err.to_string().contains("withheld"), "{err}");
 }
 
-/// A malformed language tag is refused at load.
+/// A malformed language tag is refused at load, at its line.
 #[test]
 fn a_malformed_language_tag_is_refused_at_load() {
     let err = Deployment::from_toml_resolved(
@@ -376,10 +336,10 @@ fn a_malformed_language_tag_is_refused_at_load() {
     )
     .expect_err("must not load");
 
-    assert_eq!(err.kind(), ErrorKind::Invalid);
+    assert_eq!(err.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("enrichers.lingua.candidates"),
-        "the message must name the field: {err}",
+        err.to_string().contains("line 2"),
+        "the message must locate the tag: {err}",
     );
 }
 
@@ -400,14 +360,56 @@ fn a_misspelled_backend_key_is_refused() {
     let err = Deployment::from_toml_resolved(testdata!("backend_field_typo.toml"), |_| None)
         .expect_err("must not load");
 
-    assert_eq!(err.kind(), ErrorKind::Malformed);
+    assert_eq!(err.kind(), ErrorKind::Configuration);
     assert!(
-        err.message().contains("zero_retenton"),
+        err.to_string().contains("zero_retenton"),
         "the message must name the typo: {err}",
     );
     assert!(
-        err.message().contains("zero_retention"),
+        err.to_string().contains("zero_retention"),
         "and the key it was meant to be: {err}",
+    );
+}
+
+/// A misspelled key on an LLM component is refused, not ignored.
+///
+/// Regression: the LLM backend flattens a provider config from elide,
+/// which accepted unknown keys, so `modalitiez` loaded and the
+/// component silently attached to text only. The component's own
+/// `modalities` is consumed first, so it still loads beside a provider
+/// that now refuses whatever is left over.
+#[test]
+fn a_misspelled_llm_key_is_refused() {
+    let llm = |extra: &str| {
+        format!(
+            "[[recognizers.llm]]\nname = \"local\"\nkind = \"ollama\"\nmodel = \"llama3\"\n{extra}"
+        )
+    };
+    Deployment::from_toml_resolved(&llm("modalities = [\"text\", \"image\"]\n"), |_| None)
+        .expect("the component's own key loads beside the provider's");
+
+    let err = Deployment::from_toml_resolved(&llm("modalitiez = [\"text\"]\n"), |_| None)
+        .expect_err("must not load");
+    assert_eq!(err.kind(), ErrorKind::Configuration);
+    assert!(
+        err.to_string().contains("modalitiez"),
+        "the message must name the typo: {err}",
+    );
+}
+
+/// An LLM recognizer attached to no modality is refused at load: it
+/// would never run, and read as configured.
+#[test]
+fn an_llm_recognizer_with_no_modality_is_refused() {
+    let err = Deployment::from_toml_resolved(
+        "[[recognizers.llm]]\nname = \"local\"\nkind = \"ollama\"\nmodel = \"llama3\"\nmodalities = []\n",
+        |_| None,
+    )
+    .expect_err("must not load");
+    assert_eq!(err.kind(), ErrorKind::Configuration);
+    assert!(
+        err.to_string().contains("`local`"),
+        "names the recognizer: {err}"
     );
 }
 

@@ -47,7 +47,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// [`Static`]: Self::Static
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 #[non_exhaustive]
 pub enum KeyConfig {
     /// One key for every label, for the length of one call.

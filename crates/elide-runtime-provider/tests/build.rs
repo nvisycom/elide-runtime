@@ -1,10 +1,10 @@
 //! Building a provider from a deployment's configuration, and
 //! supplying a request's own key alongside it.
 //!
-//! The crate exists so the pipeline holds a running engine and
-//! nothing about where its configuration came from, so what these
-//! assert is that seam: a config round-trips as data and builds a
-//! provider, while a key stays with the request that supplied it.
+//! The crate exists so the engine holds running backends and nothing
+//! about where their configuration came from, so what these assert is
+//! that seam: a config round-trips as data and builds a provider,
+//! while a key stays with the request that supplied it.
 
 use elide_runtime_provider::{
     Availability, Component, Deployment, Enrichers, KeyConfig, OcrBackend, Provider, Recognizers,

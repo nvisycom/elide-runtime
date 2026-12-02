@@ -23,7 +23,7 @@ use super::text::TextRedaction;
 
 /// Operator spec a `redact` tabular rule carries.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TabularRedaction {
     /// Run a text-modality operator on the matched cell's
     /// content. Cells are `TextBacked` in elide, so any

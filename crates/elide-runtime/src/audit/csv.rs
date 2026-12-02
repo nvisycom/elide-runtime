@@ -28,7 +28,6 @@ use elide::redaction::Attribution;
 use elide::report::Parts;
 use elide::{PartId, Result};
 use elide_runtime_core::each_modality;
-use elide_runtime_review::sorted_part_ids;
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
@@ -113,16 +112,20 @@ fn write_table<W: io::Write>(parts: Parts<'_>, table: Table, writer: W) -> Resul
     }
 }
 
+/// Every part of modality `M`, with its entities.
+fn part_entities<M: Modality>(parts: Parts<'_>) -> impl Iterator<Item = (&PartId, &[Entity<M>])> {
+    parts
+        .ids()
+        .filter_map(move |(id, _)| Some((id, parts.get::<M>(id).ok()?.entities())))
+}
+
 /// Iterate every entity across every part, sorted by
 /// `(part_id, entity_id)` for stable output.
 fn entity_rows(parts: Parts<'_>) -> Vec<EntityRow<'_>> {
     let mut rows = Vec::new();
-    let ids = sorted_part_ids(parts);
     each_modality!(|M| {
-        for id in &ids {
-            if let Ok(entities) = parts.get::<M>(id).map(|part| part.entities()) {
-                extend_entity_rows::<M>(entities, &encode_part_path(id), &mut rows);
-            }
+        for (id, entities) in part_entities::<M>(parts) {
+            extend_entity_rows::<M>(entities, &encode_part_path(id), &mut rows);
         }
     });
     rows.sort_by(|a, b| {
@@ -137,12 +140,9 @@ fn entity_rows(parts: Parts<'_>) -> Vec<EntityRow<'_>> {
 /// sorted by `(entity_id, event_index)`.
 fn provenance_rows(parts: Parts<'_>) -> Vec<ProvenanceRow<'_>> {
     let mut rows = Vec::new();
-    let ids = sorted_part_ids(parts);
     each_modality!(|M| {
-        for id in &ids {
-            if let Ok(entities) = parts.get::<M>(id).map(|part| part.entities()) {
-                extend_provenance_rows(entities, &mut rows);
-            }
+        for (_, entities) in part_entities::<M>(parts) {
+            extend_provenance_rows(entities, &mut rows);
         }
     });
     rows.sort_by(|a, b| {
@@ -162,12 +162,9 @@ fn provenance_rows(parts: Parts<'_>) -> Vec<ProvenanceRow<'_>> {
 /// failing.
 fn review_rows(parts: Parts<'_>) -> Vec<ReviewRow<'_>> {
     let mut rows = Vec::new();
-    let ids = sorted_part_ids(parts);
     each_modality!(|M| {
-        for id in &ids {
-            if let Ok(entities) = parts.get::<M>(id).map(|part| part.entities()) {
-                extend_review_rows(entities, &mut rows);
-            }
+        for (_, entities) in part_entities::<M>(parts) {
+            extend_review_rows(entities, &mut rows);
         }
     });
     // By timestamp within an entity, so two overrides on one

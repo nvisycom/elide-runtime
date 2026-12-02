@@ -77,12 +77,8 @@ fn compile(c: &mut Criterion) {
                 black_box(
                     provider
                         .analyze_orchestrator(
-                            &Pass {
-                                policies: p,
-                                context: &context,
-                                recognition: &vocabulary,
-                                correlation_id,
-                            },
+                            &Pass::new(p, &context, &vocabulary, correlation_id)
+                                .expect("the pass compiles"),
                             &ComponentSelection::new(),
                         )
                         .expect("analyze orchestrator"),
@@ -96,12 +92,8 @@ fn compile(c: &mut Criterion) {
                 black_box(
                     provider
                         .anonymize_orchestrator(
-                            &Pass {
-                                policies: p,
-                                context: &context,
-                                recognition: &vocabulary,
-                                correlation_id,
-                            },
+                            &Pass::new(p, &context, &vocabulary, correlation_id)
+                                .expect("the pass compiles"),
                             &removed,
                             None,
                         )
@@ -120,12 +112,8 @@ fn compile(c: &mut Criterion) {
             black_box(
                 provider
                     .analyze_orchestrator(
-                        &Pass {
-                            policies: &all,
-                            context: &context,
-                            recognition: &vocabulary,
-                            correlation_id,
-                        },
+                        &Pass::new(&all, &context, &vocabulary, correlation_id)
+                            .expect("the pass compiles"),
                         &ComponentSelection::new(),
                     )
                     .expect("analyze orchestrator"),
@@ -137,12 +125,8 @@ fn compile(c: &mut Criterion) {
             black_box(
                 provider
                     .anonymize_orchestrator(
-                        &Pass {
-                            policies: &all,
-                            context: &context,
-                            recognition: &vocabulary,
-                            correlation_id,
-                        },
+                        &Pass::new(&all, &context, &vocabulary, correlation_id)
+                            .expect("the pass compiles"),
                         &removed,
                         None,
                     )

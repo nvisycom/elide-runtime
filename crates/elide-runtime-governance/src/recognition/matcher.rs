@@ -42,6 +42,7 @@ fn default_confidence() -> Confidence {
 ///
 /// [`custom`]: super::Recognition::custom
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CustomMatcher {
     /// The label this detects, which the request must declare in
     /// [`custom`](super::Recognition::custom).
@@ -58,8 +59,11 @@ pub struct CustomMatcher {
     #[serde(default = "default_confidence")]
     #[schemars(with = "f32")]
     pub confidence: Confidence,
-    /// What to match on.
-    #[serde(flatten)]
+    /// What to match on, tagged by `kind`:
+    /// `{ "kind": "pattern", "pattern": "..." }` or
+    /// `{ "kind": "terms", "terms": [...] }`. Nested rather than
+    /// flattened into the matcher, so a matcher rejects a field it
+    /// does not know.
     pub match_on: MatchOn,
 }
 
@@ -69,7 +73,7 @@ pub struct CustomMatcher {
 /// cannot be expressed: a matcher that matches nothing would be
 /// accepted, scoped, and silently never fire.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum MatchOn {
     /// A regular expression over the decoded text.
     ///

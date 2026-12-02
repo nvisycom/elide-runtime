@@ -1,21 +1,22 @@
 //! [`Compile`]: everything one request needs to build its analyzers.
 //!
-//! The four modality compilers and every attach site below them used
-//! to take the pieces individually — `ner`, `llm`, `ocr`, `stt`,
-//! `recognition`, plus the availability and selection a resolver was
-//! built from. Twelve parameters threaded through four parallel
-//! paths, and each new per-request concern added a thirteenth.
-//!
-//! They are one value because they share one lifetime: a request
-//! decides all of them at once, every compiler reads them together,
-//! and none changes while an analyzer is being built.
+//! The lineups a request runs, its own matchers, and the clients the
+//! deployment built are one value because they share one lifetime: a
+//! request decides all of them at once, every modality compiler reads
+//! them together, and none changes while an analyzer is being built.
+//! A new per-request concern is a field here rather than a parameter
+//! on every compiler.
+
+use std::sync::Arc;
 
 use elide::Result;
+use elide::recognition::pattern::PatternRecognizer;
 use elide_runtime_deployment::Lingua;
 use elide_runtime_deployment::component::{ComponentSelection, Resolver};
 use elide_runtime_governance::recognition::Recognition;
 
 use super::{Component, LlmBackend, NerBackend, OcrBackend, SttBackend};
+use crate::detect::compile_custom;
 #[cfg(feature = "google-document-ai")]
 use crate::orchestrator::Clients;
 use crate::orchestrator::ProviderInner;
@@ -71,18 +72,8 @@ impl<'a> Compile<'a> {
         // though the LLM lineup has never heard of it.
         self.resolver
             .validate_keys(&self.provider.recognizers, &self.provider.enrichers)?;
-        let ner: Vec<_> = self
-            .resolver
-            .resolve(&self.provider.recognizers.ner)
-            .into_iter()
-            .cloned()
-            .collect();
-        let llm: Vec<_> = self
-            .resolver
-            .resolve(&self.provider.recognizers.llm)
-            .into_iter()
-            .cloned()
-            .collect();
+        let ner = self.resolver.resolve(&self.provider.recognizers.ner);
+        let llm = self.resolver.resolve(&self.provider.recognizers.llm);
         self.resolver
             .refuse_if_no_recognizer(&self.provider.recognizers, ner.len() + llm.len())?;
         Ok(Resolved {
@@ -94,6 +85,7 @@ impl<'a> Compile<'a> {
             stt: self
                 .resolver
                 .pick_one(&self.provider.enrichers.stt, "STT")?,
+            custom: compile_custom(self.recognition)?,
             cx: self,
         })
     }
@@ -107,24 +99,22 @@ impl<'a> Compile<'a> {
 /// field here instead of a parameter on every signature.
 pub(crate) struct Resolved<'a> {
     /// The NER recognizers that will run.
-    pub(crate) ner: Vec<Component<NerBackend>>,
+    pub(crate) ner: Vec<&'a Component<NerBackend>>,
     /// The LLM recognizers that will run.
-    pub(crate) llm: Vec<Component<LlmBackend>>,
+    pub(crate) llm: Vec<&'a Component<LlmBackend>>,
     /// The single OCR enricher, if one survived.
     pub(crate) ocr: Option<&'a Component<OcrBackend>>,
     /// The single STT enricher, if one survived.
     pub(crate) stt: Option<&'a Component<SttBackend>>,
+    /// The request's own matchers, compiled once for every analyzer
+    /// that attaches them.
+    pub(crate) custom: Option<Arc<PatternRecognizer>>,
     /// The request this was resolved for: its vocabularies, and
     /// what the deployment wired.
     cx: &'a Compile<'a>,
 }
 
 impl<'a> Resolved<'a> {
-    /// The vocabularies this request introduces.
-    pub(crate) fn recognition(&self) -> &'a [Recognition] {
-        self.cx.recognition
-    }
-
     /// The clients built before this request arrived.
     #[cfg(feature = "google-document-ai")]
     pub(crate) fn clients(&self) -> &'a Clients {

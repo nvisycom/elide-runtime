@@ -329,15 +329,6 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// The names one lineup resolves to, for a caller inspecting
-    /// what would run rather than building an analyzer.
-    pub fn resolve_names<B>(&self, components: &[Component<B>]) -> Vec<String> {
-        self.resolve(components)
-            .into_iter()
-            .map(|c| c.name.to_string())
-            .collect()
-    }
-
     /// Refuse a selection that narrowed every registered recognizer
     /// away.
     ///
@@ -365,32 +356,6 @@ impl<'a> Resolver<'a> {
         }
         Ok(())
     }
-}
-
-/// What a [`ComponentSelection`] resolves to, lineup by lineup.
-///
-/// The same resolution a request performs, so a caller can show
-/// what a selection would run — or discover what it may run at all
-/// — without analyzing a document.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-#[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(default, deny_unknown_fields)]
-pub struct ResolvedComponents {
-    /// The NER recognizers that would run.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub ner: Vec<String>,
-    /// The LLM recognizers that would run.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub llm: Vec<String>,
-    /// The OCR enricher that would run. At most one survives
-    /// compile; more than one here is a selection the request must
-    /// narrow.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub ocr: Vec<String>,
-    /// The STT enricher that would run, under the same cap as
-    /// [`ocr`](Self::ocr).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub stt: Vec<String>,
 }
 
 #[cfg(test)]

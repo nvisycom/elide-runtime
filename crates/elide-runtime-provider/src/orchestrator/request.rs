@@ -34,7 +34,7 @@
 //!
 //! [`Provider`]: crate::Provider
 
-use elide_runtime_core::context::DocumentContext;
+use elide_runtime_core::DocumentContext;
 use elide_runtime_governance::recognition::Recognition;
 
 use super::CodecParams;
@@ -128,11 +128,13 @@ impl RequestContext {
         self
     }
 
-    /// The same context, detecting these vocabularies' labels as
-    /// well as elide's shipped ones.
+    /// The same context, also detecting these vocabularies' labels.
+    ///
+    /// Adds to the vocabularies already set, as the policy builders
+    /// add to their scopes and rules.
     #[must_use]
     pub fn with_recognition(mut self, recognition: impl IntoIterator<Item = Recognition>) -> Self {
-        self.recognition = recognition.into_iter().collect();
+        self.recognition.extend(recognition);
         self
     }
 }

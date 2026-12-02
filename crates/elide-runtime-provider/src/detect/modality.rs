@@ -41,7 +41,7 @@ pub(crate) fn compile_text(resolved: &Resolved<'_>) -> Result<Analyzer<Text>> {
 
     analyzer = attach_language(analyzer, resolved.lingua())?;
     analyzer = attach_pattern(analyzer);
-    analyzer = attach_custom(analyzer, resolved.recognition())?;
+    analyzer = attach_custom(analyzer, resolved.custom.as_ref());
     analyzer = attach_ner_lineup(analyzer, &resolved.ner)?;
     analyzer = attach_llm_lineup(analyzer, &resolved.llm, AttachTo::Text)?;
 
@@ -61,7 +61,7 @@ pub(crate) fn compile_tabular(resolved: &Resolved<'_>) -> Result<Analyzer<Tabula
 
     analyzer = attach_language(analyzer, resolved.lingua())?;
     analyzer = attach_pattern(analyzer);
-    analyzer = attach_custom(analyzer, resolved.recognition())?;
+    analyzer = attach_custom(analyzer, resolved.custom.as_ref());
     analyzer = attach_ner_lineup(analyzer, &resolved.ner)?;
 
     Ok(attach_dedup(analyzer))
@@ -89,7 +89,7 @@ pub(crate) fn compile_image(resolved: &Resolved<'_>) -> Result<Analyzer<Image>> 
     // has run.
     analyzer = attach_language(analyzer, resolved.lingua())?;
     analyzer = attach_pattern(analyzer);
-    analyzer = attach_custom(analyzer, resolved.recognition())?;
+    analyzer = attach_custom(analyzer, resolved.custom.as_ref());
     analyzer = attach_ner_lineup(analyzer, &resolved.ner)?;
     analyzer = attach_llm_lineup(analyzer, &resolved.llm, AttachTo::Image)?;
 
@@ -116,7 +116,7 @@ pub(crate) fn compile_audio(resolved: &Resolved<'_>) -> Result<Analyzer<Audio>> 
     // artifact, so language detection reads nothing before it lands.
     analyzer = attach_language(analyzer, resolved.lingua())?;
     analyzer = attach_pattern(analyzer);
-    analyzer = attach_custom(analyzer, resolved.recognition())?;
+    analyzer = attach_custom(analyzer, resolved.custom.as_ref());
     analyzer = attach_ner_lineup(analyzer, &resolved.ner)?;
 
     Ok(attach_dedup(analyzer))
@@ -137,7 +137,7 @@ pub(crate) fn compile_metadata(resolved: &Resolved<'_>) -> Result<Analyzer<Metad
 
     analyzer = attach_language(analyzer, resolved.lingua())?;
     analyzer = attach_pattern(analyzer);
-    analyzer = attach_custom(analyzer, resolved.recognition())?;
+    analyzer = attach_custom(analyzer, resolved.custom.as_ref());
     analyzer = attach_ner_lineup(analyzer, &resolved.ner)?;
 
     Ok(attach_dedup(analyzer))

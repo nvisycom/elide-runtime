@@ -46,8 +46,8 @@ impl Engine {
     /// elide clusters overlapping detections and picks one winner
     /// per cluster, stamping its attribution on every member. Two
     /// policies whose entities overlap can therefore each see the
-    /// other's attribution on shared members. Per-policy cluster
-    /// segmentation is a follow-up upstream.
+    /// other's attribution on shared members: elide does not segment
+    /// clusters by policy.
     ///
     /// # Errors
     ///
@@ -114,13 +114,13 @@ impl Engine {
         let correlation_id = document.correlation_id;
         let extension = document.extension.clone();
         let source = Sha256::of(&document.bytes);
-        let mut handle = self.decode(document, request.codec).await?;
-        let pass = Pass {
+        let pass = Pass::new(
             policies,
-            context: &request.context,
-            recognition: &request.recognition,
+            &request.context,
+            &request.recognition,
             correlation_id,
-        };
+        )?;
+        let mut handle = self.decode(document, request.codec).await?;
         let orchestrator = self
             .provider()
             .analyze_orchestrator(&pass, &request.selection)?;
@@ -146,25 +146,17 @@ impl Engine {
         // before a reviewer decides anything. Purely additive: it
         // appends Selected events and redacts nothing.
         //
-        // A failure here does not fail the analyze. Every reason the
-        // pick can fail — an unresolvable label, an operator whose
-        // key has not arrived yet — is raised again by `anonymize`,
-        // which compiles the same policies and does fail. The
-        // keyless `HmacHash` case is the common one: the request
-        // supplies its key at anonymize, so refusing to analyze
-        // would deny the caller detections over a redaction they
-        // have not asked for yet, and report the same fault twice.
-        //
-        // Scope-reference errors never reach here: `analyze_orchestrator`
-        // rejects them above, before any of this runs.
-        //
-        // The observable signal is an audit carrying no `Selected`
-        // events.
-        let _: Result<()> = elide_runtime_provider::catalog(pass.policies, pass.recognition)
-            .and_then(|catalog| {
-                let removed = removals(&report, &catalog);
-                self.provider().record_picks(&pass, &removed, &mut report)
-            });
+        // A failure here does not fail the analyze. The pass's
+        // policies compiled above, so all that can fail is building
+        // an operator, and `anonymize` builds the same ones and does
+        // fail. The keyless `HmacHash` case is the common one: the
+        // request supplies its key at anonymize, so refusing to
+        // analyze would deny the caller detections over a redaction
+        // they have not asked for yet, and report the same fault
+        // twice. The observable signal is an audit carrying no
+        // `Selected` events.
+        let removed = removals(&report, pass.catalog());
+        let _: Result<()> = self.provider().record_picks(&pass, &removed, &mut report);
 
         Ok(Analyzed {
             audit: Audit {
@@ -173,7 +165,6 @@ impl Engine {
                 context: request.context.clone(),
                 recognition: request.recognition.clone(),
                 codec: request.codec,
-                selection: request.selection.clone(),
             },
             artifacts,
         })

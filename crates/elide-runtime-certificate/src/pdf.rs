@@ -128,6 +128,13 @@ impl Letterhead {
         self
     }
 
+    /// The letterhead with no logo: the issuer's name alone.
+    #[must_use]
+    pub fn without_logo(mut self) -> Self {
+        self.logo = None;
+        self
+    }
+
     /// The letterhead naming the certificate by `reference`.
     #[must_use]
     pub fn with_reference(mut self, reference: impl Into<String>) -> Self {
@@ -1060,6 +1067,9 @@ mod tests {
         certificate(1)
             .typeset(&Letterhead::new("nvisy.com"))
             .expect("typesets without a reference, a link, or a QR code");
+        certificate(1)
+            .typeset(&Letterhead::new("nvisy.com").without_logo())
+            .expect("typesets without a logo, the issuer's name alone");
     }
 
     #[test]

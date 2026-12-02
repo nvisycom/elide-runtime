@@ -2,14 +2,14 @@
 
 [![Build](https://img.shields.io/github/actions/workflow/status/nvisycom/elide-runtime/build.yml?branch=main&label=build%20%26%20test&style=flat-square)](https://github.com/nvisycom/elide-runtime/actions/workflows/build.yml)
 
-Stateless multimodal redaction pipeline over elide.
+Stateless multimodal redaction engine over elide.
 
 ## Overview
 
 The engine bundles Elide's codec, detection, recognition, redaction,
 and orchestration layers into a single per-request pipeline. A caller
 builds a Provider from a Deployment, wraps it with Engine::new,
-then drives documents through the analyze and apply verbs. Every call is
+then drives documents through analyze and anonymize. Every call is
 self-contained: no persistence, no HTTP layer, no long-running
 background tasks. Hosts (a SaaS backend, a Tauri app, a CLI, an SDK)
 own their own workflow and storage on top.
@@ -24,8 +24,9 @@ crate holds an Engine over one and knows nothing about where that
 configuration came from.
 
 This crate is the umbrella entry point: everything a caller needs is
-surfaced here, including the provider vocabulary, the request schemas
-(plan and file), and the governance vocabulary. The Elide toolkit is
+surfaced here, including the deployment and provider vocabulary, the
+document a call takes, the governance vocabulary, review, templates,
+and certificates. The Elide toolkit is
 re-exported whole as `elide`, at the version the runtime was built
 with, rather than mirrored type by type, so a host names elide's own
 types through it and they always match the engine's. A host depends on this crate alone, and on elide-runtime-certificate

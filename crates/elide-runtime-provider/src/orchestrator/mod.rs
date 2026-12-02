@@ -6,11 +6,12 @@
 //! force, the caller's scope, a correlation id — that no
 //! deployment-wide value could hold. What the provider holds is the
 //! half that does not change between requests: the codec registry,
-//! the recognizer and enricher lineups, and the key provider.
+//! the recognizer and enricher lineups, what a caller may select from
+//! them, and any client that had to be built ahead of time. A key is
+//! the caller's, so it arrives with the request instead.
 //!
-//! The returned orchestrator borrows the registry from the provider
-//! that made it, so a provider outlives every orchestrator it hands
-//! out. Hold one for the life of the process.
+//! Build one provider for the life of the process and clone it to
+//! each worker.
 
 mod clients;
 
@@ -20,25 +21,24 @@ mod codec;
 mod key;
 mod pass;
 mod request;
-mod validate;
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use elide::codec::FormatRegistry;
 use elide::report::Report;
-use elide::{Error, ErrorKind, Orchestrator, Result};
+use elide::{Orchestrator, Result};
 use elide_runtime_deployment::Deployment;
+use elide_runtime_deployment::component::{
+    Availability, ComponentSelection, Enrichers, Recognizers,
+};
 use uuid::Uuid;
 
 pub use self::codec::CodecParams;
 pub use self::key::KeyConfig;
-pub use self::pass::{Pass, catalog};
+pub use self::pass::Pass;
 pub use self::request::RequestContext;
-use crate::detect::{
-    Availability, ComponentSelection, Enrichers, Recognizers, ResolvedComponents, Resolver,
-    analyzers,
-};
+use crate::detect::analyzers;
 use crate::redact::anonymizers;
 
 /// A deployment's configuration, ready to build orchestrators from.
@@ -61,21 +61,19 @@ pub(crate) struct ProviderInner {
     /// The codec registry documents decode through.
     pub(crate) formats: FormatRegistry,
     /// The recognizer lineups.
-    ///
-    /// Behind their own [`Arc`] because [`Provider::restricted_to`]
-    /// rebuilds this struct per restricted caller while the lineups
-    /// themselves never change: sharing them by refcount keeps that
-    /// from copying every configured component each time.
-    pub(crate) recognizers: Arc<Recognizers>,
-    /// The enricher lineups, shared for the same reason as
-    /// [`recognizers`](Self::recognizers).
-    pub(crate) enrichers: Arc<Enrichers>,
+    pub(crate) recognizers: Recognizers,
+    /// The enricher lineups.
+    pub(crate) enrichers: Enrichers,
     /// Clients that had to be built before any request arrived.
     ///
     /// Empty unless the deployment names a backend whose client
     /// cannot be constructed in a synchronous per-request compile;
     /// see [`clients`](mod@clients).
-    pub(crate) clients: Arc<clients::Clients>,
+    #[cfg_attr(
+        not(feature = "google-document-ai"),
+        expect(dead_code, reason = "only an async backend's client is kept here")
+    )]
+    pub(crate) clients: clients::Clients,
     /// Which of those components a caller through this provider
     /// may run. Fixed here rather than per request: it is a
     /// property of who is calling, not of the document.
@@ -91,37 +89,12 @@ impl Provider {
     /// declares comes along, so an operator's restriction is stated
     /// where the deployment is described rather than applied as a
     /// separate step afterwards.
-    /// # Panics
     ///
-    /// Panics if `deployment` is not valid. Every constructor in
-    /// `elide-runtime-deployment` validates, so the only way to hold an
-    /// invalid one is to deserialize it through serde directly —
-    /// which that crate documents as requiring a `validate` call.
-    /// Panicking here is the lesser fault: the alternative is a
-    /// provider that builds, serves, and then panics from inside a
-    /// request when a limiter rejects a zero rate, far from the
-    /// configuration that caused it.
-    ///
-    /// Use [`try_new`](Self::try_new) to get the error instead.
+    /// Infallible: every `Deployment` is validated as it comes to be,
+    /// however it was made, so there is nothing left to refuse here.
     #[must_use]
     pub fn new(deployment: Deployment) -> Self {
-        if let Err(err) = deployment.validate() {
-            panic!(
-                "Provider::new was given an invalid deployment: {err}. Deserializing a \
-Deployment through serde skips validation, so call `validate` first or use \
-`Provider::try_new`."
-            );
-        }
-        let (recognizers, enrichers, availability) = deployment.into_parts();
-        Self {
-            inner: Arc::new(ProviderInner {
-                formats: FormatRegistry::with_builtin(),
-                recognizers: Arc::new(recognizers),
-                enrichers: Arc::new(enrichers),
-                availability,
-                clients: Arc::new(clients::Clients::default()),
-            }),
-        }
+        Self::from_parts(deployment, clients::Clients::default())
     }
 
     /// Build the provider a [`Deployment`] describes, awaiting any
@@ -138,96 +111,25 @@ Deployment through serde skips validation, so call `validate` first or use \
     ///
     /// # Errors
     ///
-    /// Returns [`Configuration`](ErrorKind::Configuration) if a
+    /// Returns [`Configuration`](elide::ErrorKind::Configuration) if a
     /// client cannot be built.
     pub async fn try_new(deployment: Deployment) -> Result<Self> {
-        deployment
-            .validate()
-            .map_err(|err| Error::new(ErrorKind::Configuration, err.to_string()))?;
+        let clients = clients::Clients::build(deployment.enrichers()).await?;
+        Ok(Self::from_parts(deployment, clients))
+    }
+
+    /// The provider over `deployment`, with the clients built for it.
+    fn from_parts(deployment: Deployment, clients: clients::Clients) -> Self {
         let (recognizers, enrichers, availability) = deployment.into_parts();
-        let clients = clients::Clients::build(&enrichers).await?;
-        Ok(Self {
-            inner: Arc::new(ProviderInner {
-                formats: FormatRegistry::with_builtin(),
-                recognizers: Arc::new(recognizers),
-                enrichers: Arc::new(enrichers),
-                availability,
-                clients: Arc::new(clients),
-            }),
-        })
-    }
-
-    /// Assemble from already-built lineups, with everything
-    /// available.
-    ///
-    /// For a caller holding the pieces and no deployment to wrap
-    /// them in; [`new`](Self::new) is the usual path.
-    ///
-    /// # Errors
-    ///
-    /// As [`Deployment::try_from_parts`], which this goes through:
-    /// the lineups are validated before they become a deployment.
-    pub fn try_from_parts(recognizers: Recognizers, enrichers: Enrichers) -> Result<Self> {
-        let deployment = Deployment::try_from_parts(recognizers, enrichers, Availability::All)
-            .map_err(|err| Error::new(ErrorKind::Configuration, err.to_string()))?;
-        Ok(Self::new(deployment))
-    }
-
-    /// The same provider, restricted to the components
-    /// `availability` permits.
-    ///
-    /// Cheap: the lineups and the codec registry are shared behind
-    /// an [`Arc`], so a deployment serving several restricted
-    /// callers builds one provider and narrows it per caller
-    /// rather than rebuilding.
-    #[must_use]
-    pub fn restricted_to(&self, availability: Availability) -> Self {
         Self {
             inner: Arc::new(ProviderInner {
-                formats: self.inner.formats.clone(),
-                recognizers: Arc::clone(&self.inner.recognizers),
-                enrichers: Arc::clone(&self.inner.enrichers),
+                formats: FormatRegistry::with_builtin(),
+                recognizers,
+                enrichers,
                 availability,
-                clients: Arc::clone(&self.inner.clients),
+                clients,
             }),
         }
-    }
-
-    /// Which components a caller through this provider may run.
-    #[must_use]
-    pub fn availability(&self) -> &Availability {
-        &self.inner.availability
-    }
-
-    /// The recognizer names `selection` resolves to under this
-    /// provider's availability, in configuration order.
-    ///
-    /// The same resolution a request performs, exposed so a caller
-    /// can show what a selection would run — or discover what it
-    /// may run at all — without analyzing a document.
-    ///
-    /// # Errors
-    ///
-    /// Returns the same refusals a request would: naming a
-    /// component this provider withholds, naming one that is not
-    /// registered at all, or narrowing every component away.
-    pub fn resolved_components(
-        &self,
-        selection: &ComponentSelection,
-    ) -> Result<ResolvedComponents> {
-        let availability = &self.inner.availability;
-        let recognizers = &self.inner.recognizers;
-        let enrichers = &self.inner.enrichers;
-        let resolver = Resolver::new(availability, selection);
-        resolver.validate_keys(recognizers, enrichers)?;
-        let resolved = ResolvedComponents {
-            ner: resolver.resolve_names(&recognizers.ner),
-            llm: resolver.resolve_names(&recognizers.llm),
-            ocr: resolver.resolve_names(&enrichers.ocr),
-            stt: resolver.resolve_names(&enrichers.stt),
-        };
-        resolver.refuse_if_no_recognizer(recognizers, resolved.ner.len() + resolved.llm.len())?;
-        Ok(resolved)
     }
 
     /// The codec registry documents are decoded through.
@@ -255,33 +157,33 @@ impl Provider {
     /// runs, wire empty anonymizers (analyze doesn't run
     /// redaction), and stamp the pass's [`Scope`].
     ///
-    /// The label catalog is derived from the pass's policies: every
-    /// submitted [`Policy::label_scope`] unions into one
-    /// [`LabelCatalog`] used to drive recognizer dispatch and
-    /// tag-based selector matching.
+    /// The pass's [`catalog`](Pass::catalog) drives recognizer
+    /// dispatch and tag-based selector matching.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Configuration`](elide::ErrorKind::Configuration) if
+    /// the selection names a component that does not exist or narrows every recognizer away, if an enricher
+    /// lineup resolves to more than one component, or if a backend
+    /// cannot be built; and
+    /// [`CapabilityUnavailable`](elide::ErrorKind::CapabilityUnavailable)
+    /// if the selection names a component this deployment withholds.
     ///
     /// [`Scope`]: elide::recognition::Scope
-    /// [`LabelCatalog`]: elide::entity::LabelCatalog
-    /// [`Policy::label_scope`]: elide_runtime_governance::policy::Policy::label_scope
     pub fn analyze_orchestrator(
         &self,
         pass: &Pass<'_>,
         selection: &ComponentSelection,
     ) -> Result<Orchestrator> {
-        let scope = pass.scope(pass.catalog()?);
-        Ok(analyzers(&self.inner, pass.recognition, selection)?
+        Ok(analyzers(&self.inner, pass.recognition(), selection)?
             .with_registry(self.inner.formats.clone())
-            .with_scope(scope))
+            .with_scope(pass.scope()))
     }
 
-    /// Build an [`Orchestrator`] for the anonymize path: reuse
-    /// the persisted [`DocumentContext`] from analyze, re-derive the
-    /// label catalog from `policies`, wire them onto every
-    /// modality's anonymizer, and skip the analyzer compile
-    /// (analysis already happened; only [`Anonymizer`](elide::redaction::Anonymizer) state
-    /// matters here).
+    /// Build an [`Orchestrator`] for the anonymize path: wire the
+    /// pass's policies onto every modality's anonymizer.
     ///
-    /// Only the anonymizer half of each pipeline is built:
+    /// Only the anonymizer half of each modality is built:
     /// recognition already ran at analyze, so [`with_anonymizer`]
     /// defaults the analyzer rather than us constructing four that
     /// never see a document.
@@ -291,7 +193,11 @@ impl Provider {
     /// one whole. `key` is what `HmacHash` and `Encrypt` resolve
     /// through.
     ///
-    /// [`DocumentContext`]: elide_runtime_core::context::DocumentContext
+    /// # Errors
+    ///
+    /// Returns [`Configuration`](elide::ErrorKind::Configuration) if
+    /// an operator cannot be built, such as `HmacHash` with no `key`.
+    ///
     /// [`with_anonymizer`]: Orchestrator::with_anonymizer
     pub fn anonymize_orchestrator(
         &self,
@@ -299,12 +205,15 @@ impl Provider {
         removed: &Arc<HashSet<Uuid>>,
         key: Option<&KeyConfig>,
     ) -> Result<Orchestrator> {
-        let catalog = pass.catalog()?;
-        let orchestrator =
-            anonymizers(&catalog, pass.policies, removed, key.map(KeyConfig::build))?;
+        let orchestrator = anonymizers(
+            pass.catalog(),
+            pass.policies(),
+            removed,
+            key.map(KeyConfig::build),
+        )?;
         Ok(orchestrator
             .with_registry(self.inner.formats.clone())
-            .with_scope(pass.scope(catalog)))
+            .with_scope(pass.scope()))
     }
 
     /// Record each entity's operator *pick* onto its audit trail,
@@ -321,21 +230,17 @@ impl Provider {
     /// first appear after apply, when the document is already
     /// redacted.
     ///
-    /// # Errors
-    ///
-    /// Returns [`Configuration`](ErrorKind::Configuration) if a
-    /// policy declares a scope twice or a rule references a scope it
-    /// never declared, and nothing is recorded.
-    ///
     /// `removed` is the flagged hidden content the review decided
     /// goes, as for [`anonymize_orchestrator`](Self::anonymize_orchestrator).
     ///
-    /// Also returns the compile error if a policy's operators cannot
-    /// be wired (an `HmacHash` with no [`KeyProvider`], say). That
-    /// one is informational: a pick only names the operator that
-    /// *would* run, so callers on the analyze path may carry on
-    /// without one, and the same policy fails loudly again at
-    /// anonymize where the operator actually runs.
+    /// # Errors
+    ///
+    /// Returns [`Configuration`](elide::ErrorKind::Configuration), and
+    /// records nothing, if an operator cannot be built, such as
+    /// `HmacHash` with no [`KeyProvider`]. Informational: a pick only
+    /// names the operator that *would* run, so a caller on the analyze
+    /// path may carry on, and the same policy fails again at anonymize
+    /// where the operator runs.
     ///
     /// [`KeyProvider`]: elide::redaction::operators::KeyProvider
     /// [`Selected`]: elide::audit::AuditKind::Selected
@@ -345,18 +250,10 @@ impl Provider {
         removed: &Arc<HashSet<Uuid>>,
         report: &mut Report,
     ) -> Result<()> {
-        // Same gate the orchestrator builders run. This method is a
-        // public entry point that *writes* to `report`, so skipping
-        // it would stamp `Selected` events resolved against the
-        // wrong labelset rather than failing: a duplicate scope name
-        // makes a `LabelInScope` rule pick one labelset while the
-        // catalog unions both, and the reviewer would act on the
-        // misleading provenance.
-        let catalog = pass.catalog()?;
         // The same anonymizers anonymize builds, minus the key, so
         // the plan a reviewer sees is the plan that runs.
-        anonymizers(&catalog, pass.policies, removed, None)?
-            .with_scope(pass.scope(catalog))
+        anonymizers(pass.catalog(), pass.policies(), removed, None)?
+            .with_scope(pass.scope())
             .pick(report)
     }
 }

@@ -20,7 +20,6 @@ use elide::enrichment::stt::SttEnricher;
 use elide::modality::TextRecognizable;
 use elide::modality::audio::Audio;
 use elide::modality::image::Image;
-use elide::primitive::LanguageTag;
 use elide::{Error, ErrorKind, Result};
 use elide_bentoml::ocr::BentoOcr;
 use elide_bentoml::stt::BentoStt;
@@ -51,36 +50,12 @@ pub(super) fn attach_language<M: TextRecognizable>(
     analyzer: Analyzer<M>,
     lingua: &Lingua,
 ) -> Result<Analyzer<M>> {
-    // Unrestricted is not the same as "no candidates": it is every
-    // language the build's model knows, which is what a deployment
-    // that has not narrowed detection wants.
-    if lingua.is_unrestricted() {
-        return Ok(analyzer.with_enricher(LinguaEnricher::unrestricted()));
-    }
-
-    // Parsed again here because the enricher wants `LanguageTag`
-    // values, not strings. `Deployment::validate` has already
-    // rejected a malformed tag at load, so this cannot fail for a
-    // deployment built through any of its constructors — but the
-    // error is kept rather than unwrapped, because deserializing
-    // through serde directly skips that validation and this is the
-    // last place the fault can be reported instead of panicking.
-    let mut candidates = Vec::with_capacity(lingua.candidates.len());
-    for tag in &lingua.candidates {
-        candidates.push(LanguageTag::parse(tag.clone()).map_err(|err| {
-            Error::new(
-                ErrorKind::Configuration,
-                format!(
-                    "enrichers.lingua.candidates: `{tag}` is not a valid BCP-47 language tag: {err}"
-                ),
-            )
-        })?);
-    }
-    // Empty means unrestricted, as the deployment documents it.
-    let enricher = if candidates.is_empty() {
+    // No candidates means every language the build's model knows,
+    // not none: a deployment that has not narrowed detection.
+    let enricher = if lingua.is_unrestricted() {
         LinguaEnricher::unrestricted()
     } else {
-        LinguaEnricher::restricted(candidates)?
+        LinguaEnricher::restricted(lingua.candidates.clone())?
     };
     Ok(analyzer.with_enricher(enricher))
 }

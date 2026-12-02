@@ -3,73 +3,100 @@
 use elide::Result;
 use elide::entity::LabelCatalog;
 use elide::recognition::Scope;
-use elide_runtime_core::context::DocumentContext;
+use elide_runtime_core::DocumentContext;
 use elide_runtime_governance::compile_catalog;
 use elide_runtime_governance::policy::Policy;
 use elide_runtime_governance::recognition::Recognition;
 use uuid::Uuid;
 
-use super::validate::validate_scope_references;
-
-/// The label catalog `policies` and `recognition` compile to: the
-/// vocabulary a pass under them detects and selects against.
-///
-/// What every pass compiles first, and what a caller needs to work
-/// out a review's hidden-content plan against the same vocabulary
-/// anonymize will use.
-///
-/// # Errors
-///
-/// Returns [`Configuration`](elide::ErrorKind::Configuration) if a
-/// rule references a scope its policy never declared, a policy
-/// declares one twice, or a label does not resolve.
-pub fn catalog(policies: &[Policy], recognition: &[Recognition]) -> Result<LabelCatalog> {
-    validate_scope_references(policies)?;
-    compile_catalog(policies, recognition)
-}
-
-/// One pass over one document: the policies it applies, and what
-/// the caller asserted about the document.
+/// One pass over one document: the policies it applies, what the
+/// caller asserted about the document, and the label catalog those
+/// compile to.
 ///
 /// What every per-request [`Provider`](super::Provider) method
 /// compiles against. Analyze builds one from the request; anonymize
 /// from the audit analyze wrote, so both passes compile the same
 /// vocabulary.
-#[derive(Debug, Clone, Copy)]
+///
+/// Validated by construction: [`new`](Self::new) compiles the
+/// catalog, so a pass that exists is one whose policies and
+/// vocabularies were accepted, and every method reading it shares
+/// the one catalog rather than compiling its own.
+#[derive(Debug, Clone)]
 pub struct Pass<'a> {
-    /// The policies this pass applies. Their scopes union into the
-    /// label catalog that drives detection and selection.
-    pub policies: &'a [Policy],
-    /// What the caller asserts about the document: languages,
-    /// jurisdictions, free-form classification.
-    pub context: &'a DocumentContext,
-    /// Vocabularies the request introduces beyond the shipped set.
-    pub recognition: &'a [Recognition],
-    /// The document's id, tagging the pass's tracing spans.
-    pub correlation_id: Uuid,
+    policies: &'a [Policy],
+    context: &'a DocumentContext,
+    recognition: &'a [Recognition],
+    correlation_id: Uuid,
+    catalog: LabelCatalog,
 }
 
-impl Pass<'_> {
-    /// The label catalog this pass detects and selects against.
+impl<'a> Pass<'a> {
+    /// A pass applying `policies` to a document the caller describes
+    /// by `context`, detecting the labels `recognition` introduces as
+    /// well as elide's own, traced under `correlation_id`.
     ///
     /// # Errors
     ///
-    /// Returns [`Configuration`](elide::ErrorKind::Configuration)
-    /// if a rule references a scope its policy never declared, a
-    /// policy declares one twice, or a label does not resolve.
-    pub(crate) fn catalog(&self) -> Result<LabelCatalog> {
-        catalog(self.policies, self.recognition)
+    /// Returns [`Configuration`](elide::ErrorKind::Configuration) if
+    /// the policies or vocabularies are refused; see
+    /// [`compile_catalog`].
+    pub fn new(
+        policies: &'a [Policy],
+        context: &'a DocumentContext,
+        recognition: &'a [Recognition],
+        correlation_id: Uuid,
+    ) -> Result<Self> {
+        Ok(Self {
+            policies,
+            context,
+            recognition,
+            correlation_id,
+            catalog: compile_catalog(policies, recognition)?,
+        })
+    }
+
+    /// The policies this pass applies.
+    #[must_use]
+    pub fn policies(&self) -> &'a [Policy] {
+        self.policies
+    }
+
+    /// What the caller asserts about the document: languages,
+    /// jurisdictions, free-form classification.
+    #[must_use]
+    pub fn context(&self) -> &'a DocumentContext {
+        self.context
+    }
+
+    /// The vocabularies the request introduces beyond the shipped set.
+    #[must_use]
+    pub fn recognition(&self) -> &'a [Recognition] {
+        self.recognition
+    }
+
+    /// The document's id, tagging the pass's tracing spans.
+    #[must_use]
+    pub fn correlation_id(&self) -> Uuid {
+        self.correlation_id
+    }
+
+    /// The label catalog this pass detects and selects against: every
+    /// policy's scopes and every vocabulary's labels.
+    #[must_use]
+    pub fn catalog(&self) -> &LabelCatalog {
+        &self.catalog
     }
 
     /// The elide [`Scope`] this pass runs under: the caller's
-    /// assertions, `catalog`, and the correlation id.
-    pub(crate) fn scope(&self, catalog: LabelCatalog) -> Scope {
+    /// assertions, the catalog, and the correlation id.
+    pub(crate) fn scope(&self) -> Scope {
         let context = self.context;
         Scope::new()
             .with_languages(context.languages.iter().cloned())
             .with_countries(context.countries.iter().copied())
             .with_metadata(context.metadata.clone())
-            .with_catalog(catalog)
+            .with_catalog(self.catalog.clone())
             .with_correlation_id(self.correlation_id)
     }
 }

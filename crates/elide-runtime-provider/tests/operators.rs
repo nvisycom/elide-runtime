@@ -10,25 +10,22 @@ use uuid::Uuid;
 
 /// A policy redacting every face it scopes with `redactions`.
 fn policy(redactions: ModalityRedactions) -> Policy {
-    Policy {
-        id: Uuid::now_v7(),
-        name: "media".into(),
-        scopes: vec![LabelScope::new("faces", [LabelRef::new("face")])],
-        fallback: Some(redactions),
-        ..Policy::default()
-    }
+    Policy::new(Uuid::now_v7(), "media")
+        .with_scopes(vec![LabelScope::new("faces", [LabelRef::new("face")])])
+        .with_fallback(redactions)
 }
 
 /// The error compiling `policy` for anonymize raises.
 fn compile_error(policy: &Policy) -> String {
     Provider::new(Deployment::default())
         .anonymize_orchestrator(
-            &Pass {
-                policies: std::slice::from_ref(policy),
-                context: &DocumentContext::default(),
-                recognition: &[],
-                correlation_id: Uuid::now_v7(),
-            },
+            &Pass::new(
+                std::slice::from_ref(policy),
+                &DocumentContext::default(),
+                &[],
+                Uuid::now_v7(),
+            )
+            .expect("the pass compiles"),
             &Default::default(),
             None,
         )

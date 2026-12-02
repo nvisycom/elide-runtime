@@ -27,11 +27,11 @@
 use elide::Result;
 use elide::modality::Modality;
 use elide::redaction::{Anonymizer, Attribution, MatchContext, Operator, Rule};
-use elide_runtime_governance::policy::{Policy, Predicate};
+use elide_runtime_governance::policy::Predicate;
 use elide_runtime_governance::redaction::ModalityRedactions;
 use uuid::Uuid;
 
-use super::selector::{self, PolicyContext};
+use super::selector::{self, PolicyContext, Scoped};
 
 /// Where an operator is being attached. The per-modality `Op`
 /// dispatcher takes one of these and feeds the carried
@@ -167,7 +167,7 @@ where
 /// propagate.
 pub(in crate::redact) fn attach_policies<M, F>(
     mut anonymizer: Anonymizer<M>,
-    policies: &[Policy],
+    policies: &[Scoped<'_>],
     mut compile_one: F,
 ) -> Result<Anonymizer<M>>
 where
@@ -175,8 +175,7 @@ where
     F: FnMut(Target<'_, M>, &ModalityRedactions) -> Result<Anonymizer<M>>,
 {
     // Rules pass.
-    for policy in policies {
-        let context = PolicyContext::from_policy(policy);
+    for Scoped { policy, context } in policies {
         for rule in &policy.rules {
             let attribution = policy.rule_attribution(rule);
             for attachment in rule.attachments() {
@@ -193,14 +192,13 @@ where
         }
     }
     // Fallbacks pass.
-    for policy in policies {
+    for Scoped { policy, context } in policies {
         if let Some(redactions) = &policy.fallback {
-            let context = PolicyContext::from_policy(policy);
             anonymizer = compile_one(
                 Target::Fallback {
                     anonymizer,
                     attribution: policy.fallback_attribution(),
-                    context,
+                    context: context.clone(),
                 },
                 redactions,
             )?;

@@ -21,15 +21,9 @@ use serde::de::DeserializeOwned;
 use uuid::Uuid;
 
 use super::open;
+use crate::edit::hidden::Decision;
 use crate::index::{HiddenItems, HiddenRef};
 use crate::{EditError, HiddenContentEdits};
-
-/// What a reviewer decided about one item.
-#[derive(Clone, Copy)]
-enum Decision {
-    Remove,
-    Keep,
-}
 
 /// Add every decision in `edits` to `review`.
 ///

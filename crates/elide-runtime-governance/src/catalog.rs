@@ -36,6 +36,7 @@ use elide::{Error, ErrorKind, Result};
 
 use crate::policy::Policy;
 use crate::recognition::Recognition;
+use crate::validate::{validate_matchers, validate_policies};
 
 /// Compile the label catalog for a request from its policy set.
 ///
@@ -46,6 +47,11 @@ use crate::recognition::Recognition;
 /// Rejects the request as a [`Configuration`](ErrorKind::Configuration)
 /// error if:
 ///
+/// - a rule references a scope its own policy never declared, a
+///   policy declares a scope twice, or a policy carrying operators
+///   declares scopes but no labels in any of them. These are checked
+///   first, so a catalog never compiles from a policy set whose
+///   rules would resolve against the wrong labels or none;
 /// - a `labels.builtins` entry names a label the shipped elide
 ///   catalog does not know about (typo caught at request compile,
 ///   not silent underfire at apply time);
@@ -64,10 +70,12 @@ use crate::recognition::Recognition;
 /// [`labels`]: crate::policy::Policy::label_scope
 /// [`Label`]: elide::entity::Label
 pub fn compile_catalog(policies: &[Policy], recognition: &[Recognition]) -> Result<LabelCatalog> {
+    validate_policies(policies)?;
     let mut catalog = LabelCatalog::new();
     // The request's own labels first: a policy scope may name one,
     // and the builtin lookup below would reject it as unknown.
     insert_custom(&mut catalog, recognition)?;
+    validate_matchers(recognition, builtin_catalog())?;
     for policy in policies {
         insert_params(&mut catalog, policy)?;
     }
@@ -167,22 +175,20 @@ fn builtin_catalog() -> &'static LabelCatalog {
 #[cfg(test)]
 mod tests {
     use elide::entity::{Label, LabelRef};
+    use elide::primitive::Confidence;
     use hipstr::HipStr;
     use uuid::Uuid;
 
     use super::*;
     use crate::policy::{LabelScope, Policy};
+    use crate::recognition::{CustomMatcher, MAX_MATCHERS, MAX_TERMS, MatchOn};
+    use crate::redaction::{ClampBucket, ModalityRedactions, TextRedaction};
 
     const POLICY_A: Uuid = Uuid::from_u128(0x01234567_89ab_7000_8000_000000000010_u128);
     const POLICY_B: Uuid = Uuid::from_u128(0x01234567_89ab_7000_8000_000000000011_u128);
 
     fn policy_named(id: Uuid, scopes: Vec<LabelScope>) -> Policy {
-        Policy {
-            id,
-            name: HipStr::from("test"),
-            scopes,
-            ..Policy::default()
-        }
+        Policy::new(id, HipStr::from("test")).with_scopes(scopes)
     }
 
     /// A policy scoping `labels`, or scoping nothing when empty.
@@ -387,5 +393,98 @@ mod tests {
             "a custom label is scoped like any other",
         );
         assert_eq!(scope.len(), 2);
+    }
+
+    /// A request declaring `matchers`, each detecting `project_code`,
+    /// which it introduces.
+    fn matching(matchers: Vec<CustomMatcher>) -> Recognition {
+        Recognition {
+            custom: vec![Label::new("project_code", "Project code")],
+            matchers,
+        }
+    }
+
+    fn matcher(label: &str, match_on: MatchOn) -> CustomMatcher {
+        CustomMatcher {
+            label: LabelRef::new(label),
+            name: "probe".to_owned(),
+            confidence: Confidence::clamped(0.6),
+            match_on,
+        }
+    }
+
+    fn terms(count: usize) -> MatchOn {
+        MatchOn::Terms {
+            terms: (0..count).map(|i| format!("PRJ-{i}")).collect(),
+        }
+    }
+
+    /// The reason `matchers` is refused under a policy scoping
+    /// `project_code`.
+    fn refusal(matchers: Vec<CustomMatcher>) -> String {
+        let policy = policy_scoping(vec![LabelRef::new("project_code")]);
+        let err = compile_catalog(std::slice::from_ref(&policy), &[matching(matchers)])
+            .expect_err("the matchers must be refused");
+        assert_eq!(err.kind(), ErrorKind::Configuration);
+        err.to_string()
+    }
+
+    #[test]
+    fn a_matcher_for_an_introduced_label_compiles() {
+        let policy = policy_scoping(vec![LabelRef::new("project_code")]);
+        let request = matching(vec![matcher("project_code", terms(2))]);
+        compile_catalog(std::slice::from_ref(&policy), &[request]).expect("compiles");
+    }
+
+    #[test]
+    fn a_matcher_must_detect_a_label_the_request_introduces() {
+        let message = refusal(vec![matcher("email_address", terms(1))]);
+        assert!(message.contains("already detects"), "{message}");
+
+        let message = refusal(vec![matcher("cost_centre", terms(1))]);
+        assert!(message.contains("`custom` labels"), "{message}");
+    }
+
+    #[test]
+    fn a_term_list_must_hold_between_one_and_the_limit() {
+        let message = refusal(vec![matcher("project_code", terms(0))]);
+        assert!(message.contains("empty"), "{message}");
+
+        let message = refusal(vec![matcher("project_code", terms(MAX_TERMS + 1))]);
+        assert!(message.contains("over the limit"), "{message}");
+    }
+
+    #[test]
+    fn a_request_declares_at_most_the_matcher_limit() {
+        let message = refusal(vec![matcher("project_code", terms(1)); MAX_MATCHERS + 1]);
+        assert!(message.contains("custom matchers"), "{message}");
+    }
+
+    /// A clamp side applies only with both its threshold and its
+    /// bucket, so setting one alone is refused, naming the policy.
+    #[test]
+    fn a_clamp_side_needs_its_threshold_and_bucket_together() {
+        let clamp = |ceiling, ceiling_bucket| TextRedaction::Clamp {
+            ceiling,
+            ceiling_bucket,
+            floor: None,
+            floor_bucket: None,
+            fallback: None,
+        };
+        let policy = |redaction| {
+            policy_scoping(vec![LabelRef::new("age")])
+                .with_fallback(ModalityRedactions::text_and_cells(redaction))
+        };
+
+        let paired = policy(clamp(Some(90.0), Some(ClampBucket::Plain("90+".into()))));
+        compile_catalog(std::slice::from_ref(&paired), &[]).expect("a paired side compiles");
+
+        let unpaired = policy(clamp(Some(90.0), None));
+        let err = compile_catalog(std::slice::from_ref(&unpaired), &[])
+            .expect_err("a threshold without a bucket is refused");
+        assert_eq!(err.kind(), ErrorKind::Configuration);
+        let message = err.to_string();
+        assert!(message.contains("clamp.ceiling"), "{message}");
+        assert!(message.contains(&POLICY_A.to_string()), "{message}");
     }
 }

@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 /// Operator spec a `redact` image rule carries.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ImageRedaction {
     /// Cover the region with a solid color (black by default).
     Cover {

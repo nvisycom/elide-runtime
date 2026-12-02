@@ -11,14 +11,15 @@
 //! any format of its own — or builds one in code with
 //! [`Deployment::builder`]. Both produce the same value.
 //!
-//! Three ways in, all validated: [`from_toml_file`] for a path,
-//! [`from_toml`] for a document already in hand, and
-//! [`from_toml_resolved`] when `${VAR}` should come from somewhere
-//! other than the environment — a vault, a secret store, a test.
+//! Two TOML loaders, both validated: [`from_toml`] expands `${VAR}`
+//! from the environment, and [`from_toml_resolved`] from somewhere
+//! else — a vault, a secret store, a test. Reading the document from
+//! a file, a database row, or a config map is the host's own step;
+//! every failure is an elide [`Configuration`] error.
 //!
 //! [`from_toml`]: Deployment::from_toml
-//! [`from_toml_file`]: Deployment::from_toml_file
 //! [`from_toml_resolved`]: Deployment::from_toml_resolved
+//! [`Configuration`]: elide::ErrorKind::Configuration
 //!
 //! This is deliberately *not* request schema. Everything here is
 //! owned by whoever operates the deployment: it carries API keys
@@ -31,10 +32,8 @@
 //! ```
 //! use elide_runtime_deployment::Deployment;
 //!
-//! // From a path; `${VAR}` is expanded from the environment.
-//! // let deployment = Deployment::from_toml_file("/etc/elide/deployment.toml")?;
-//!
-//! // Or from a document in hand:
+//! // From a file the host has read; `${VAR}` is expanded from the
+//! // environment.
 //! let deployment = Deployment::from_toml(r#"
 //!     [[recognizers.ner]]
 //!     name = "medical-ner"
@@ -58,17 +57,16 @@
 //!     .tags(["medical"])
 //!     .finish()
 //!     .build()?;
-//! # Ok::<_, elide_runtime_deployment::Error>(())
+//! # Ok::<_, elide::Error>(())
 //! ```
 
 mod builder;
 mod deployment;
-mod error;
 mod feature;
+mod load;
 
 pub mod component;
 
 pub use self::builder::{ComponentEntry, DeploymentBuilder};
 pub use self::deployment::Deployment;
-pub use self::error::{Error, ErrorKind, Result};
 pub use self::feature::{Lingua, RateLimit};

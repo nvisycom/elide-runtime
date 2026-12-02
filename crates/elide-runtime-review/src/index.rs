@@ -40,7 +40,8 @@ impl HiddenItems {
     pub fn of(report: &Report) -> Self {
         let parts = report.parts();
         let mut items = Vec::new();
-        for part in sorted_part_ids(parts) {
+        // `ids` walks in path order, so the index is the same on every run.
+        for (part, _) in parts.ids() {
             elide_runtime_core::each_modality!(|M| collect::<M>(parts, part, &mut items));
         }
         let by_id = items
@@ -74,19 +75,6 @@ impl HiddenItems {
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
-}
-
-/// The part ids `parts` reads by path, so a document sorts before the
-/// parts nested under it, and a walk over them is the same on every
-/// run: a report keeps its parts unordered.
-///
-/// Takes the [`Parts`] view, so a report reads the same before it is
-/// applied and after.
-#[must_use]
-pub fn sorted_part_ids(parts: Parts<'_>) -> Vec<&PartId> {
-    let mut ids: Vec<&PartId> = parts.ids().map(|(id, _)| id).collect();
-    ids.sort_by(|a, b| a.segments().cmp(b.segments()));
-    ids
 }
 
 /// Add the flagged entities of `part`, if it holds modality `M`.

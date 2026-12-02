@@ -13,17 +13,17 @@ use elide::Result;
 use elide::modality::tabular::Tabular;
 use elide::redaction::Anonymizer;
 use elide::redaction::operators::{DropColumn, DropRow};
-use elide_runtime_governance::policy::Policy;
 use elide_runtime_governance::redaction::{ModalityRedactions, TabularRedaction};
 
+use super::dispatch::{Target, attach_policies};
 use super::operator::text::{TextOperatorContext, compile_and_attach};
-use super::target::{Target, attach_policies};
+use super::selector::Scoped;
 
 /// Attach every tabular-applicable rule from `policies` onto an
 /// already-constructed anonymizer.
 pub(crate) fn attach_policies_tabular(
     anonymizer: Anonymizer<Tabular>,
-    policies: &[Policy],
+    policies: &[Scoped<'_>],
     ctx: &TextOperatorContext,
 ) -> Result<Anonymizer<Tabular>> {
     attach_policies(anonymizer, policies, |target, redactions| {

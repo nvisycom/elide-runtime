@@ -30,7 +30,7 @@ use crate::index::HiddenItems;
 ///
 /// Empty by default: an audit nobody has reviewed carries none.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct EditSet {
     /// Edits to text entities.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -193,11 +193,7 @@ fn validate_modality<M: RedactableModality>(
                     // take different fixes, so they are told apart:
                     // naming a part answers the second and cannot
                     // answer the first.
-                    let mut documents = report
-                        .parts()
-                        .ids()
-                        .map(|(id, _)| id)
-                        .filter(|id| id.depth() == 1);
+                    let mut documents = report.parts().documents();
                     match (documents.next(), documents.count()) {
                         (None, _) => return Err(EditError::EmptyReport),
                         // The sole document must hold this medium,

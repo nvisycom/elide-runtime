@@ -162,12 +162,7 @@ fn added_to<M: EditBucket>(report: &Report, edit: &Edit<M>) -> Option<PartId> {
     };
     match &add.part {
         Some(path) => Some(PartId::from_segments(path.clone())),
-        None => report
-            .parts()
-            .ids()
-            .map(|(id, _)| id)
-            .find(|id| id.depth() == 1)
-            .cloned(),
+        None => report.parts().documents().next().cloned(),
     }
 }
 

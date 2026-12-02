@@ -4,17 +4,17 @@
 use elide::modality::image::Image;
 use elide::redaction::Anonymizer;
 use elide::{Error, ErrorKind, Result};
-use elide_runtime_governance::policy::Policy;
 use elide_runtime_governance::redaction::{ImageRedaction, ModalityRedactions};
 
+use super::dispatch::{Target, attach_policies};
 use super::operator::image::ImageOp;
-use super::target::{Target, attach_policies};
+use super::selector::Scoped;
 
 /// Attach every image-applicable rule from `policies` onto an
 /// already-constructed anonymizer.
 pub(crate) fn attach_policies_image(
     anonymizer: Anonymizer<Image>,
-    policies: &[Policy],
+    policies: &[Scoped<'_>],
 ) -> Result<Anonymizer<Image>> {
     attach_policies(anonymizer, policies, compile_one)
 }

@@ -1,14 +1,14 @@
-//! User-supplied patterns: validating what a request declares,
-//! then compiling it into a recognizer.
+//! User-supplied patterns: compiling what a request declares into
+//! one recognizer.
 //!
-//! Validation rather than construction — a request's own regexes
-//! and term lists are the one detection input this runtime does not
-//! take on trust, so the limits and label checks live here.
+//! What a matcher may declare is governance's, checked when the
+//! request's catalog compiles. What is left here is the one bound
+//! only a compile can enforce: how large each caller-supplied regex
+//! may grow.
 
-use std::sync::LazyLock;
+use std::sync::Arc;
 
 use elide::detection::Analyzer;
-use elide::entity::LabelCatalog;
 use elide::modality::TextRecognizable;
 use elide::recognition::Recognizer;
 use elide::recognition::pattern::{
@@ -18,141 +18,104 @@ use elide::recognition::pattern::{
 use elide::{Error, ErrorKind, Result};
 use elide_runtime_governance::recognition::{CustomMatcher, MatchOn, Recognition};
 
-use super::pattern::{
-    MAX_CUSTOM_MATCHERS, MAX_CUSTOM_REGEX_BYTES, MAX_CUSTOM_TERMS, pattern_with_limits,
-};
+use super::pattern::pattern_with_limits;
 
+/// Compiled-size budget for one caller-supplied regex.
+///
+/// The `regex` crate does not backtrack, so a pathological pattern
+/// costs compile time and memory rather than match time. This bounds
+/// the compile.
+///
+/// Applied as elide's per-variant NFA budget, not to the shared
+/// union: this is a bound on what one caller-supplied pattern may
+/// compile to.
+///
+/// 256 KiB is not as generous as it reads. A compiled automaton has
+/// a fixed floor — `\d{3}-\d{4}`, about as simple as a useful
+/// pattern gets, needs roughly 64 KiB — so this allows perhaps 4x
+/// the simplest case rather than orders of magnitude. Lowering it
+/// much would start refusing ordinary patterns.
+const MAX_REGEX_BYTES: usize = 256 * 1024;
+
+/// Compile every matcher `recognition` declares into one recognizer,
+/// or none when it declares no matchers.
+///
+/// Once per request: every text-bearing analyzer attaches the same
+/// recognizer, so compiling it per modality would repeat the work.
+///
+/// # Errors
+///
+/// Returns [`Configuration`](ErrorKind::Configuration) if a regex is
+/// invalid or compiles past [`MAX_REGEX_BYTES`], or if a pattern or
+/// dictionary does not build.
+pub(crate) fn compile_custom(
+    recognition: &[Recognition],
+) -> Result<Option<Arc<PatternRecognizer>>> {
+    let mut matchers = recognition.iter().flat_map(|r| &r.matchers).peekable();
+    if matchers.peek().is_none() {
+        return Ok(None);
+    }
+    // Per-variant, not the union: this recognizer holds only
+    // caller-supplied patterns, so the budget that matters is what
+    // one of them may compile to. NFA only: the cap rejects a
+    // pathological source at build, while the lazy-DFA cache is a
+    // match-time working set that throttling would only slow.
+    let mut builder = pattern_with_limits(PatternRecognizer::builder())
+        .with_variant_budget(RegexBudget::nfa(MAX_REGEX_BYTES));
+    for matcher in matchers {
+        builder = extend(builder, matcher)?;
+    }
+    Ok(Some(Arc::new(builder.build()?)))
+}
+
+/// Attach the request's compiled matchers, if it declared any.
 pub(super) fn attach_custom<M>(
     analyzer: Analyzer<M>,
-    recognition: &[Recognition],
-) -> Result<Analyzer<M>>
+    custom: Option<&Arc<PatternRecognizer>>,
+) -> Analyzer<M>
 where
     M: TextRecognizable,
     PatternRecognizer: Recognizer<M> + 'static,
 {
-    let total: usize = recognition.iter().map(|r| r.matchers.len()).sum();
-    if total == 0 {
-        return Ok(analyzer);
+    match custom {
+        Some(recognizer) => analyzer.with_recognizer(Arc::clone(recognizer)),
+        None => analyzer,
     }
-    if total > MAX_CUSTOM_MATCHERS {
-        return Err(Error::new(
-            ErrorKind::Configuration,
-            format!(
-                "this request declares {total} custom matchers, over the \
-                 limit of {MAX_CUSTOM_MATCHERS}: each compiles on the request \
-                 path before detection starts.",
-            ),
-        ));
-    }
-
-    // Per-variant, not the union: this recognizer holds only
-    // caller-supplied patterns, so the budget that matters is what
-    // one of them may compile to. The union budget stays at the
-    // crate default — a request's own patterns do not union into
-    // anything like the shipped set, and capping it here would
-    // bound a total nobody set out to bound.
-    //
-    // NFA only. The cap exists to reject a pathological source at
-    // build; the lazy-DFA cache is a match-time working set, and
-    // throttling it would slow matching rather than refuse
-    // anything. The two shared a value before elide split them.
-    let mut builder = pattern_with_limits(PatternRecognizer::builder())
-        .with_variant_budget(RegexBudget::nfa(MAX_CUSTOM_REGEX_BYTES));
-    for vocabulary in recognition {
-        for matcher in &vocabulary.matchers {
-            builder = extend(builder, recognition, matcher)?;
-        }
-    }
-    Ok(analyzer.with_recognizer(builder.build()?))
 }
 
-/// Validate one matcher against its policy and fold it into
-/// `builder`.
+/// Add one matcher to the recognizer being built.
 fn extend(
     builder: PatternRecognizerBuilder,
-    recognition: &[Recognition],
     matcher: &CustomMatcher,
 ) -> Result<PatternRecognizerBuilder> {
-    check_label(recognition, matcher)?;
     match &matcher.match_on {
         MatchOn::Pattern { pattern } => {
             let variant = Variant::new(pattern.clone())
-                .map_err(|err| invalid(matcher, format!("its regex is invalid: {err}")))?
+                .map_err(|err| invalid(matcher, &format!("its regex is invalid: {err}")))?
                 .with_score(matcher.confidence);
             let pattern = Pattern::builder()
                 .with_name(matcher.name.clone())
                 .with_labels(vec![matcher.label.clone()])
                 .with_variants(vec![variant])
                 .build()
-                .map_err(|err| invalid(matcher, format!("it does not build: {err}")))?;
+                .map_err(|err| invalid(matcher, &format!("it does not build: {err}")))?;
             Ok(builder.with_pattern(pattern))
         }
         MatchOn::Terms { terms } => {
-            if terms.is_empty() {
-                return Err(invalid(matcher, "its term list is empty".to_owned()));
-            }
-            if terms.len() > MAX_CUSTOM_TERMS {
-                return Err(invalid(
-                    matcher,
-                    format!(
-                        "it lists {} terms, over the limit of {MAX_CUSTOM_TERMS}",
-                        terms.len(),
-                    ),
-                ));
-            }
             let dictionary = Dictionary::builder()
                 .with_name(matcher.name.clone())
                 .with_labels(vec![matcher.label.clone()])
                 .with_terms(terms.iter().map(Term::new).collect::<Vec<_>>())
                 .with_scoring(Scoring::Uniform(matcher.confidence))
                 .build()
-                .map_err(|err| invalid(matcher, format!("it does not build: {err}")))?;
+                .map_err(|err| invalid(matcher, &format!("it does not build: {err}")))?;
             Ok(builder.with_dictionary(dictionary))
         }
     }
 }
 
-/// A matcher may only detect a label the request introduces.
-///
-/// Naming a label the request does not declare would detect into a
-/// vocabulary the catalog never held; naming a shipped built-in
-/// would race elide's own definition, and reconciliation would
-/// pick a winner by confidence rather than by intent.
-fn check_label(recognition: &[Recognition], matcher: &CustomMatcher) -> Result<()> {
-    if BUILTIN_LABELS.contains(&matcher.label) {
-        return Err(invalid(
-            matcher,
-            format!(
-                "`{}` is a label elide already detects: a matcher for it would \
-                 race the shipped definition. Introduce a label of your own.",
-                matcher.label.as_str(),
-            ),
-        ));
-    }
-    // Any of the request's vocabularies may declare it: they merge
-    // into one catalog, so which one carries the label is moot.
-    if recognition
-        .iter()
-        .flat_map(|r| &r.custom)
-        .any(|l| l.to_ref() == matcher.label)
-    {
-        return Ok(());
-    }
-    Err(invalid(
-        matcher,
-        format!(
-            "`{}` is not among the request's own `custom` labels: a matcher \
-             detects a label the request introduces, so declare it there first.",
-            matcher.label.as_str(),
-        ),
-    ))
-}
-
-/// Every label elide ships, resolved once.
-static BUILTIN_LABELS: LazyLock<LabelCatalog> = LazyLock::new(LabelCatalog::with_builtins);
-
-/// A rejection naming the matcher, so a caller knows which one.
-fn invalid(matcher: &CustomMatcher, why: String) -> Error {
+/// A matcher refused for `why`.
+fn invalid(matcher: &CustomMatcher, why: &str) -> Error {
     Error::new(
         ErrorKind::Configuration,
         format!("custom matcher `{}` is rejected: {why}", matcher.name),
@@ -162,7 +125,6 @@ fn invalid(matcher: &CustomMatcher, why: String) -> Error {
 #[cfg(test)]
 mod tests {
     use elide::entity::{Label, LabelRef};
-    use elide::modality::text::Text;
     use elide::primitive::Confidence;
     use elide_runtime_governance::recognition::MatchOn;
 
@@ -201,23 +163,29 @@ mod tests {
         let oversized = format!("(?:{}){{1,64}}", "[a-zA-Z0-9]".repeat(128));
         let recognition = request(&oversized);
 
-        let result = attach_custom::<Text>(Analyzer::<Text>::new(), &recognition);
         let err = elide_runtime_core::expect_err!(
-            result,
-            "a pattern over the compile budget must not attach"
+            compile_custom(&recognition),
+            "a pattern over the compile budget must not compile"
         );
 
         assert_eq!(err.kind(), ErrorKind::Configuration);
     }
 
-    /// An ordinary pattern attaches, so the budget is not refusing everything.
+    /// An ordinary pattern compiles, so the budget is not refusing
+    /// everything.
     #[test]
-    fn an_ordinary_caller_pattern_attaches() {
+    fn an_ordinary_caller_pattern_compiles() {
         let recognition = request(r"\d{3}-\d{4}");
 
         assert!(
-            attach_custom::<Text>(Analyzer::<Text>::new(), &recognition).is_ok(),
-            "a trivial pattern attaches under the budget",
+            compile_custom(&recognition).is_ok_and(|custom| custom.is_some()),
+            "a trivial pattern compiles under the budget",
         );
+    }
+
+    /// A request declaring no matchers compiles to no recognizer.
+    #[test]
+    fn no_matchers_compile_to_nothing() {
+        assert!(compile_custom(&[]).is_ok_and(|custom| custom.is_none()));
     }
 }

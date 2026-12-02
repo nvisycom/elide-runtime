@@ -79,6 +79,7 @@ schemars = { workspace = true, features = [] }
 
 # Primitive datatypes
 uuid = { workspace = true, features = [] }
+hipstr = { workspace = true, features = [] }
 
 [dev-dependencies]
 # Elide Runtime
@@ -88,8 +89,6 @@ elide-runtime-core = { workspace = true, features = ["testing"] }
 criterion = { workspace = true }
 elide-runtime-template = { workspace = true }
 
-# Async runtime, for the tests that exercise `Provider::try_new`.
-tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 # Self, with the mock backends on
 elide-runtime-provider = { path = ".", features = ["mocks"] }

@@ -11,7 +11,7 @@ use elide::redaction::operators::{Blur, Cover, Keep, Pixelate};
 use elide::{Error, Result};
 use elide_runtime_governance::redaction::ImageRedaction;
 
-use crate::redact::target::Target;
+use crate::redact::dispatch::Target;
 
 /// The operator an `ImageRedaction` names, attached by
 /// [`attach_to`](Self::attach_to).

@@ -11,33 +11,29 @@
 //!
 //! Policy specs are serialisable and modality-agnostic; elide's
 //! [`Anonymizer`]`<M>` is a runtime, modality-typed value that
-//! drives actual redaction. This module bridges the two: it walks every
-//! enabled rule in precedence order, builds the matching elide
-//! operator from the spec, and attaches it to the anonymizer with a
-//! predicate built from the rule's selector.
+//! drives actual redaction. This module bridges the two: it walks
+//! every rule in precedence order, builds the matching elide operator
+//! from the spec, and attaches it to the anonymizer with a predicate
+//! built from the rule's own.
 //!
 //! ## Layout
 //!
-//! - `text` / `tabular` consume the text-backed redaction specs
-//!   (the full elide built-in vocabulary: Remove, Keep, Mask,
-//!   Replace, Hash, Pseudonymize, Encrypt: plus the structural
-//!   DropRow / DropColumn on tabular).
-//! - `image` handles the image specs (Cover, Keep, Blur, Pixelate).
-//! - `audio` handles the audio specs (Remove, Keep, Cover, Beep).
+//! - `text` and `tabular` take the text redactions (Remove, Keep,
+//!   Replace, Mask, Hash, HmacHash, Encrypt, Fake, Pseudonymize,
+//!   Truncate, Clamp, GeneralizeDate), and tabular adds the
+//!   structural DropRow and DropColumn.
+//! - `image` takes the image redactions (Cover, Keep, Blur, Pixelate).
+//! - `audio` takes the audio redactions (Remove, Keep, Cover, Beep).
+//! - Metadata has no redactions of its own: a finding there goes with
+//!   the hidden-content field it sits in.
 //!
-//! Each per-modality `compile` entry walks `&[Policy]` in
-//! precedence order; within each policy, rules are tried in
-//! declared order; the first matching rule's operator wins. A
-//! policy's `fallback`, if Redact with that modality's arm set,
-//! becomes the anonymizer's catch-all.
-//!
-//! ## Audit decoration
-//!
-//! Each compiled operator will be wrapped in a thin decorator that
-//! stamps the policy/rule attribution onto the audit when the
-//! operator runs. The decoration lives outside the per-modality
-//! compile helpers: they assemble naked operators today; the audit
-//! pass wraps them in a follow-up.
+//! Policies attach in the order given, each policy's rules in the
+//! order declared, and the first rule matching an entity wins. Every
+//! policy's `fallback` with an arm for the modality attaches after
+//! every policy's rules, so one policy's catch-all never shadows
+//! another's specific rule. Each rule carries the attribution of the
+//! policy and rule it came from, which elide stamps onto the audit
+//! when it fires.
 //!
 //! [`Anonymizer`]: elide::redaction::Anonymizer
 
@@ -51,7 +47,6 @@ mod image;
 mod operator;
 mod selector;
 mod tabular;
-mod target;
 mod text;
 
 use elide::entity::LabelCatalog;
@@ -71,6 +66,7 @@ use self::audio::attach_policies_audio;
 pub use self::hidden::hidden_content_policy;
 use self::image::attach_policies_image;
 use self::operator::text::TextOperatorContext;
+use self::selector::Scoped;
 use self::tabular::attach_policies_tabular;
 use self::text::attach_policies_text;
 
@@ -99,7 +95,7 @@ use self::text::attach_policies_text;
 /// policy names an operator that cannot be compiled — an `HmacHash`
 /// or `Encrypt` with no `key`, say, or a selector naming a label the
 /// catalog does not carry.
-pub fn anonymizers(
+pub(crate) fn anonymizers(
     catalog: &LabelCatalog,
     policies: &[Policy],
     removed: &Arc<HashSet<Uuid>>,
@@ -110,6 +106,8 @@ pub fn anonymizers(
     // pseudonymising the same entity do not share a surrogate
     // namespace.
     let text_ctx = TextOperatorContext::new(key);
+    let policies = Scoped::all(policies);
+    let policies = policies.as_slice();
 
     let text = attach_policies_text(start(catalog, removed), policies, &text_ctx)?;
     let tabular = attach_policies_tabular(bare(catalog), policies, &text_ctx)?;

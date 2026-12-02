@@ -27,6 +27,8 @@
 //! [`id`]: crate::policy::PolicyRule::id
 //! [`name`]: crate::policy::PolicyRule::name
 
+use std::borrow::Cow;
+
 use elide::entity::LabelRef;
 use elide::redaction::Attribution;
 use hipstr::HipStr;
@@ -43,6 +45,7 @@ use crate::redaction::ModalityRedactions;
 ///
 /// [`Policy`]: super::Policy
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PolicyRule {
     /// Stable identifier. UUIDv7 recommended. Every attachment a
     /// [`RuleDispatch::Table`] expands into shares this UUID, so
@@ -76,7 +79,6 @@ pub struct PolicyRule {
     pub attribution: Option<Attribution>,
     /// How this rule selects targets and picks operators. See
     /// [`RuleDispatch`] for the two shipped strategies.
-    #[serde(flatten)]
     pub dispatch: RuleDispatch,
 }
 
@@ -92,23 +94,25 @@ impl PolicyRule {
     /// `Table` yields in the entries' declared order.
     ///
     /// [`Predicate::LabelOneOf`]: crate::policy::Predicate::LabelOneOf
-    pub fn attachments(&self) -> Box<dyn Iterator<Item = Attachment<'_>> + '_> {
-        match &self.dispatch {
-            RuleDispatch::Predicated { predicate, action } => {
-                Box::new(std::iter::once(Attachment {
-                    predicate: predicate.clone(),
+    pub fn attachments(&self) -> impl Iterator<Item = Attachment<'_>> {
+        let (predicated, table) = match &self.dispatch {
+            RuleDispatch::Predicated { predicate, action } => (
+                Some(Attachment {
+                    predicate: Cow::Borrowed(predicate),
                     action: action.as_ref(),
-                }))
-            }
-            RuleDispatch::Table { operators } => {
-                Box::new(operators.iter().map(|entry| Attachment {
-                    predicate: Predicate::LabelOneOf {
-                        labels: vec![entry.label.clone()],
-                    },
-                    action: &entry.action,
-                }))
-            }
-        }
+                }),
+                &[][..],
+            ),
+            RuleDispatch::Table { operators } => (None, operators.as_slice()),
+        };
+        predicated
+            .into_iter()
+            .chain(table.iter().map(|entry| Attachment {
+                predicate: Cow::Owned(Predicate::LabelOneOf {
+                    labels: vec![entry.label.clone()],
+                }),
+                action: &entry.action,
+            }))
     }
 }
 
@@ -123,8 +127,9 @@ impl PolicyRule {
 /// [`Table`]: crate::policy::RuleDispatch::Table
 #[derive(Debug, Clone)]
 pub struct Attachment<'a> {
-    /// Which entities this attachment claims.
-    pub predicate: Predicate,
+    /// Which entities this attachment claims: the rule's own
+    /// predicate, borrowed, or the one a table entry implies.
+    pub predicate: Cow<'a, Predicate>,
     /// The per-modality operators to run on them.
     pub action: &'a ModalityRedactions,
 }
@@ -132,12 +137,14 @@ pub struct Attachment<'a> {
 /// How a [`PolicyRule`] selects candidate entities and pairs them
 /// with operators.
 ///
-/// Internally-tagged on the wire via `kind`:
+/// A rule's `dispatch`, tagged by `kind`:
 /// `{ "kind": "predicated", "predicate": {...}, "action": {...} }`
-/// or `{ "kind": "table", "operators": [...] }`. Every attachment
-/// a `Table` expands into shares the parent rule's identity.
+/// or `{ "kind": "table", "operators": [...] }`. Nested rather than
+/// flattened into the rule, so a rule rejects a field it does not
+/// know. Every attachment a `Table` expands into shares the parent
+/// rule's identity.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RuleDispatch {
     /// One predicate, one action. Fires when the predicate holds
     /// on the candidate entity.
@@ -183,6 +190,7 @@ pub enum RuleDispatch {
 /// tuple so the wire JSON reads `{"label": "email", "action": {…}}`
 /// instead of a positional pair.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct LabelEntry {
     /// Label the entry matches on.
     pub label: LabelRef,

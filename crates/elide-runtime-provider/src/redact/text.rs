@@ -4,17 +4,17 @@
 use elide::Result;
 use elide::modality::text::Text;
 use elide::redaction::Anonymizer;
-use elide_runtime_governance::policy::Policy;
-use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::ModalityRedactions;
 
+use super::dispatch::{Target, attach_policies};
 use super::operator::text::{TextOperatorContext, compile_and_attach};
-use super::target::{Target, attach_policies};
+use super::selector::Scoped;
 
 /// Attach every text-applicable rule from `policies` onto an
 /// already-constructed anonymizer.
 pub(crate) fn attach_policies_text(
     anonymizer: Anonymizer<Text>,
-    policies: &[Policy],
+    policies: &[Scoped<'_>],
     ctx: &TextOperatorContext,
 ) -> Result<Anonymizer<Text>> {
     attach_policies(anonymizer, policies, |target, redactions| {
@@ -29,14 +29,6 @@ fn compile_one(
 ) -> Result<Anonymizer<Text>> {
     match &redactions.text {
         None => Ok(target.passthrough()),
-        Some(spec) => compile_spec(target, spec, ctx),
+        Some(spec) => compile_and_attach(spec, ctx, target),
     }
-}
-
-fn compile_spec(
-    target: Target<'_, Text>,
-    spec: &TextRedaction,
-    ctx: &TextOperatorContext,
-) -> Result<Anonymizer<Text>> {
-    compile_and_attach(spec, ctx, target)
 }

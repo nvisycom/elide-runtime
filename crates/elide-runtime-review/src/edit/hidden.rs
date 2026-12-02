@@ -116,6 +116,7 @@ impl HiddenChoices {
 
 /// One hidden-content item a reviewer decided about.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct HiddenChoice {
     /// The item's entity id, as analyze reported it.
     pub id: Uuid,
@@ -158,9 +159,10 @@ impl RemoveAll {
     }
 }
 
-/// What a reviewer decided about one item.
+/// What a reviewer decided about one item: checked against the
+/// other choices here, and recorded onto the review when applied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Decision {
+pub(crate) enum Decision {
     Remove,
     Keep,
 }

@@ -4,7 +4,7 @@ use elide_runtime_governance::policy::{LabelEntry, LabelScope, Policy, PolicyRul
 use elide_runtime_governance::redaction::{ClampBucket, ModalityRedactions, TextRedaction};
 use semver::Version;
 
-use super::super::{cited, derived_id, origin};
+use super::super::{cited, derived_id, policy_id};
 use super::{EFFECTIVE_DATE, HipaaAccountNumbers, Template, template_id};
 
 /// Name of the scope Safe Harbor declares.
@@ -99,37 +99,33 @@ pub(super) fn labels(accounts: HipaaAccountNumbers) -> Vec<LabelRef> {
 }
 
 pub(super) fn safe_harbor_template(accounts: HipaaAccountNumbers) -> Template {
-    Template {
-        id: template_id(SAFE_HARBOR_ID, accounts).into(),
-        name: "HIPAA §164.514(b)(2) Safe Harbor".into(),
-        version: Version::new(1, 0, 0),
-        effective_date: EFFECTIVE_DATE,
-        description: Some(
-            "Remove the eighteen identifier categories the Safe Harbor rule enumerates.".into(),
-        ),
-        policy: safe_harbor_policy(accounts),
-    }
+    Template::new(
+        template_id(SAFE_HARBOR_ID, accounts),
+        "HIPAA §164.514(b)(2) Safe Harbor",
+        Version::new(1, 0, 0),
+        EFFECTIVE_DATE,
+        safe_harbor_policy(accounts),
+    )
+    .with_description("Remove the eighteen identifier categories the Safe Harbor rule enumerates.")
 }
 
 fn safe_harbor_policy(accounts: HipaaAccountNumbers) -> Policy {
-    Policy {
-        id: derived_id(&format!("{}:policy", template_id(SAFE_HARBOR_ID, accounts))),
-        name: "hipaa-safe-harbor".into(),
-        description: Some(
-            "HIPAA Safe Harbor de-identification. Ages ≥ 90 collapse to a bucket, \
-             dates reduce to the year, every other identifier is erased."
-                .into(),
-        ),
-        template: Some(origin("hipaa_deid_safe_harbor", Version::new(1, 0, 0))),
-        scopes: vec![safe_harbor_scope(accounts)],
-        // The table claims `age` and the two date labels; the
-        // fallback erases the rest of the scope. Splitting it this
-        // way makes the §(C) carve-out structural: the fallback
-        // only ever sees labels the table did not take, so no rule
-        // ordering can turn a Clamp into a Remove.
-        rules: vec![safe_harbor_table_rule(accounts)],
-        fallback: Some(ModalityRedactions::textual(TextRedaction::Remove)),
-    }
+    Policy::new(
+        policy_id(&template_id(SAFE_HARBOR_ID, accounts)),
+        "hipaa-safe-harbor",
+    )
+    .with_description(
+        "HIPAA Safe Harbor de-identification. Ages ≥ 90 collapse to a bucket, \
+             dates reduce to the year, every other identifier is erased.",
+    )
+    .with_scopes(vec![safe_harbor_scope(accounts)])
+    // The table claims `age` and the two date labels; the
+    // fallback erases the rest of the scope. Splitting it this
+    // way makes the §(C) carve-out structural: the fallback
+    // only ever sees labels the table did not take, so no rule
+    // ordering can turn a Clamp into a Remove.
+    .with_rules(vec![safe_harbor_table_rule(accounts)])
+    .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove))
 }
 
 fn safe_harbor_scope(accounts: HipaaAccountNumbers) -> LabelScope {
@@ -181,7 +177,7 @@ fn safe_harbor_table_rule(accounts: HipaaAccountNumbers) -> PolicyRule {
             operators: vec![
                 LabelEntry {
                     label: LabelRef::from_static("age"),
-                    action: ModalityRedactions::textual(TextRedaction::Clamp {
+                    action: ModalityRedactions::text_and_cells(TextRedaction::Clamp {
                         ceiling: Some(90.0),
                         ceiling_bucket: Some(ClampBucket::Plain("90 or older".to_owned())),
                         floor: None,
@@ -191,7 +187,7 @@ fn safe_harbor_table_rule(accounts: HipaaAccountNumbers) -> PolicyRule {
                 },
                 LabelEntry {
                     label: LabelRef::from_static("date_of_birth"),
-                    action: ModalityRedactions::textual(TextRedaction::GeneralizeDate {
+                    action: ModalityRedactions::text_and_cells(TextRedaction::GeneralizeDate {
                         granularity: DateGranularity::Year,
                         style: DateStyle::Iso,
                         fallback: None,
@@ -199,7 +195,7 @@ fn safe_harbor_table_rule(accounts: HipaaAccountNumbers) -> PolicyRule {
                 },
                 LabelEntry {
                     label: LabelRef::from_static("individual_date"),
-                    action: ModalityRedactions::textual(TextRedaction::GeneralizeDate {
+                    action: ModalityRedactions::text_and_cells(TextRedaction::GeneralizeDate {
                         granularity: DateGranularity::Year,
                         style: DateStyle::Iso,
                         fallback: None,

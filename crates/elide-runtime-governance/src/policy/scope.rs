@@ -45,6 +45,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// [`Policy`]: super::Policy
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct LabelScope {
     /// Stable name a [`Predicate::LabelInScope`] references.
     ///

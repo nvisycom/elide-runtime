@@ -15,7 +15,7 @@ use elide::report::Report;
 use elide::schema::Schema;
 use elide::{Error, ErrorKind, Result};
 use elide_runtime_governance::recognition::Recognition;
-use elide_runtime_provider::{CodecParams, ComponentSelection, DocumentContext};
+use elide_runtime_provider::{CodecParams, DocumentContext};
 use serde::Deserialize;
 
 use super::Audit;
@@ -60,7 +60,6 @@ impl Audit {
             context: wire.context,
             recognition: wire.recognition,
             codec: wire.codec,
-            selection: wire.selection,
         };
         if audit.digest() != *expected {
             return Err(Error::new(
@@ -80,24 +79,20 @@ impl Audit {
 /// a modality registry — so it is buffered and handed to a
 /// [`Schema`] afterwards.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct AuditWire {
     report: serde_value::Value,
     // No `default`, as for `codec`: an audit without it cannot say
     // which file its entities sit in.
     source: Sha256,
     context: DocumentContext,
-    // No `default`: unlike `selection`/`recognition` below, this is
+    // No `default`: unlike `recognition` below, this is
     // always serialized, so a payload omitting it is malformed
     // rather than empty. Defaulting it to `RasterMode::Auto` would
     // let a document re-decode differently than analyze decoded it,
     // and the entity offsets recorded against the first decode
     // would land on different content.
     codec: CodecParams,
-    // Defaulted: most requests run every recognizer they have, so
-    // an audit omitting this is the common case rather than a
-    // malformed one.
-    #[serde(default)]
-    selection: ComponentSelection,
     // Defaulted: most requests introduce no vocabulary of their
     // own, so an audit omitting it is the common case rather than
     // a malformed one.

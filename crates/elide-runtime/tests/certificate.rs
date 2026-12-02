@@ -65,12 +65,7 @@ async fn a_certificate_names_the_files_the_policies_and_the_report() {
     };
     assert_eq!(record.id, policy.id);
     assert_eq!(record.name, policy.name);
-    assert_eq!(
-        record.digest,
-        PolicyRecord::of(&policy)
-            .expect("the policy serializes")
-            .digest,
-    );
+    assert_eq!(record.digest, PolicyRecord::of(&policy).digest,);
 
     // Who ran it, and when it was issued: after the redaction it
     // certifies.
@@ -116,7 +111,7 @@ async fn a_certificate_reads_back_from_json() {
 #[test]
 fn a_policy_digest_follows_its_content_not_its_id() {
     let policy = policy();
-    let digest = |policy: &Policy| PolicyRecord::of(policy).expect("serializes").digest;
+    let digest = |policy: &Policy| PolicyRecord::of(policy).digest;
 
     assert_eq!(digest(&policy), digest(&policy.clone()));
 

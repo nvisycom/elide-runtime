@@ -63,9 +63,8 @@
 
 use std::collections::HashMap;
 
-use elide::primitive::{LanguageTag, LocalizedText};
-use elide::redaction::operators::{Clamp, DateGranularity, DateStyle, Sha2Algorithm};
-use hipstr::HipStr;
+use elide::primitive::LanguageTag;
+use elide::redaction::operators::{DateGranularity, DateStyle, Sha2Algorithm};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -100,36 +99,6 @@ pub enum ClampBucket {
     Localized(HashMap<LanguageTag, String>),
 }
 
-impl ClampBucket {
-    /// Attach this bucket as the ceiling of `clamp` at `threshold`,
-    /// returning the extended [`Clamp`].
-    #[must_use]
-    pub fn attach_ceiling(&self, clamp: Clamp, threshold: f64) -> Clamp {
-        match self {
-            Self::Plain(text) => clamp.with_ceiling(threshold, text.clone()),
-            Self::Format { format } => clamp.with_ceiling_fmt(threshold, format.clone()),
-            Self::Localized(map) => clamp.with_ceiling(threshold, localized(map)),
-        }
-    }
-
-    /// Attach this bucket as the floor of `clamp` at `threshold`,
-    /// returning the extended [`Clamp`].
-    #[must_use]
-    pub fn attach_floor(&self, clamp: Clamp, threshold: f64) -> Clamp {
-        match self {
-            Self::Plain(text) => clamp.with_floor(threshold, text.clone()),
-            Self::Format { format } => clamp.with_floor_fmt(threshold, format.clone()),
-            Self::Localized(map) => clamp.with_floor(threshold, localized(map)),
-        }
-    }
-}
-
-fn localized(map: &HashMap<LanguageTag, String>) -> LocalizedText<HipStr<'static>> {
-    map.iter()
-        .map(|(lang, value)| (lang.clone(), HipStr::from(value.as_str())))
-        .collect()
-}
-
 /// Fallback operator that runs when a declinable primary
 /// ([`TextRedaction::Clamp`], [`TextRedaction::GeneralizeDate`])
 /// doesn't apply to the entity value.
@@ -137,7 +106,7 @@ fn localized(map: &HashMap<LanguageTag, String>) -> LocalizedText<HipStr<'static
 /// The four operators that always apply and produce a deterministic
 /// output without needing engine-side infrastructure (no key
 /// provider, no vault). Enough to satisfy every regulatory
-/// pattern I know: `Clamp/GeneralizeDate → Remove` (the safe
+/// pattern the shipped templates need: `Clamp/GeneralizeDate → Remove` (the safe
 /// default), `→ Replace { template }` (an explicit placeholder),
 /// or `→ Mask` / `→ Keep` on the rare occasion those fit.
 ///
@@ -147,7 +116,7 @@ fn localized(map: &HashMap<LanguageTag, String>) -> LocalizedText<HipStr<'static
 ///
 /// [`Remove`]: TerminalFallback::Remove
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TerminalFallback {
     /// See [`TextRedaction::Remove`].
     Remove,
@@ -176,7 +145,7 @@ pub enum TerminalFallback {
 /// Operator spec a `redact` text rule carries.
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TextRedaction {
     /// Delete the matched span entirely.
     Remove,

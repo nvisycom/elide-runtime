@@ -11,7 +11,7 @@ use elide::redaction::operators::{Beep, Cover, Keep, Remove};
 use elide::{Error, Result};
 use elide_runtime_governance::redaction::AudioRedaction;
 
-use crate::redact::target::Target;
+use crate::redact::dispatch::Target;
 
 /// The operator an `AudioRedaction` names, attached by
 /// [`attach_to`](Self::attach_to).

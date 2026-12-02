@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 /// internally tagged enum so authors write
 /// `{ "kind": "confidence", "min": 0.7 }` etc.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Predicate {
     /// Entity confidence is at least `min`.
     Confidence {
@@ -72,21 +72,21 @@ pub enum Predicate {
     /// Entity carries the given coreference cluster id.
     CoRef {
         /// Cluster id to match.
-        coref: String,
+        cluster: String,
     },
     /// All sub-predicates must hold (AND).
     All {
         /// Conjunction members.
-        all: Vec<Predicate>,
+        predicates: Vec<Predicate>,
     },
     /// At least one sub-predicate must hold (OR).
     Any {
         /// Disjunction members.
-        any: Vec<Predicate>,
+        predicates: Vec<Predicate>,
     },
     /// Sub-predicate must not hold (NOT).
     Not {
         /// Negated predicate.
-        not: Box<Predicate>,
+        predicate: Box<Predicate>,
     },
 }

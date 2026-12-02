@@ -4,26 +4,27 @@
 
 //! Layers on top of the [elide] toolkit. This crate wires elide's
 //! per-modality analyzers, anonymizers, and orchestrator into a
-//! stateless per-request document pipeline, driven by its own
-//! request schemas ([`RequestContext`](provider::RequestContext), [`file`](mod@file)) and the
-//! governance schema from [elide-runtime-governance].
+//! stateless engine that runs one document per call, driven by a
+//! [`RequestContext`](provider::RequestContext), a
+//! [`Document`](file::Document), and the policies from
+//! [elide-runtime-governance].
 //!
 //! [elide]: https://github.com/nvisycom/elide
 //! [elide-runtime-governance]: https://docs.rs/elide-runtime-governance
 //!
 //! ## Architecture
 //!
-//! Stateless redaction pipeline over [`elide`]. Bytes (or a
-//! caller-owned path) go in, a detection report or redacted
-//! bytes come out. No persistence, no HTTP, no long-running
+//! Stateless redaction over [`elide`]. Bytes go in, an audit of
+//! what was found or the redacted bytes come out. No persistence, no HTTP, no long-running
 //! background tasks. Hosts (a SaaS API, a Tauri app, a CLI, a
 //! language SDK) embed this crate and layer whatever workflow,
 //! storage, and multi-tenancy they need on top.
 //!
-//! - [`Engine`]: the entry point. Bundles the codec registry,
-//!   the deployment's NER / LLM lineups, and the per-request
-//!   orchestrator builder. The key for keyed operators (HMAC, AES)
-//!   is the caller's, so it arrives per call on an
+//! - [`Engine`]: the entry point, over a
+//!   [`Provider`](provider::Provider) built from the deployment:
+//!   its codecs, its recognizer and enricher lineups, and the
+//!   orchestrator each call runs. The key for keyed operators (HMAC,
+//!   AES) is the caller's, so it arrives per call on an
 //!   [`AnonymizeRequest`].
 //! - [`Engine::analyze`] and [`Engine::anonymize`] compile and
 //!   run the full [`elide::Orchestrator`] against one document.
@@ -116,7 +117,6 @@ pub use elide_runtime_review as review;
 pub use elide_runtime_template as template;
 
 pub use self::audit::{
-    Analyzed, Anonymized, Audit, RegisteredComponents, RegisteredEnricher, RegisteredRecognizer,
-    Unhandled,
+    Analyzed, Anonymized, Audit, RegisteredComponent, RegisteredComponents, Unhandled,
 };
 pub use self::engine::{AnonymizeRequest, Engine};

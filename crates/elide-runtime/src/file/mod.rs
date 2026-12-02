@@ -6,6 +6,6 @@
 
 mod document;
 
-pub use elide_runtime_core::digest::Sha256;
+pub use elide_runtime_core::Sha256;
 
 pub use self::document::Document;

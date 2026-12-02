@@ -23,8 +23,11 @@ deployment surface is treated as a secret.
 A deployment is read from a TOML file, from a document already in
 hand, or built in code; all three produce the same value and run the
 same checks. Secrets are named rather than held: a `${VAR}` reference
-is expanded from the process environment at load, so the file itself
-can live wherever the configuration does. A reference that cannot be
+in a string value is expanded from the process environment at load,
+so the file itself can live wherever the configuration does. The file
+is parsed before anything is expanded, so a variable fills only the
+string it sits in and cannot add or override configuration, whatever
+it holds. A reference that cannot be
 resolved fails the load — never an empty string, because an empty
 credential would reach the backend as a credential and surface as an
 authentication error far from its cause.
@@ -40,11 +43,10 @@ components in one lineup sharing a name, because a request selects
 components by name, so the duplicate is unreachable and every
 detection from either would carry the same attribution.
 
-The one exception is deserializing through serde directly, which
-constructs without checking — serde's error type cannot carry this
-crate's error kinds, and validating there would report a semantically
-impossible configuration as a syntax error. A host taking that path
-calls `validate` itself.
+Deserializing through serde directly runs the same checks, so there is
+no way to hold a deployment that fails them. The TOML loaders report a
+failed check as invalid rather than malformed; deserializing directly
+reports it through the deserializer's own error, with the same message.
 
 ## What's covered
 

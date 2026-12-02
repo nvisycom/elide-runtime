@@ -2,7 +2,7 @@ use elide_runtime_governance::policy::{LabelScope, Policy};
 use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
 use semver::Version;
 
-use super::super::{derived_id, origin};
+use super::super::policy_id;
 use super::{
     EFFECTIVE_DATE, GdprSensitiveScope, Template, article_9_attribution,
     article_9_group_description, template_id,
@@ -17,38 +17,36 @@ const PSEUDONYMIZE_SCOPE_NAME: &str = "gdpr_article_9_pseudonymize";
 const PSEUDONYMIZE_ID: &str = "gdpr_article_9_pseudonymize";
 
 pub(super) fn template(scope: GdprSensitiveScope) -> Template {
-    Template {
-        id: template_id(PSEUDONYMIZE_ID, scope).into(),
-        name: "GDPR Article 9 special categories: pseudonymize".into(),
-        version: Version::new(1, 0, 0),
-        effective_date: EFFECTIVE_DATE,
-        description: Some(
-            "Pseudonymize the nine categories of personal data Article 9(1) treats as special. \
+    Template::new(
+        template_id(PSEUDONYMIZE_ID, scope),
+        "GDPR Article 9 special categories: pseudonymize",
+        Version::new(1, 0, 0),
+        EFFECTIVE_DATE,
+        policy(scope),
+    )
+    .with_description(
+        "Pseudonymize the nine categories of personal data Article 9(1) treats as special. \
              Requires an Article 9(2) lawful-basis carve-out established out-of-band. \
              `scope` widens coverage with re-identification quasi-identifiers \
-             and Article 10 criminal-justice labels."
-                .into(),
-        ),
-        policy: policy(scope),
-    }
+             and Article 10 criminal-justice labels.",
+    )
 }
 
 fn policy(scope: GdprSensitiveScope) -> Policy {
-    Policy {
-        id: derived_id(&format!("{}:policy", template_id(PSEUDONYMIZE_ID, scope))),
-        name: "gdpr-article-9-pseudonymize".into(),
-        description: Some(
-            "Pseudonymize every Article 9(1) special-category entity (identity-preserving \
+    Policy::new(
+        policy_id(&template_id(PSEUDONYMIZE_ID, scope)),
+        "gdpr-article-9-pseudonymize",
+    )
+    .with_description(
+        "Pseudonymize every Article 9(1) special-category entity (identity-preserving \
              surrogate). Requires an Article 9(2) lawful-basis carve-out established \
-             out-of-band; the template does not verify or record the basis."
-                .into(),
-        ),
-        template: Some(origin("gdpr_article_9_pseudonymize", Version::new(1, 0, 0))),
-        scopes: vec![label_scope(scope)],
-        // No rules: the whole scope gets one treatment.
-        fallback: Some(ModalityRedactions::textual(TextRedaction::Pseudonymize)),
-        ..Policy::default()
-    }
+             out-of-band; the template does not verify or record the basis.",
+    )
+    .with_scopes(vec![label_scope(scope)])
+    // No rules: the whole scope gets one treatment.
+    .with_fallback(ModalityRedactions::text_and_cells(
+        TextRedaction::Pseudonymize,
+    ))
 }
 
 fn label_scope(scope: GdprSensitiveScope) -> LabelScope {

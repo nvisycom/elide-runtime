@@ -9,6 +9,7 @@
 //! Each one exists because elide offers the capability and a
 //! deployment had no way to state it.
 
+use elide::primitive::LanguageTag;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -27,10 +28,10 @@ pub struct Lingua {
     /// detector is not choosing between seventy languages — and
     /// bounds the work per document.
     ///
-    /// Tags are parsed at load, so a typo fails the deployment
-    /// rather than silently narrowing detection to nothing.
+    /// Tags are checked as they are read, so a typo fails the
+    /// deployment rather than silently narrowing detection to nothing.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub candidates: Vec<String>,
+    pub candidates: Vec<LanguageTag>,
 }
 
 impl Lingua {
@@ -38,32 +39,6 @@ impl Lingua {
     #[must_use]
     pub fn is_unrestricted(&self) -> bool {
         self.candidates.is_empty()
-    }
-
-    /// Check every candidate is a well-formed BCP-47 tag.
-    ///
-    /// At load rather than at request compile. A typo'd tag is a
-    /// configuration fault, and a deployment that accepted one
-    /// would start, serve requests, and fail each one that reached
-    /// the text analyzer — reporting a problem in the document's
-    /// pipeline for something wrong in a file read at startup.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Invalid`](crate::ErrorKind::Invalid) naming the
-    /// offending tag.
-    pub fn validate(&self) -> crate::Result<()> {
-        for tag in &self.candidates {
-            elide::primitive::LanguageTag::parse(tag.clone()).map_err(|err| {
-                crate::Error::new(
-                    crate::ErrorKind::Invalid,
-                    format!(
-                        "enrichers.lingua.candidates: `{tag}` is not a valid BCP-47 language tag: {err}"
-                    ),
-                )
-            })?;
-        }
-        Ok(())
     }
 }
 
@@ -155,17 +130,14 @@ impl RateLimit {
     ///
     /// # Errors
     ///
-    /// Returns [`Invalid`](crate::ErrorKind::Invalid) naming the
+    /// Returns [`Configuration`](elide::ErrorKind::Configuration) naming the
     /// offending field, prefixed by `component` so an operator can
     /// find it.
-    pub fn validate(&self, component: &str) -> crate::Result<()> {
+    pub fn validate(&self, component: &str) -> elide::Result<()> {
         let bad = |field: &str, value: String| {
-            crate::Error::new(
-                crate::ErrorKind::Invalid,
-                format!(
-                    "component `{component}`: rate_limit.{field} is {value}, which describes a limiter that would never admit a call. Remove the rate limit instead of setting it to zero."
-                ),
-            )
+            elide::Error::configuration(format!(
+                "component `{component}`: rate_limit.{field} is {value}, which describes a limiter that would never admit a call. Remove the rate limit instead of setting it to zero."
+            ))
         };
 
         if self.requests == 0 {

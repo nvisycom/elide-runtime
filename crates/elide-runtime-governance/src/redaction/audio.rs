@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 /// Operator spec a `redact` audio rule carries.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AudioRedaction {
     /// Cut the matched interval out, shortening the clip.
     Remove,

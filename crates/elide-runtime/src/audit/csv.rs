@@ -21,13 +21,10 @@
 use std::{io, result};
 
 use elide::audit::review::ManualIntent;
-use elide::audit::{Actor, AuditKind};
-use elide::entity::Entity;
-use elide::modality::Modality;
+use elide::audit::{Actor, AuditEventView, AuditKindTag};
 use elide::redaction::Attribution;
-use elide::report::Parts;
+use elide::report::{PartEntity, Parts};
 use elide::{PartId, Result};
-use elide_runtime_core::each_modality;
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
@@ -112,22 +109,26 @@ fn write_table<W: io::Write>(parts: Parts<'_>, table: Table, writer: W) -> Resul
     }
 }
 
-/// Every part of modality `M`, with its entities.
-fn part_entities<M: Modality>(parts: Parts<'_>) -> impl Iterator<Item = (&PartId, &[Entity<M>])> {
-    parts
-        .ids()
-        .filter_map(move |(id, _)| Some((id, parts.get::<M>(id).ok()?.entities())))
-}
-
-/// Iterate every entity across every part, sorted by
-/// `(part_id, entity_id)` for stable output.
+/// Every entity across every part, sorted by `(part_id,
+/// entity_id)` for stable output.
 fn entity_rows(parts: Parts<'_>) -> Vec<EntityRow<'_>> {
-    let mut rows = Vec::new();
-    each_modality!(|M| {
-        for (id, entities) in part_entities::<M>(parts) {
-            extend_entity_rows::<M>(entities, &encode_part_path(id), &mut rows);
-        }
-    });
+    let mut rows: Vec<_> = parts
+        .entities()
+        .map(
+            |PartEntity {
+                 part,
+                 modality,
+                 entity,
+             }| EntityRow {
+                part_id: encode_part_path(part),
+                modality,
+                entity_id: entity.id(),
+                label: entity.label().as_str(),
+                confidence: f32::from(entity.confidence()),
+                coref: entity.coref().map(|c| c.as_str()),
+            },
+        )
+        .collect();
     rows.sort_by(|a, b| {
         a.part_id
             .cmp(&b.part_id)
@@ -140,11 +141,28 @@ fn entity_rows(parts: Parts<'_>) -> Vec<EntityRow<'_>> {
 /// sorted by `(entity_id, event_index)`.
 fn provenance_rows(parts: Parts<'_>) -> Vec<ProvenanceRow<'_>> {
     let mut rows = Vec::new();
-    each_modality!(|M| {
-        for (_, entities) in part_entities::<M>(parts) {
-            extend_provenance_rows(entities, &mut rows);
+    for PartEntity { entity, .. } in parts.entities() {
+        for (index, event) in entity.events().enumerate() {
+            let (actor, actor_version) = match event.actor() {
+                Some(Actor::Component(component)) => (
+                    Some(component.name.as_str()),
+                    Some(component.version.as_str()),
+                ),
+                Some(Actor::Reviewer(reviewer)) => (Some(reviewer), None),
+                None => (None, None),
+            };
+            rows.push(ProvenanceRow {
+                entity_id: entity.id(),
+                event_index: index,
+                kind: event.tag(),
+                actor,
+                actor_version,
+                confidence: f32::from(event.confidence()),
+                timestamp: event.timestamp().to_string(),
+                payload_id: payload_id(&event),
+            });
         }
-    });
+    }
     rows.sort_by(|a, b| {
         a.entity_id
             .cmp(&b.entity_id)
@@ -153,8 +171,14 @@ fn provenance_rows(parts: Parts<'_>) -> Vec<ProvenanceRow<'_>> {
     rows
 }
 
-/// One row per reviewer override, sorted by `(entity_id,
+/// One row per reviewer decision, sorted by `(entity_id,
 /// timestamp)`.
+///
+/// Walks the same provenance chains the
+/// [`Provenance`](Table::Provenance) table does and keeps only a
+/// reviewer's inclusion and manual events, so an entity no reviewer
+/// touched contributes nothing and an entity overridden twice
+/// contributes two rows.
 ///
 /// Empty for a report no reviewer touched, which is the common
 /// case: an export runs whether or not a review happened, and
@@ -162,11 +186,36 @@ fn provenance_rows(parts: Parts<'_>) -> Vec<ProvenanceRow<'_>> {
 /// failing.
 fn review_rows(parts: Parts<'_>) -> Vec<ReviewRow<'_>> {
     let mut rows = Vec::new();
-    each_modality!(|M| {
-        for (_, entities) in part_entities::<M>(parts) {
-            extend_review_rows(entities, &mut rows);
+    for PartEntity { entity, .. } in parts.entities() {
+        for event in entity.events() {
+            let intent = match (event.tag(), event.intent()) {
+                (AuditKindTag::Included, _) => "include",
+                (AuditKindTag::Manual, Some(intent)) => intent_name(intent),
+                _ => continue,
+            };
+            let Some(reviewer) = event.reviewer() else {
+                continue;
+            };
+            let (authority, reason) = match event.attribution() {
+                Some(Attribution::Cited(cited)) => {
+                    (Some(cited.authority.as_str()), cited.rationale.as_deref())
+                }
+                // A freeform attribution's `name` is where
+                // `EditSet::apply` puts the reviewer's reason, so it
+                // reads as the rationale rather than an authority.
+                Some(Attribution::Freeform(freeform)) => (None, Some(freeform.name.as_str())),
+                None => (None, None),
+            };
+            rows.push(ReviewRow {
+                entity_id: entity.id(),
+                intent,
+                reviewer,
+                authority,
+                reason,
+                timestamp: event.timestamp().to_string(),
+            });
         }
-    });
+    }
     // By timestamp within an entity, so two overrides on one
     // entity read in the order a reviewer made them.
     rows.sort_by(|a, b| {
@@ -197,7 +246,8 @@ struct EntityRow<'a> {
 struct ProvenanceRow<'a> {
     entity_id: Uuid,
     event_index: usize,
-    kind: &'static str,
+    /// The event kind, in elide's own spelling.
+    kind: AuditKindTag,
     /// Who acted: the component's name, or the reviewer's id. Empty
     /// for a kind that records a fact rather than an act.
     actor: Option<&'a str>,
@@ -236,94 +286,11 @@ struct ReviewRow<'a> {
     timestamp: String,
 }
 
-fn extend_entity_rows<'a, M: Modality>(
-    entities: &'a [Entity<M>],
-    part_id: &str,
-    out: &mut Vec<EntityRow<'a>>,
-) {
-    out.extend(entities.iter().map(|e| EntityRow {
-        part_id: part_id.to_owned(),
-        modality: M::NAME,
-        entity_id: e.id(),
-        label: e.label().as_str(),
-        confidence: f32::from(e.confidence()),
-        coref: e.coref().map(|c| c.as_str()),
-    }));
-}
-
-fn extend_provenance_rows<'a, M: Modality>(
-    entities: &'a [Entity<M>],
-    out: &mut Vec<ProvenanceRow<'a>>,
-) {
-    for entity in entities {
-        for (index, event) in entity.audit().events().iter().enumerate() {
-            let columns = EventColumns::of(&event.kind);
-            let (actor, actor_version) = match event.actor() {
-                Some(Actor::Component(component)) => (
-                    Some(component.name.as_str()),
-                    Some(component.version.as_str()),
-                ),
-                Some(Actor::Reviewer(reviewer)) => (Some(reviewer), None),
-                None => (None, None),
-            };
-            out.push(ProvenanceRow {
-                entity_id: entity.id(),
-                event_index: index,
-                kind: columns.kind,
-                actor,
-                actor_version,
-                confidence: f32::from(event.confidence),
-                timestamp: event.timestamp.to_string(),
-                payload_id: columns.payload_id,
-            });
-        }
-    }
-}
-
-/// Collect one row per reviewer decision on these entities.
-///
-/// Walks the same provenance chains the
-/// [`Provenance`](Table::Provenance) table does and keeps only a
-/// reviewer's inclusion and manual events, so an entity no reviewer
-/// touched contributes nothing and an entity overridden twice
-/// contributes two rows.
-fn extend_review_rows<'a, M: Modality>(entities: &'a [Entity<M>], out: &mut Vec<ReviewRow<'a>>) {
-    for entity in entities {
-        for event in entity.audit().events() {
-            let (intent, reviewer, attribution) = match &event.kind {
-                AuditKind::Included(included) => ("include", &included.by, &included.attribution),
-                AuditKind::Manual(manual) => {
-                    (intent_name(&manual.intent), &manual.by, &manual.attribution)
-                }
-                _ => continue,
-            };
-            let (authority, reason) = match attribution {
-                Some(Attribution::Cited(cited)) => {
-                    (Some(cited.authority.as_str()), cited.rationale.as_deref())
-                }
-                // A freeform attribution's `name` is where
-                // `EditSet::apply` puts the reviewer's reason, so it
-                // reads as the rationale rather than an authority.
-                Some(Attribution::Freeform(freeform)) => (None, Some(freeform.name.as_str())),
-                None => (None, None),
-            };
-            out.push(ReviewRow {
-                entity_id: entity.id(),
-                intent,
-                reviewer: reviewer.as_str(),
-                authority,
-                reason,
-                timestamp: event.timestamp.to_string(),
-            });
-        }
-    }
-}
-
 /// The column spelling for one reviewer decision.
 ///
-/// Shared with [`EventColumns::of`], so the `payload_id` a
-/// provenance row shows for a manual event and the `intent` this
-/// table shows cannot disagree.
+/// Shared with [`payload_id`], so the `payload_id` a provenance
+/// row shows for a manual event and the `intent` the reviews table
+/// shows cannot disagree.
 const fn intent_name(intent: &ManualIntent) -> &'static str {
     match intent {
         ManualIntent::Suppress => "suppress",
@@ -374,64 +341,21 @@ impl ReviewRow<'_> {
     }
 }
 
-/// How a provenance event renders in the CSV: its kind, and the
-/// one identifier that kind carries.
+/// The one name an event carries beyond its actor, as the
+/// `payload_id` column: the pattern rule, the model, the flagged or
+/// included label, a manual event's intent.
 ///
-/// `payload_id` is the one name the event carries beyond its actor:
-/// the pattern rule, the model, the flagged or included label, a
-/// manual event's intent. `None` for the kinds whose actor is the
-/// whole story, and for those that carry no such name.
-struct EventColumns<'a> {
-    /// The event kind, as the `kind` column.
-    kind: &'static str,
-    /// What produced it, as the `payload_id` column.
-    payload_id: Option<&'a str>,
-}
-
-impl<'a> EventColumns<'a> {
-    /// A kind that names what produced it.
-    const fn named(kind: &'static str, payload_id: &'a str) -> Self {
-        Self {
-            kind,
-            payload_id: Some(payload_id),
-        }
-    }
-
-    /// A kind that carries no such name.
-    const fn bare(kind: &'static str) -> Self {
-        Self {
-            kind,
-            payload_id: None,
-        }
-    }
-
-    /// Read the columns off one provenance event kind.
-    fn of<M: Modality>(kind: &'a AuditKind<M>) -> Self {
-        match kind {
-            AuditKind::Pattern(e) => Self::named("pattern", e.rule.name.as_str()),
-            AuditKind::Model(e) => Self::named("model", e.model.name.as_str()),
-            AuditKind::Flagged(e) => Self::named("flagged", e.label.as_str()),
-            // The strategy, reconciler, layer and operator are each
-            // the event's actor, which the row already carries.
-            AuditKind::Fused(_) => Self::bare("fused"),
-            AuditKind::Resolved(_) => Self::bare("resolved"),
-            AuditKind::Contested(_) => Self::bare("contested"),
-            AuditKind::Dropped(_) => Self::bare("dropped"),
-            AuditKind::Calibrated(_) => Self::bare("calibrated"),
-            AuditKind::Refined(_) => Self::bare("refined"),
-            AuditKind::Redacted(_) => Self::bare("redacted"),
-            AuditKind::Selected(_) => Self::bare("selected"),
-            AuditKind::Included(e) => Self::named("included", e.label.as_str()),
-            // The reviewer is the row's `actor`; what distinguishes one
-            // manual event from another is which decision it recorded.
-            AuditKind::Manual(e) => Self::named("manual", intent_name(&e.intent)),
-            AuditKind::Annotated(_) => Self::bare("annotated"),
-            // `AuditKind` is `#[non_exhaustive]`: a kind added upstream
-            // lands here rather than breaking the build. Every variant
-            // elide ships today is named above, so this arm firing means
-            // a new one needs a column mapping.
-            _ => Self::bare("unknown"),
-        }
+/// `None` for the kinds whose actor is the whole story (a fusion's
+/// strategy, a reconciler, a layer, an operator, each the row's
+/// `actor`), and for those that carry no such name.
+fn payload_id<'a>(event: &AuditEventView<'a>) -> Option<&'a str> {
+    match event.tag() {
+        AuditKindTag::Pattern | AuditKindTag::Model => event.matched_by(),
+        AuditKindTag::Flagged | AuditKindTag::Included => event.label().map(|l| l.as_str()),
+        // The reviewer is the row's `actor`; what distinguishes one
+        // manual event from another is which decision it recorded.
+        AuditKindTag::Manual => event.intent().map(intent_name),
+        _ => None,
     }
 }
 

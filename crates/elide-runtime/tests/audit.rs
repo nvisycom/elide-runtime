@@ -11,10 +11,17 @@ mod support;
 
 use std::io::Cursor;
 
+use elide::ErrorKind;
+use elide::modality::image::Image;
+use elide::modality::text::Text;
+use elide::schema::Schema;
 use elide_runtime::Audit;
 use elide_runtime::export::{ExportCsv, ExportJson, Table};
 use elide_runtime_governance::policy::Policy;
-use support::{REVIEWER, SoleDocument, engine, redact, removing, sample, scoped, zip_entry};
+use schemars::SchemaGenerator;
+use support::{
+    REVIEWER, SoleDocument, engine, expect_err, redact, removing, sample, scoped, zip_entry,
+};
 
 use self::support::write_artefact;
 
@@ -67,10 +74,12 @@ async fn write_json_round_trips_via_serde_and_drops_artefact() {
         .expect("write_json_pretty succeeds");
     write_artefact("sample", "audit.json", &buf);
 
-    // `Audit` is Serialize-only: it reads back through `restore`,
+    // `Audit` is Serialize-only: it reads back through `Schema::read`,
     // against the digest it had when written.
     let mut de = serde_json::Deserializer::from_slice(&buf);
-    let round = Audit::restore(&audit.digest(), &mut de).expect("round-trip deserialize");
+    let round = Schema::builtin()
+        .read::<Audit, _>(&audit.digest(), &mut de)
+        .expect("round-trip deserialize");
     let original = audit.report.text_entities();
     let round = round.report.text_entities();
     assert_eq!(
@@ -82,6 +91,39 @@ async fn write_json_round_trips_via_serde_and_drops_artefact() {
         original[0].id(),
         round[0].id(),
         "round-trip must preserve entity ids",
+    );
+}
+
+/// An audit reads back under the registry a host reads everything
+/// else with, not only elide's built-in one: one that reads its
+/// report's modality takes it, one that does not refuses it rather
+/// than dropping its entities, and the schema describes the same.
+#[tokio::test]
+async fn an_audit_reads_back_under_the_hosts_registry() {
+    let audit = analyze().await;
+    let json = serde_json::to_string(&audit).expect("an audit serializes");
+
+    let text = Schema::new().with_modality::<Text>();
+    let mut de = serde_json::Deserializer::from_str(&json);
+    text.read::<Audit, _>(&audit.digest(), &mut de)
+        .expect("a registry reading text reads a text audit");
+
+    let image = Schema::new().with_modality::<Image>();
+    let mut de = serde_json::Deserializer::from_str(&json);
+    let err = expect_err!(
+        image.read::<Audit, _>(&audit.digest(), &mut de),
+        "a registry without text must not read a text audit"
+    );
+    assert_eq!(err.kind(), ErrorKind::MalformedInput, "{err}");
+
+    let schema = text.json_schema::<Audit>(&mut SchemaGenerator::default());
+    let mapping = &schema.as_value()["properties"]["report"]["properties"]["parts"]["items"]["discriminator"]
+        ["mapping"];
+    let modalities: Vec<_> = mapping.as_object().expect("a mapping").keys().collect();
+    assert_eq!(
+        modalities,
+        ["text"],
+        "the schema describes the registry's modalities"
     );
 }
 

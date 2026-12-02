@@ -168,7 +168,7 @@ async fn audit_rejects_a_missing_round_trip_field_on_deserialize() {
         let json = serde_json::to_string(&value).expect("re-serialize");
         let mut de = serde_json::Deserializer::from_str(&json);
         let err = expect_err!(
-            Audit::restore(&analyzed.digest(), &mut de),
+            Schema::builtin().read::<Audit, _>(&analyzed.digest(), &mut de),
             "deserializing without `{field}` must fail"
         );
         assert!(
@@ -237,7 +237,7 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
 
 /// Artifacts ride beside the audit, not on it: an image body's OCR
 /// enrichment reaches the caller through [`Analyzed::artifacts`],
-/// survives a JSON round trip through `Schema::restore`, and seeds
+/// survives a JSON round trip through `Schema::read`, and seeds
 /// `re_analyze` — while the serialized audit itself carries no
 /// document content.
 #[tokio::test]

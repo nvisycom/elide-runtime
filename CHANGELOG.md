@@ -144,6 +144,12 @@ does today rather than how it got here.
   an entity dropped, a trail cut back, a setting swapped — is refused.
   The host keeps the digest where the audit's carrier cannot change
   it.
+- An audit is an elide `Stored` value: a host reads it back with
+  `Schema::read`, as it does a report, a review or artifacts, under the
+  registry it reads them with, and `Schema::json_schema` describes it
+  under that registry.
+- The CSV export walks every entity through elide's modality-free view,
+  so a modality elide adds appears in it without a change here.
 - Detections no policy acted on are reported rather than left silent.
 - `anonymize` issues a certificate to hand over with the redacted
   file: what was withheld and why, without the values, plus the

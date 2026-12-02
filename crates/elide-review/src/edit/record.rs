@@ -47,7 +47,7 @@ use uuid::Uuid;
 /// engine mints one when the edit is applied, so a client cannot
 /// collide with a real detection or shadow an existing entity.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "op", rename_all = "camelCase")]
+#[serde(tag = "op", rename_all = "snake_case")]
 #[serde(bound = "M::Redaction: Serialize + for<'a> Deserialize<'a>, \
                   M::Location: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "M: JsonSchema, M::Redaction: JsonSchema, M::Location: JsonSchema")]
@@ -72,7 +72,6 @@ pub enum Edit<M: RedactableModality> {
 /// engine mints one when the edit is applied, so a client cannot
 /// collide with a real detection or shadow an existing entity.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 #[serde(bound = "M::Location: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "M: JsonSchema, M::Location: JsonSchema")]
 #[schemars(rename = "{M}Add")]
@@ -133,7 +132,6 @@ pub struct Add<M: RedactableModality> {
 /// leaves the entity alone, exactly as if it had been detected that
 /// way — which is why it is auditable rather than a mutable field.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 #[serde(bound = "M::Location: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "M: JsonSchema, M::Location: JsonSchema")]
 #[schemars(rename = "{M}Retag")]
@@ -158,7 +156,6 @@ pub struct Retag<M: RedactableModality> {
 /// it. Recorded as a `Manual` event, so *who* decided and *why* is
 /// auditable rather than the detection silently disappearing.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct Suppress {
     /// The entity to leave alone.
     pub id: Uuid,

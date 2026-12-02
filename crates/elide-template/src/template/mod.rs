@@ -72,7 +72,6 @@ pub use self::pci::{PciDssPart, PciPanRender};
 /// [`policy`]: Self::policy
 /// [`version`]: Self::version
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct Template {
     /// Machine key: snake_case, ASCII, kebab-safe. Stable
     /// across version bumps; audits and registries key on this.

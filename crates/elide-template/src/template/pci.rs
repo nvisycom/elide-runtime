@@ -24,8 +24,8 @@
 //!   is the keyed-hash posture §3.5.1.1 mandates (effective
 //!   2025-03-31): hashes rendering PAN unreadable must be keyed
 //!   cryptographic hashes of the entire PAN, so an unkeyed digest
-//!   no longer satisfies §3.5.1. Requires the engine to have a
-//!   `KeyProvider` wired.
+//!   no longer satisfies §3.5.1. Requires a key supplied with each
+//!   anonymize call.
 //! - [`PciPanRender::HmacSha512`] → `HmacHash { algorithm: Sha512 }`
 //!   is the same posture with SHA-512. PCI DSS's "strong cryptography"
 //!   glossary definition covers the SHA-2 family; both qualify.
@@ -97,16 +97,14 @@ pub enum PciDssPart {
 ///   joins or dedup need per-row identity across a PAN column.
 /// - HMAC preserves 1:1 uniqueness (same PAN → same digest),
 ///   enabling joins, dedup, and fraud-scoring on the digest. But
-///   the tenant owns a key the engine reads via
-///   [`Engine::with_key_provider`]; a leaked key permits offline
-///   PAN enumeration against the shipped digests.
+///   the tenant owns a key, supplied with each anonymize call; a
+///   leaked key permits offline PAN enumeration against the
+///   shipped digests.
 ///
 /// The two axes inside truncation and inside HMAC are narrower.
 ///
 /// Callers wanting more than one dispatched from one policy
 /// compose multiple templates.
-///
-/// [`Engine::with_key_provider`]: https://docs.rs/elide-pipeline/latest/elide_pipeline/struct.Engine.html
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -122,13 +120,13 @@ pub enum PciPanRender {
     /// named requirement: §3.5.1.1 governs hashing, not
     /// truncation.
     TruncateLastFour,
-    /// Replace stored PAN with an HMAC-SHA-256 digest keyed on
-    /// the engine's `KeyProvider`. Satisfies §3.5.1.1 (effective
+    /// Replace stored PAN with an HMAC-SHA-256 digest, keyed by the
+    /// key supplied with each anonymize call. Satisfies §3.5.1.1 (effective
     /// 2025-03-31), which requires hashes rendering PAN unreadable
     /// to be keyed cryptographic hashes of the entire PAN.
     HmacSha256,
-    /// Replace stored PAN with an HMAC-SHA-512 digest keyed on
-    /// the engine's `KeyProvider`. Same §3.5.1.1 posture as
+    /// Replace stored PAN with an HMAC-SHA-512 digest, keyed by the
+    /// key supplied with each anonymize call. Same §3.5.1.1 posture as
     /// [`HmacSha256`](Self::HmacSha256) with a wider digest; PCI
     /// DSS's "strong cryptography" definition covers the SHA-2
     /// family.
@@ -284,7 +282,7 @@ fn spec(render: PciPanRender) -> RenderSpec {
             id: "pci_dss_pan_hmac_sha256",
             name: "PCI DSS §3.5.1 PAN: HMAC-SHA-256",
             description: "Render stored PAN unreadable via a keyed HMAC-SHA-256 digest. Requires \
-                          the engine to have a KeyProvider wired.",
+                          a key supplied with each anonymize call.",
             policy_id: HMAC_SHA256_POLICY_ID,
             policy_name: "pci-dss-pan-hmac-sha256",
             policy_description: HMAC_POLICY_DESCRIPTION,
@@ -302,7 +300,7 @@ fn spec(render: PciPanRender) -> RenderSpec {
             id: "pci_dss_pan_hmac_sha512",
             name: "PCI DSS §3.5.1 PAN: HMAC-SHA-512",
             description: "Render stored PAN unreadable via a keyed HMAC-SHA-512 digest. Requires \
-                          the engine to have a KeyProvider wired.",
+                          a key supplied with each anonymize call.",
             policy_id: HMAC_SHA512_POLICY_ID,
             policy_name: "pci-dss-pan-hmac-sha512",
             policy_description: HMAC_POLICY_DESCRIPTION,
@@ -321,9 +319,9 @@ fn spec(render: PciPanRender) -> RenderSpec {
 
 const HMAC_POLICY_DESCRIPTION: &str = "Replace stored PAN with a keyed HMAC digest. Satisfies PCI DSS §3.5.1.1 (mandatory \
      2025-03-31), which requires hashes rendering PAN unreadable to be keyed cryptographic \
-     hashes of the entire PAN: an unkeyed digest no longer satisfies §3.5.1. Requires the \
-     engine to have a KeyProvider wired via `Engine::with_key_provider`. The key must stay \
-     secret; a leaked key permits offline PAN enumeration against the shipped hash.";
+     hashes of the entire PAN: an unkeyed digest no longer satisfies §3.5.1. Requires a key \
+     supplied with each anonymize call. The key must stay secret; a leaked key permits \
+     offline PAN enumeration against the shipped hash.";
 
 /// PCI DSS §3.3.1: erase stored Sensitive Authentication Data
 /// (SAV). Covers all three §3.3.1 categories: CVV/CVC

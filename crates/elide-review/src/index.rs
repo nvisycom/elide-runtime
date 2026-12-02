@@ -41,7 +41,7 @@ impl HiddenItems {
         let parts = report.parts();
         let mut items = Vec::new();
         for part in sorted_part_ids(parts) {
-            elide_schema::each_modality!(|M| collect::<M>(parts, part, &mut items));
+            elide_runtime_core::each_modality!(|M| collect::<M>(parts, part, &mut items));
         }
         let by_id = items
             .iter()

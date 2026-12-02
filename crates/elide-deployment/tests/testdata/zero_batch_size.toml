@@ -1,4 +1,4 @@
-# `maxBatchSize = 0` describes a window that could never carry a
+# `max_batch_size = 0` describes a window that could never carry a
 # request. `BatchChunked::new` panics on it, so the load must refuse
 # it first.
 
@@ -8,6 +8,6 @@ kind = "bento"
 base_url = "https://ner.internal"
 model = "m"
 
-[recognizers.ner.rateLimit]
+[recognizers.ner.rate_limit]
 requests = 60
-maxBatchSize = 0
+max_batch_size = 0

@@ -58,7 +58,7 @@ Any service reproducing the wire contract replaces a shipped one, including self
 
 ## Engine
 
-**[elide-pipeline](crates/elide-pipeline)**  
+**[elide-runtime](crates/elide-runtime)**  
 The entry point: `analyze` and `anonymize` over one document, and the audit that carries the handoff between them.
 
 **[elide-deployment](crates/elide-deployment)**  
@@ -70,6 +70,9 @@ Turns that configuration into the Elide values a request needs: recognizers, enr
 **[elide-schema](crates/elide-schema)**  
 The request-side wire vocabulary: policies, scopes, rules, predicates, redactions.
 
+**[elide-runtime-core](crates/elide-runtime-core)**  
+The primitives every crate shares: document context, file digests, and the walk over every modality.
+
 **[elide-template](crates/elide-template)**  
 The regulatory postures, each a single policy a caller hands to the engine.
 
@@ -78,6 +81,9 @@ Reviewer decisions over detected entities: add, retag, suppress.
 
 **[elide-export](crates/elide-export)**  
 Rendering an audit into JSON or flat CSV tables.
+
+**[elide-certificate](crates/elide-certificate)**  
+The certificate anonymize issues with a redacted file, and its PDF summary.
 
 ## Services
 

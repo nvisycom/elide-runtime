@@ -66,7 +66,6 @@ pub enum Removal {
 
 /// One hidden-content item, and what a pass does with it.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct HiddenItem {
     /// The item's entity id: what a reviewer's decision names.
     pub id: Uuid,
@@ -114,7 +113,7 @@ impl HiddenContentPlan {
             while let Some(next) = refs.next_if(|next| next.part == first.part) {
                 group.push(next.id);
             }
-            elide_schema::each_modality!(|M| {
+            elide_runtime_core::each_modality!(|M| {
                 if <M as Modality>::NAME == first.modality {
                     plan.part::<M>(report, &first.part, &group, catalog);
                 }

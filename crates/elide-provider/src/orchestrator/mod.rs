@@ -17,7 +17,6 @@ mod clients;
 #[cfg(feature = "google-document-ai")]
 pub(crate) use self::clients::Clients;
 mod codec;
-mod context;
 mod key;
 mod pass;
 mod request;
@@ -35,7 +34,6 @@ use elide_schema::policy::Policy;
 use elide_schema::recognition::Recognition;
 
 pub use self::codec::CodecParams;
-pub use self::context::DocumentContext;
 pub use self::key::KeyConfig;
 pub use self::pass::Pass;
 pub use self::request::RequestContext;
@@ -296,6 +294,7 @@ impl Provider {
     /// worked out from it. `key` is what `HmacHash` and `Encrypt`
     /// resolve through.
     ///
+    /// [`DocumentContext`]: elide_runtime_core::context::DocumentContext
     /// [`with_anonymizer`]: Orchestrator::with_anonymizer
     pub fn anonymize_orchestrator(
         &self,

@@ -1,0 +1,41 @@
+# https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[package]
+name = "elide-runtime-core"
+description = "Primitives shared across elide-runtime: document context, file digests, modality walks"
+keywords = ["elide", "runtime", "digest", "modality"]
+categories = ["data-structures"]
+
+version = { workspace = true }
+rust-version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+publish = { workspace = true }
+
+authors = { workspace = true }
+repository = { workspace = true }
+documentation = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+## Assertions for the runtime crates' tests: `expect_err!`,
+## `assert_err!`, and `testing::assert_error`. Turn it on in
+## dev-dependencies only.
+testing = []
+
+[dependencies]
+# Elide
+elide = { workspace = true, features = ["schema", "audio", "image", "tabular"] }
+
+# Serialization
+serde = { workspace = true, features = ["derive"] }
+schemars = { workspace = true, features = [] }
+
+# Hashing
+sha2 = { workspace = true, features = [] }
+
+[dev-dependencies]
+serde_json = { workspace = true }

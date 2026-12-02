@@ -1,7 +1,7 @@
 # A rate-limited STT enricher. `Component` consumes `name` and
 # `rate_limit` before the flattened `SttBackend` sees the rest, so
 # this exercises that split on the enricher side -- the recognizer
-# side is covered by snake_rate_limit.toml.
+# side is covered by rate_limited.toml.
 
 [[enrichers.stt]]
 name = "audio"
@@ -11,4 +11,4 @@ model = "m"
 
 [enrichers.stt.rate_limit]
 requests = 30
-maxConcurrent = 2
+max_concurrent = 2

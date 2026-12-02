@@ -7,5 +7,5 @@ kind = "bento"
 base_url = "https://ner.internal"
 model = "m"
 
-[recognizers.ner.rateLimit]
+[recognizers.ner.rate_limit]
 requests = 0

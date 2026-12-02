@@ -8,18 +8,18 @@
 //! label". So this names a provider and builds one, rather than
 //! deserializing it.
 //!
-//! Supplied per request, not per deployment. A key belongs to the
+//! Supplied per call, not per deployment. A key belongs to the
 //! caller asking for redaction, not to the process serving them: a
 //! host holding one tenant's key on the provider would have to
 //! rebuild the provider per tenant, and could not run two tenants
 //! through the same one. So a [`KeyConfig`] travels with the
-//! request that needs it, and a request whose policies name no
+//! anonymize call that needs it, and a call whose policies name no
 //! keyed operator carries none.
 //!
 //! Elide ships one [`KeyProvider`], so this has one variant. It is
-//! `#[non_exhaustive]`: a deployment needing per-label keys, a
-//! keyset with rotation, or a network-backed store implements
-//! [`KeyProvider`] itself and passes the instance instead.
+//! `#[non_exhaustive]` so that per-label keys, a keyset with
+//! rotation, or a network-backed store can each become a variant
+//! without breaking a caller.
 //!
 //! [`KeyProvider`]: elide::redaction::operators::KeyProvider
 
@@ -30,10 +30,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Which key provider the `HmacHash` and `Encrypt` operators
-/// resolve through for one request.
+/// resolve through for one anonymize call.
 ///
 /// One provider backs both. A policy naming either operator
-/// without one supplied fails at request-compile time, naming the
+/// without one supplied fails when the call compiles, naming the
 /// policy and the operator, rather than redacting with some
 /// default key.
 ///
@@ -47,14 +47,13 @@ use serde::{Deserialize, Serialize};
 ///
 /// [`Static`]: Self::Static
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum KeyConfig {
-    /// One key for every label, for the length of this request.
+    /// One key for every label, for the length of one call.
     ///
     /// The common case, and elide's own [`StaticKey`]. Per-label
-    /// keys need a [`KeyProvider`] of the caller's own.
-    #[serde(rename_all = "camelCase")]
+    /// keys would be a variant of their own.
     Static {
         /// The key. AES-256 requires exactly 32 bytes; HMAC accepts
         /// any length.

@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 /// by language needs it — so this narrows rather than enables.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct Lingua {
     /// The languages detection may return, as BCP-47 tags.
     ///
@@ -80,9 +80,9 @@ impl Lingua {
 /// limit at all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct RateLimit {
-    /// Calls permitted per `intervalSeconds`.
+    /// Calls permitted per `interval_seconds`.
     pub requests: u32,
     /// The window `requests` is counted over, in seconds.
     ///
@@ -163,7 +163,7 @@ impl RateLimit {
             crate::Error::new(
                 crate::ErrorKind::Invalid,
                 format!(
-                    "component `{component}`: rateLimit.{field} is {value}, which describes a limiter that would never admit a call. Remove the rate limit instead of setting it to zero."
+                    "component `{component}`: rate_limit.{field} is {value}, which describes a limiter that would never admit a call. Remove the rate limit instead of setting it to zero."
                 ),
             )
         };
@@ -172,18 +172,18 @@ impl RateLimit {
             return Err(bad("requests", "0".to_owned()));
         }
         if self.interval_seconds == 0 {
-            return Err(bad("intervalSeconds", "0".to_owned()));
+            return Err(bad("interval_seconds", "0".to_owned()));
         }
         if self.burst == Some(0) {
             return Err(bad("burst", "0".to_owned()));
         }
         if self.max_concurrent == Some(0) {
-            return Err(bad("maxConcurrent", "0".to_owned()));
+            return Err(bad("max_concurrent", "0".to_owned()));
         }
         // Zero is rejected rather than read as unlimited: a zero-size window
         // could never carry a request, and `BatchChunked::new` panics on it.
         if self.max_batch_size == Some(0) {
-            return Err(bad("maxBatchSize", "0".to_owned()));
+            return Err(bad("max_batch_size", "0".to_owned()));
         }
         Ok(())
     }

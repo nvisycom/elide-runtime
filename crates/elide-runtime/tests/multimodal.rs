@@ -1,0 +1,290 @@
+//! End-to-end at the engine layer over a DOCX (text body +
+//! embedded PNG): analyze, override one entity, anonymize,
+//! assert the body changed and the image part round-tripped
+//! unchanged.
+
+mod support;
+
+use elide::modality::image::Image;
+use elide::report::Report;
+use elide::schema::Schema;
+use elide::{ErrorKind, PartId};
+use elide_runtime::file::{Document, Sha256};
+use elide_runtime::provider::{
+    CodecParams, Deployment, DocumentContext, OcrBackend, Provider, RequestContext,
+};
+use elide_runtime::{AnonymizeRequest, Audit, Engine};
+use elide_schema::policy::{Policy, Predicate};
+use support::{
+    REDACTOR, SoleDocument, analyze, analyze_with, anonymize, assert_err, doc, expect_err, remove,
+    removing, rule, scoped, zip_entry,
+};
+
+use self::support::write_artefact;
+
+const SAMPLE_DOCX: &[u8] = include_bytes!("testdata/sample.docx");
+const IMAGE_PART_ID: &str = "word/media/image1.png";
+/// The name the fixture is analyzed under: since elide unified the
+/// body into the part tree, it roots every part path in the report.
+const DOCUMENT: &str = "sample.docx";
+
+fn raw_docx() -> Document {
+    doc(DOCUMENT, SAMPLE_DOCX)
+}
+
+fn engine() -> Engine {
+    let deployment = Deployment::builder()
+        .ocr("mock", OcrBackend::Mock)
+        .finish()
+        .build()
+        .expect("one mock enricher is a valid lineup");
+    Engine::new(Provider::new(deployment))
+}
+
+/// Detect the fixture's contact labels without redacting them.
+/// A request names the labels to find; these tests assert on what
+/// detection produced and on part round-tripping.
+fn detect_only() -> Policy {
+    scoped(
+        "detect-contacts",
+        "contact",
+        &["email_address", "phone_number"],
+    )
+}
+
+#[tokio::test]
+async fn analyze_captures_text_body_and_image_part() {
+    let analyzed = analyze(&engine(), raw_docx(), &[detect_only()]).await;
+
+    let text_entities = analyzed.report.text_entities();
+    assert!(
+        !text_entities.is_empty(),
+        "fixture should carry at least one body entity",
+    );
+
+    let part_id = PartId::leaf(DOCUMENT).child(IMAGE_PART_ID);
+    assert!(
+        analyzed.report.parts().get::<Image>(&part_id).is_ok(),
+        "expected part `{IMAGE_PART_ID}` to carry Image entities; got parts: {:?}",
+        analyzed
+            .report
+            .parts()
+            .ids()
+            .map(|(id, _)| id.to_string())
+            .collect::<Vec<_>>(),
+    );
+}
+
+#[tokio::test]
+async fn anonymize_redacts_targeted_entity_and_preserves_other_parts() {
+    let engine = engine();
+    let analyzed = analyze(&engine, raw_docx(), &[detect_only()]).await;
+    let entities = analyzed.report.text_entities();
+    assert!(
+        !entities.is_empty(),
+        "fixture should carry at least one entity"
+    );
+    // A policy that erases everything it sees, so the body is
+    // guaranteed to change while the image part is left alone.
+    let review_policy = removing(scoped("erase-everything", "contact", &["email_address"]));
+
+    let outcome = anonymize(&engine, raw_docx(), analyzed, &[review_policy], REDACTOR).await;
+    write_artefact("sample", "out.docx", &outcome.document.bytes);
+
+    let original_body = zip_entry(SAMPLE_DOCX, "word/document.xml");
+    let redacted_body = zip_entry(&outcome.document.bytes, "word/document.xml");
+    assert_ne!(
+        redacted_body, original_body,
+        "the policy's erase must change the body XML",
+    );
+
+    let image_bytes = zip_entry(&outcome.document.bytes, IMAGE_PART_ID);
+    let original_image = zip_entry(SAMPLE_DOCX, IMAGE_PART_ID);
+    assert_eq!(
+        image_bytes, original_image,
+        "image part must round-trip unchanged when no override targets it",
+    );
+}
+
+#[tokio::test]
+async fn audit_context_mirrors_spec_scope_and_carries_correlation_id() {
+    let mut spec = RequestContext::new();
+    spec.context.metadata.tags = vec!["gdpr-request".into()];
+    spec.context.metadata.purpose = Some("dsar-response".into());
+    spec.context.metadata.audience = vec!["data-subject".into(), "compliance-review".into()];
+
+    let audit = analyze_with(&engine(), raw_docx(), &[detect_only()], &spec).await;
+
+    assert_eq!(
+        audit.context.metadata.tags, spec.context.metadata.tags,
+        "the audit must carry back the caller-asserted scope tags",
+    );
+    assert_eq!(
+        audit.context.metadata.purpose, spec.context.metadata.purpose,
+        "the audit must carry back the caller-asserted scope purpose",
+    );
+    assert_eq!(
+        audit.context.metadata.audience, spec.context.metadata.audience,
+        "the audit must carry back the caller-asserted scope audience",
+    );
+}
+
+#[tokio::test]
+async fn anonymize_succeeds_when_policies_supply_catalog_afresh() {
+    let engine = engine();
+
+    let policy = detect_only();
+    let analyzed = analyze(&engine, raw_docx(), std::slice::from_ref(&policy)).await;
+
+    engine
+        .anonymize(
+            raw_docx(),
+            analyzed,
+            &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
+        )
+        .await
+        .expect("anonymize succeeds when catalog is re-derived from the same policy set");
+}
+
+#[tokio::test]
+async fn audit_rejects_a_missing_round_trip_field_on_deserialize() {
+    let analyzed = analyze(&engine(), raw_docx(), &[detect_only()]).await;
+    let serialized = serde_json::to_value(&analyzed).expect("serialize");
+
+    // Each is always serialized, and each pins something anonymize
+    // must not re-derive: which file the entities sit in, the
+    // recognition vocabulary, and how the document decodes. A
+    // payload missing one is malformed, not empty — defaulting
+    // `codec` would silently re-decode a PDF differently than
+    // analyze did, landing entity offsets on different content.
+    for field in ["source", "context", "codec"] {
+        let mut value = serialized.clone();
+        value
+            .as_object_mut()
+            .expect("object")
+            .remove(field)
+            .unwrap_or_else(|| panic!("`{field}` was serialized"));
+
+        let json = serde_json::to_string(&value).expect("re-serialize");
+        let mut de = serde_json::Deserializer::from_str(&json);
+        let err = expect_err!(
+            Audit::restore(&analyzed.digest(), &mut de),
+            "deserializing without `{field}` must fail"
+        );
+        assert!(
+            err.to_string().contains(field),
+            "missing-field error must name `{field}`, got: {err}",
+        );
+    }
+}
+
+#[tokio::test]
+async fn analyze_rejects_policy_that_references_unknown_group() {
+    let engine = engine();
+    let rule = rule(
+        "sweep",
+        Predicate::LabelInScope {
+            scope: "definitely_no_such_group".to_owned(),
+        },
+        remove(),
+    );
+    let policy = Policy {
+        id: uuid::Uuid::now_v7(),
+        name: "unknown-group".into(),
+        rules: vec![rule],
+        ..Policy::default()
+    };
+
+    let err = expect_err!(
+        engine
+            .analyze(
+                raw_docx(),
+                std::slice::from_ref(&policy),
+                &RequestContext::new(),
+            )
+            .await,
+        "analyze must reject unknown group references"
+    );
+    assert!(
+        err.to_string().contains("definitely_no_such_group"),
+        "error must name the unknown group, got: {err}",
+    );
+}
+
+#[tokio::test]
+async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
+    // An audit with no body was never analyzed. Applying it would
+    // hand back the document unredacted and report success, which a
+    // caller cannot tell from "there was nothing to redact" — so it
+    // is refused instead.
+    let engine = engine();
+    let audit = Audit {
+        recognition: Vec::new(),
+        report: Report::new(),
+        source: Sha256::of(SAMPLE_DOCX),
+        context: DocumentContext::default(),
+        codec: CodecParams::default(),
+        selection: Default::default(),
+    };
+
+    assert_err!(
+        engine
+            .anonymize(
+                raw_docx(),
+                audit,
+                &AnonymizeRequest::new(&[detect_only()], REDACTOR),
+            )
+            .await,
+        ErrorKind::Configuration,
+        "analyze must run first",
+        "an audit with no body must not silently redact nothing"
+    );
+}
+
+/// Artifacts ride beside the audit, not on it: an image body's OCR
+/// enrichment reaches the caller through [`Analyzed::artifacts`],
+/// survives a JSON round trip through `Schema::restore`, and seeds
+/// `re_analyze` — while the serialized audit itself carries no
+/// document content.
+#[tokio::test]
+async fn artifacts_round_trip_beside_the_audit_and_seed_a_re_run() {
+    let engine = engine();
+    let analyzed = engine
+        .analyze(raw_docx(), &[detect_only()], &RequestContext::new())
+        .await
+        .expect("analyze succeeds");
+
+    // The audit serializes without the enrichment: an audit is
+    // references and decisions, so persisting one cannot leak the
+    // document's content.
+    let audit_json = serde_json::to_string(&analyzed.audit).expect("audit serializes");
+    assert!(
+        !audit_json.contains("artifacts"),
+        "the audit must not carry enrichment content",
+    );
+
+    // The artifacts serialize separately and rebuild through the engine.
+    let json = serde_json::to_string(&analyzed.artifacts).expect("artifacts serialize");
+    let mut de = serde_json::Deserializer::from_str(&json);
+    let restored = Schema::builtin()
+        .read(&analyzed.artifacts.digest(), &mut de)
+        .expect("artifacts rebuild from the wire");
+
+    // The restored set seeds a re-run, which detects as the first pass did.
+    let again = engine
+        .re_analyze(
+            raw_docx(),
+            &[detect_only()],
+            &RequestContext::new(),
+            &restored,
+        )
+        .await
+        .expect("re_analyze succeeds");
+
+    let first = analyzed.audit.report.text_entities().len();
+    let second = again.audit.report.text_entities().len();
+    assert_eq!(
+        first, second,
+        "a seeded re-run finds what the first pass found",
+    );
+}

@@ -8,7 +8,6 @@
 
 use elide_provider::{
     Availability, Component, Deployment, Enrichers, KeyConfig, OcrBackend, Provider, Recognizers,
-    RequestContext,
 };
 
 const KEY: &[u8] = b"deployment-wide-key-32-bytes-ok!";
@@ -77,15 +76,6 @@ fn a_provider_config_carries_no_key() {
         !json.contains("key"),
         "a provider config has no key field at all; got {json}",
     );
-}
-
-#[test]
-fn a_request_carries_its_own_key() {
-    let request = RequestContext::new().with_key(KeyConfig::Static { key: KEY.to_vec() });
-    assert!(request.key.is_some());
-
-    // And a request that needs none says so by supplying none.
-    assert!(RequestContext::new().key.is_none());
 }
 
 #[test]

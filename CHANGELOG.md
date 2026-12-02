@@ -12,15 +12,21 @@ does today rather than how it got here.
 
 ### Crates
 
-- **elide-pipeline** — the stateless engine and the umbrella entry
+- **elide-runtime** — the stateless engine and the umbrella entry
   point: decode, analyze, review, anonymize. Re-exports what the
-  other crates define, so a host reaches everything from here.
+  other crates define, so a host reaches everything from here, and
+  elide itself whole as `elide`. No crate mirrors elide's types one
+  by one: a host names them through that path, so they are always
+  the version the engine was built with.
 - **elide-provider** — deployment-owned configuration: which NER, LLM,
   OCR and STT backends exist, and the per-modality orchestrator built
   from them. A request toggles them; it does not choose them.
 - **elide-schema** — the wire schema for what happens to sensitive
   data: policies, scopes, rules, predicates, operator specs, and the
   vocabulary a request introduces.
+- **elide-runtime-core** — the primitives every runtime crate shares
+  and none owns: what a caller asserts about a document, the SHA-256
+  a file is identified by, and the one walk over every modality.
 - **elide-template** — ready-to-run policy postures for HIPAA
   §164.514, GDPR Article 9, PCI DSS §3.3.1/§3.5.1 and CCPA. Each
   carries its own version and the effective date of the text it
@@ -73,11 +79,16 @@ does today rather than how it got here.
   labels the policy acts on, rules within them, and a fallback for
   what no rule claimed.
 - **`RequestContext`** says what the caller asserts about this
-  document and this run — languages and jurisdictions, how the bytes
-  decode, the key a keyed operator resolves through, and the
-  vocabulary the request introduces beyond elide's shipped labels.
-  Anything two callers sharing one engine could disagree about lives
-  here rather than on the provider.
+  document and this run at analyze — languages and jurisdictions, how
+  the bytes decode, which recognizers run, and the vocabulary the
+  request introduces beyond elide's shipped labels. Anything two
+  callers sharing one engine could disagree about lives here rather
+  than on the provider.
+- **`AnonymizeRequest`** says what the caller asks of anonymize: the
+  policies to apply, the key a keyed operator resolves through, and
+  who is running the redaction, whom the certificate names.
+- Every JSON and TOML field is snake_case, matching elide's report,
+  trail and certificate, and the inference services' contracts.
 - A **`Recognition`** introduces labels elide does not ship, and
   matchers — a regex or a term list — that find them. A label without
   a matcher is legitimate: it joins the catalog for a reviewer to add
@@ -91,12 +102,34 @@ does today rather than how it got here.
   the recognition context, the codec parameters and the request's
   vocabulary, so `anonymize` compiles against the same labels and
   decodes to the same bytes `analyze` did. The key is never recorded.
-- An audit, and an artifact set beside it, reads back only against
+- An audit records the SHA-256 of the file analyzed, and `anonymize`
+  refuses any other file under the same name, since the audit's
+  offsets would land on different content.
+- An audit, and the artifacts beside it, read back only against
   the digest it had when it was written, so one changed in transit —
   an entity dropped, a trail cut back, a setting swapped — is refused.
   The host keeps the digest where the audit's carrier cannot change
   it.
 - Detections no policy acted on are reported rather than left silent.
+- `anonymize` issues a certificate to hand over with the redacted
+  file: what was withheld and why, without the values, plus the
+  SHA-256 of the file read and the file written, each policy it ran
+  under with a digest of its content, and what the caller asserted.
+- `elide-certificate` defines the certificate, depending on elide
+  and the wire schema alone; the engine takes it without its `pdf`
+  feature. With the feature, on by default, a certificate renders as
+  a PDF/A-2b summary, usually one page, typeset with Typst: the
+  file's status and digests, its activity, and its findings counted
+  by label, with any finding no rule matched flagged. The host adds its own name and
+  logo, the certificate's reference, a verification link drawn as a
+  QR code for the full list of findings, events such as an upload,
+  and the time zone its readers use; the same certificate always
+  renders the same bytes.
+- The certificate's `noto` feature bundles Noto Sans fallbacks, so a
+  name in Chinese, Japanese, Korean, Arabic, Hebrew, Devanagari,
+  Bengali, Tamil, Thai, Armenian, or Georgian prints in its own
+  script rather than as empty boxes. Off by default: it adds about
+  20 MB.
 
 ### Inference
 

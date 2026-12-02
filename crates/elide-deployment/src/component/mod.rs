@@ -21,9 +21,7 @@ pub mod backend {
     mod ocr;
     mod stt;
 
-    pub use self::llm::{
-        AttachTo, AuthenticatedProvider, LlmBackend, LlmSource, UnauthenticatedProvider,
-    };
+    pub use self::llm::{AttachTo, LlmBackend, LlmSource};
     pub use self::ner::NerBackend;
     pub use self::ocr::OcrBackend;
     pub use self::stt::SttBackend;
@@ -36,10 +34,7 @@ use serde::{Deserialize, Serialize};
 pub use self::availability::{
     Availability, ComponentKeys, ComponentSelection, ResolvedComponents, Resolver,
 };
-pub use self::backend::{
-    AttachTo, AuthenticatedProvider, LlmBackend, LlmSource, NerBackend, OcrBackend, SttBackend,
-    UnauthenticatedProvider,
-};
+pub use self::backend::{AttachTo, LlmBackend, LlmSource, NerBackend, OcrBackend, SttBackend};
 pub use self::enrichers::Enrichers;
 pub use self::recognizers::Recognizers;
 use crate::feature::RateLimit;
@@ -63,7 +58,6 @@ use crate::feature::RateLimit;
 /// narrow: the two optional keys on this struct.
 #[derive(Debug, Clone)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 #[serde(bound = "B: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "B: JsonSchema")]
 pub struct Component<B> {
@@ -92,15 +86,7 @@ pub struct Component<B> {
     /// Absent means unlimited: the backend's own quota is the one
     /// that matters, and a second invisible limit would be harder
     /// to diagnose than no limit at all.
-    ///
-    /// Accepts `rate_limit` as well as the camelCase `rateLimit`:
-    /// the surrounding TOML is snake_case throughout (`base_url`,
-    /// `api_key`, `zero_retention`), because those come from
-    /// backend enums that rename to snake, so an operator writing
-    /// `rate_limit` here is following the file's own convention.
-    /// Without the alias that spelling parsed as an unknown key and
-    /// the limit was silently dropped.
-    #[serde(default, alias = "rate_limit", skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_limit: Option<RateLimit>,
     /// Backend selection and its per-kind fields, flattened onto
     /// this component's wire shape.

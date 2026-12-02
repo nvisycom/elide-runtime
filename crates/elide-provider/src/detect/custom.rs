@@ -202,9 +202,10 @@ mod tests {
         let recognition = request(&oversized);
 
         let result = attach_custom::<Text>(Analyzer::<Text>::new(), &recognition);
-        let Err(err) = result else {
-            panic!("a pattern over the compile budget must not attach");
-        };
+        let err = elide_runtime_core::expect_err!(
+            result,
+            "a pattern over the compile budget must not attach"
+        );
 
         assert_eq!(err.kind(), ErrorKind::Configuration);
     }

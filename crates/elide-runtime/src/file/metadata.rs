@@ -1,0 +1,48 @@
+//! [`FileMetadata`]: the persisted descriptor for one stored file.
+
+use hipstr::HipStr;
+use jiff::Timestamp;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+/// Descriptor for one stored file.
+///
+/// Persisted as a small JSON blob next to the raw bytes; clients
+/// consume this through `GET /files` (list) and
+/// `GET /files/{id}` (one).
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct FileMetadata {
+    /// Engine-minted UUIDv7.
+    ///
+    /// The `(actor_id, id)` pair keys both the metadata blob and
+    /// the raw bytes.
+    pub id: Uuid,
+    /// Original filename, when the upload carried one.
+    ///
+    /// E.g. via `Content-Disposition: attachment; filename="scan.pdf"`.
+    /// Display-only. The codec resolves on `extension`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<String>")]
+    pub filename: Option<HipStr<'static>>,
+    /// Caller-supplied MIME hint (e.g. `application/pdf`).
+    ///
+    /// The codec uses `extension`, not this; recorded for audit
+    /// and for clients that round-trip metadata.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<String>")]
+    pub content_type: Option<HipStr<'static>>,
+    /// File extension the codec registry resolves on.
+    ///
+    /// E.g. `"txt"`, `"pdf"`, `"png"`. Case-insensitive, no
+    /// leading dot. Required at upload time. The engine derives
+    /// it from `filename` when the upload omits it explicitly.
+    #[schemars(with = "String")]
+    pub extension: HipStr<'static>,
+    /// Engine timestamp at upload time.
+    ///
+    /// UUIDv7's encoded timestamp also orders files, but this is
+    /// the source of truth for display and filtering.
+    #[schemars(with = "String")]
+    pub uploaded_at: Timestamp,
+}

@@ -24,7 +24,7 @@ per-modality redaction operators (remove, cover, mask, replace, hash,
 encrypt, blur, pixelate, ...) and entity-match predicates, which may
 target a scope by name.
 
-Consumed by elide-pipeline, which carries the request schemas and the
+Consumed by elide-runtime, which carries the request schemas and the
 engine. Consumers may also depend on this crate directly to author
 policies without pulling the engine in.
 

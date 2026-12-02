@@ -34,13 +34,13 @@ use crate::index::HiddenItems;
 /// A reviewer's decisions about one document's hidden content.
 ///
 /// On the wire either `{"choose": {"remove": [...], "keep": [...]}}`
-/// or `{"removeAll": {...}}`, never both: removing every item and
+/// or `{"remove_all": {...}}`, never both: removing every item and
 /// keeping one answer the same question differently.
 ///
 /// Empty by default: with no decision, anonymize removes exactly
 /// the items analyze marked sensitive.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum HiddenContentEdits {
     /// Item-by-item decisions.
     Choose(HiddenChoices),
@@ -88,7 +88,7 @@ impl From<RemoveAll> for HiddenContentEdits {
 
 /// Item-by-item decisions about hidden content.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct HiddenChoices {
     /// Items to remove that would otherwise be kept.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -116,7 +116,6 @@ impl HiddenChoices {
 
 /// One hidden-content item a reviewer decided about.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct HiddenChoice {
     /// The item's entity id, as analyze reported it.
     pub id: Uuid,
@@ -142,7 +141,7 @@ impl HiddenChoice {
 
 /// A reviewer's decision to remove every hidden-content item.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct RemoveAll {
     /// Why the reviewer decided so, when they said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -236,11 +235,11 @@ mod tests {
     fn a_set_mixing_the_shapes_or_carrying_null_is_refused() {
         let id = uuid::Uuid::now_v7();
         for bad in [
-            json!({ "removeAll": {}, "choose": { "keep": [{ "id": id }] } }),
-            json!({ "removeAll": null }),
+            json!({ "remove_all": {}, "choose": { "keep": [{ "id": id }] } }),
+            json!({ "remove_all": null }),
             json!({ "choose": null }),
             json!({ "choose": { "remove": null } }),
-            json!({ "choose": { "removeAll": {} } }),
+            json!({ "choose": { "remove_all": {} } }),
             json!({ "remove": [] }),
         ] {
             read(bad.clone()).expect_err(&format!("{bad} is refused"));
@@ -250,7 +249,7 @@ mod tests {
     #[test]
     fn each_shape_reads_back() {
         let id = uuid::Uuid::now_v7();
-        let all = read(json!({ "removeAll": { "reason": "public" } })).unwrap();
+        let all = read(json!({ "remove_all": { "reason": "public" } })).unwrap();
         assert!(matches!(all, HiddenContentEdits::RemoveAll(_)));
         let chosen = read(json!({ "choose": { "keep": [{ "id": id }] } })).unwrap();
         assert_eq!(chosen.len(), 1);

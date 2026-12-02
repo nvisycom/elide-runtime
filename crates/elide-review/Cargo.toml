@@ -21,10 +21,11 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
-# Elide crates
+# Elide
 elide = { workspace = true, features = ["tabular", "image", "audio", "schema"] }
 
-# Internal crates
+# Elide Runtime
+elide-runtime-core = { workspace = true, features = [] }
 elide-schema = { workspace = true, features = [] }
 
 # Serialization

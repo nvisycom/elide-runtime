@@ -22,6 +22,17 @@ use serde::{Deserialize, Serialize};
 
 pub use self::matcher::{CustomMatcher, MatchOn};
 
+/// Cap on matchers one request may declare, across all its
+/// vocabularies.
+///
+/// Each compiles a regex or a term list on the request path, so this
+/// bounds what a caller can make the engine do before detection
+/// starts.
+pub const MAX_MATCHERS: usize = 64;
+
+/// Cap on terms in one matcher's list.
+pub const MAX_TERMS: usize = 4096;
+
 /// Labels a request introduces, and how to detect them.
 ///
 /// The two halves are independent, and only one pairing is an
@@ -38,6 +49,7 @@ pub use self::matcher::{CustomMatcher, MatchOn};
 ///
 /// [`Edit::Add`]: https://docs.rs/elide-runtime-review
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Recognition {
     /// Label schemas elide does not ship.
     ///

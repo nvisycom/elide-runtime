@@ -188,12 +188,7 @@ async fn analyze_rejects_policy_that_references_unknown_group() {
         },
         remove(),
     );
-    let policy = Policy {
-        id: uuid::Uuid::now_v7(),
-        name: "unknown-group".into(),
-        rules: vec![rule],
-        ..Policy::default()
-    };
+    let policy = Policy::new(uuid::Uuid::now_v7(), "unknown-group").with_rules(vec![rule]);
 
     let err = expect_err!(
         engine
@@ -224,7 +219,6 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
         source: Sha256::of(SAMPLE_DOCX),
         context: DocumentContext::default(),
         codec: CodecParams::default(),
-        selection: Default::default(),
     };
 
     assert_err!(

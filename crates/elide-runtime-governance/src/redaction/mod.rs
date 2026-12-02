@@ -57,7 +57,7 @@ pub use self::text::{ClampBucket, TerminalFallback, TextRedaction};
 /// default, and entities with no operator from either source are
 /// skipped.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
+#[serde(deny_unknown_fields)]
 pub struct ModalityRedactions {
     /// Operator for text-modality entities.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -102,7 +102,7 @@ impl ModalityRedactions {
     /// no counterpart there. A policy covering those media names
     /// their operators explicitly.
     #[must_use]
-    pub fn textual(spec: TextRedaction) -> Self {
+    pub fn text_and_cells(spec: TextRedaction) -> Self {
         Self {
             text: Some(spec.clone()),
             tabular: Some(TabularRedaction::Cell { spec }),
@@ -154,11 +154,11 @@ mod tests {
     use super::{ModalityRedactions, TabularRedaction, TextRedaction};
 
     #[test]
-    fn textual_reaches_cells_as_well_as_text() {
+    fn text_and_cells_reaches_cells_as_well_as_text() {
         // A rule built with `text` alone matches a tabular entity
         // and attaches nothing, so the cell survives unredacted
-        // with no error. `textual` is what closes that.
-        let action = ModalityRedactions::textual(TextRedaction::Remove);
+        // with no error. `text_and_cells` is what closes that.
+        let action = ModalityRedactions::text_and_cells(TextRedaction::Remove);
 
         assert_eq!(action.text, Some(TextRedaction::Remove));
         assert_eq!(
@@ -171,13 +171,13 @@ mod tests {
     }
 
     #[test]
-    fn textual_leaves_image_and_audio_alone() {
+    fn text_and_cells_leaves_image_and_audio_alone() {
         // Deliberate: their vocabularies are regions and spans, so
         // an operator like `GeneralizeDate` has no counterpart. A
         // policy covering those media names their operators itself
         // rather than inheriting a substitute that would change
         // what the policy promises.
-        let action = ModalityRedactions::textual(TextRedaction::Pseudonymize);
+        let action = ModalityRedactions::text_and_cells(TextRedaction::Pseudonymize);
 
         assert!(action.image.is_none());
         assert!(action.audio.is_none());

@@ -77,7 +77,7 @@ use self::template::{ccpa, gdpr, hipaa, pci};
 /// yields different templates depending on its options.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 #[schemars(example = PolicyTemplate::HipaaDeidentification {
     method: HipaaDeidMethod::SafeHarbor,
     accounts: HipaaAccountNumbers::Standard,
@@ -141,8 +141,8 @@ pub enum PolicyTemplate {
 
 impl PolicyTemplate {
     /// Materialise this variant into a fresh [`Template`]. Each
-    /// call returns byte-identical templates (stable UUIDs baked
-    /// as constants).
+    /// call returns the same template: every id is derived from the
+    /// template's own id, never generated.
     #[must_use]
     pub fn build(self) -> Template {
         match self {
@@ -157,6 +157,98 @@ impl PolicyTemplate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every template this crate ships, one per posture and option.
+    fn every_template() -> Vec<Template> {
+        let mut postures = vec![
+            PolicyTemplate::Ccpa,
+            PolicyTemplate::PciDss {
+                part: PciDssPart::SavErase,
+            },
+        ];
+        for &render in PciPanRender::ALL {
+            postures.push(PolicyTemplate::PciDss {
+                part: PciDssPart::PanRender { render },
+            });
+        }
+        for &method in HipaaDeidMethod::ALL {
+            for &accounts in HipaaAccountNumbers::ALL {
+                postures.push(PolicyTemplate::HipaaDeidentification { method, accounts });
+            }
+        }
+        for &treatment in GdprArticle9Treatment::ALL {
+            for &scope in GdprSensitiveScope::ALL {
+                postures.push(PolicyTemplate::GdprArticle9 { treatment, scope });
+            }
+        }
+        postures.into_iter().map(PolicyTemplate::build).collect()
+    }
+
+    /// A shipped policy names the very template and version it came
+    /// from, so a certificate's record of a policy's origin tells one
+    /// variant from another.
+    #[test]
+    fn every_policy_names_its_own_template() {
+        for template in every_template() {
+            let origin = template
+                .policy
+                .template
+                .as_ref()
+                .unwrap_or_else(|| panic!("`{}` stamps no origin", template.id));
+            assert_eq!(origin.id, template.id, "the origin names the template");
+            assert_eq!(origin.version, template.version, "at its version");
+        }
+    }
+
+    /// Distinct postures have distinct identities, for the template
+    /// and for the policy it ships.
+    #[test]
+    fn every_template_and_policy_is_distinct() {
+        let templates = every_template();
+        let ids: std::collections::HashSet<_> = templates.iter().map(|t| t.id.clone()).collect();
+        let policies: std::collections::HashSet<_> =
+            templates.iter().map(|t| t.policy.id).collect();
+        assert_eq!(ids.len(), templates.len(), "template ids collide");
+        assert_eq!(policies.len(), templates.len(), "policy ids collide");
+    }
+
+    /// A template choice refuses a field it does not know, at either
+    /// level: ignored, a misspelled option would quietly select the
+    /// default posture instead of the one asked for.
+    #[test]
+    fn a_misspelled_option_is_refused() {
+        let refused = |value: serde_json::Value| {
+            serde_json::from_value::<PolicyTemplate>(value.clone())
+                .expect_err(&format!("{value} is refused"))
+                .to_string()
+        };
+        let hipaa = serde_json::json!({
+            "kind": "hipaa_deidentification",
+            "method": "safe_harbor",
+            "acounts": "extended",
+        });
+        assert!(refused(hipaa).contains("acounts"));
+
+        let pci = serde_json::json!({
+            "kind": "pci_dss",
+            "part": { "kind": "pan_render", "render": "hmac_sha256", "rendr": "truncate" },
+        });
+        assert!(refused(pci).contains("rendr"));
+
+        // The nested choice is tagged by `kind`, like every other.
+        let tagged_by_part = serde_json::json!({
+            "kind": "pci_dss",
+            "part": { "part": "pan_render", "render": "hmac_sha256" },
+        });
+        refused(tagged_by_part);
+
+        // A part without options refuses one, as a part with them does.
+        let sav = serde_json::json!({
+            "kind": "pci_dss",
+            "part": { "kind": "sav_erase", "render": "truncate" },
+        });
+        assert!(refused(sav).contains("render"));
+    }
 
     /// Every schema example reads back as a template. schemars drops
     /// an example that fails to serialize, so the count is checked

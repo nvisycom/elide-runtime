@@ -68,6 +68,7 @@ pub enum OcrBackend {
     /// No-op backend; recognises no blocks. Test-only.
     #[cfg(feature = "mocks")]
     #[cfg_attr(docsrs, doc(cfg(feature = "mocks")))]
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Mock,
 }
 

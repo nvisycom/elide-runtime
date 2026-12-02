@@ -18,36 +18,27 @@ use crate::component::{Availability, Enrichers, Recognizers};
 ///
 /// ## Validated by construction
 ///
-/// The fields are read-only, and every *loader* runs
-/// [`validate`](Self::validate): [`from_toml`], [`from_toml_file`],
-/// [`from_toml_resolved`], the [`builder`](Self::builder) and
-/// [`try_from_parts`] alike. So a `Deployment` from any of those is
-/// one the runtime can build — there is no way to assemble a zero
-/// rate limit or a duplicated component name through them and have
-/// it survive as a value.
+/// Every way to get one runs the same checks: the TOML
+/// loaders, the [`builder`](Self::builder), [`try_from_parts`], and
+/// deserializing with serde directly. So every `Deployment` is one
+/// the runtime can build: there is no way to hold a zero rate limit
+/// or a duplicated component name as a value.
 ///
 /// That is why the fields are not `pub`. A struct literal would be
 /// another way in, and the only one that skipped the check.
 ///
-/// ## The one exception
+/// The loaders report every failure, a malformed document or a failed
+/// check, as [`Configuration`]. Deserializing directly reports a
+/// failed check through the deserializer's own error, with the same
+/// message.
 ///
-/// Deserializing with serde *directly* — `toml::from_str`,
-/// `serde_json::from_value` — does **not** validate. Serde's error
-/// type cannot carry this crate's
-/// [`ErrorKind`](crate::ErrorKind), so validating there would
-/// report a semantically impossible configuration as a syntax
-/// error. A host taking that path must call
-/// [`validate`](Self::validate) itself; that is why the method is
-/// public. [`Provider::new`] asserts on it rather than letting an
-/// invalid deployment reach request compile.
-///
+/// [`Configuration`]: elide::ErrorKind::Configuration
 /// [`from_toml`]: Self::from_toml
-/// [`from_toml_file`]: Self::from_toml_file
 /// [`from_toml_resolved`]: Self::from_toml_resolved
 /// [`try_from_parts`]: Self::try_from_parts
-/// [`Provider::new`]: https://docs.rs/elide-runtime-provider/latest/elide_runtime_provider/struct.Provider.html#method.new
 #[derive(Debug, Clone, Default)]
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(try_from = "DeploymentWire")]
 pub struct Deployment {
     /// Which components find entities.
     recognizers: Recognizers,
@@ -60,47 +51,31 @@ pub struct Deployment {
     availability: Availability,
 }
 
-/// The wire shape, deserialized and then validated.
+/// The wire shape: the same fields, before they are checked.
 ///
-/// Separate from [`Deployment`] so the validation cannot be
-/// bypassed: `Deployment`'s own `Deserialize` goes through this,
-/// and there is no derived one that would populate the fields
-/// unchecked.
-// `Default` is here for serde's sake: `#[serde(default)]` needs it
-// to fill an omitted field.
-#[derive(Default, Deserialize)]
+/// [`Deployment`] deserializes through it and validates the result.
+/// The TOML loaders parse it themselves, so a failed check reads as
+/// its own message rather than wrapped in a parse error.
+#[derive(Default, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
+#[schemars(rename = "Deployment")]
 struct DeploymentWire {
+    /// Which components find entities.
     recognizers: Recognizers,
+    /// Which components produce the context recognizers read.
     enrichers: Enrichers,
+    /// Which of the configured components a caller may reach.
+    ///
+    /// Defaults to all of them. Narrowing here is the operator's
+    /// decision and a request cannot widen it.
     availability: Availability,
 }
 
-impl<'de> Deserialize<'de> for Deployment {
-    /// Deserializes the wire shape.
-    ///
-    /// Deliberately does *not* validate. Serde's error type cannot
-    /// carry this crate's [`ErrorKind`](crate::ErrorKind), so
-    /// validating here would collapse `Invalid` into `Malformed`
-    /// and leave an operator unable to tell a syntax error from a
-    /// rate limit that can never admit a call.
-    ///
-    /// Every loader validates explicitly straight after parsing,
-    /// which is what keeps the invariant — and a host deserializing
-    /// through this impl directly gets a deployment it must
-    /// [`validate`](Self::validate) itself. That is the one way to
-    /// hold an unvalidated `Deployment`, and it is why `validate`
-    /// is public.
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let wire = DeploymentWire::deserialize(deserializer)?;
-        Ok(Self {
-            recognizers: wire.recognizers,
-            enrichers: wire.enrichers,
-            availability: wire.availability,
-        })
+impl TryFrom<DeploymentWire> for Deployment {
+    type Error = elide::Error;
+
+    fn try_from(wire: DeploymentWire) -> elide::Result<Self> {
+        Self::try_from_parts(wire.recognizers, wire.enrichers, wire.availability)
     }
 }
 
@@ -124,14 +99,14 @@ impl Deployment {
     ///
     /// # Errors
     ///
-    /// Returns [`Invalid`](crate::ErrorKind::Invalid) for a rate
+    /// Returns [`Configuration`](elide::ErrorKind::Configuration) for a rate
     /// limit that would never admit a call, or two components in
-    /// one lineup sharing a name. See [`validate`](Self::validate).
+    /// one lineup sharing a name.
     pub fn try_from_parts(
         recognizers: Recognizers,
         enrichers: Enrichers,
         availability: Availability,
-    ) -> crate::Result<Self> {
+    ) -> elide::Result<Self> {
         let deployment = Self {
             recognizers,
             enrichers,
@@ -181,29 +156,28 @@ impl Deployment {
     }
 
     /// Read a deployment from a TOML document, expanding `${VAR}`
-    /// references against the process environment.
+    /// references in its string values against the process
+    /// environment.
     ///
     /// The usual loader. A deployment file names its secrets
     /// instead of holding them, so the file itself can live
     /// wherever the configuration does while the credentials come
     /// from the environment.
     ///
+    /// The document is parsed before anything is expanded, so a
+    /// variable only ever fills the string it appears in: it cannot
+    /// add or override configuration, whatever it holds. `$${VAR}`
+    /// writes the text `${VAR}` itself.
+    ///
     /// # Errors
     ///
-    /// Returns [`Malformed`] if the document is not well-formed
-    /// TOML or does not match this schema, [`MissingVariable`] if
-    /// it references an environment variable the process does not
-    /// have, and [`Invalid`] if an interpolation is malformed.
-    ///
-    /// [`Malformed`]: crate::ErrorKind::Malformed
-    /// [`MissingVariable`]: crate::ErrorKind::MissingVariable
-    /// [`Invalid`]: crate::ErrorKind::Invalid
-    pub fn from_toml(source: &str) -> crate::Result<Self> {
-        // Delegates rather than repeating the parse: the two
-        // loaders promise identical error behaviour, and when this
-        // one had its own body it silently skipped `validate` —
-        // so a `requests = 0` loaded here and panicked from inside
-        // a request instead of failing at startup.
+    /// Returns [`Configuration`](elide::ErrorKind::Configuration) if
+    /// the document is not well-formed TOML or does not match this
+    /// schema, references an environment variable the process does
+    /// not have, interpolates malformedly, or describes something the
+    /// runtime cannot build. The message says which, and where in the
+    /// document.
+    pub fn from_toml(source: &str) -> elide::Result<Self> {
         Self::from_toml_resolved(source, |key| std::env::var(key).ok())
     }
 
@@ -216,51 +190,20 @@ impl Deployment {
     ///
     /// # Errors
     ///
-    /// As [`from_toml`](Self::from_toml), with
-    /// [`MissingVariable`](crate::ErrorKind::MissingVariable)
-    /// raised when `lookup` returns `None`.
+    /// As [`from_toml`](Self::from_toml), a missing variable being
+    /// one `lookup` returns `None` for.
     pub fn from_toml_resolved(
         source: &str,
         lookup: impl FnMut(&str) -> Option<String>,
-    ) -> crate::Result<Self> {
-        let expanded = crate::builder::interpolate(source, lookup)?;
-        let deployment: Self =
-            toml::from_str(&expanded).map_err(|err| parse_error(&err, source, &expanded))?;
-        deployment.validate()?;
-        Ok(deployment)
-    }
-
-    /// Read a deployment from the TOML file at `path`, expanding
-    /// `${VAR}` against the process environment.
-    ///
-    /// The same as reading the file and calling
-    /// [`from_toml`](Self::from_toml), except that a read failure
-    /// names the path. A host whose configuration is not a file —
-    /// a database row, a secret store, a config map — uses
-    /// [`from_toml`](Self::from_toml) directly.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Unreadable`](crate::ErrorKind::Unreadable) if the
-    /// file cannot be read, naming the path and the reason, and
-    /// otherwise as [`from_toml`](Self::from_toml).
-    pub fn from_toml_file(path: impl AsRef<std::path::Path>) -> crate::Result<Self> {
-        let path = path.as_ref();
-        let source = std::fs::read_to_string(path).map_err(|err| {
-            crate::Error::new(
-                crate::ErrorKind::Unreadable,
-                format!("cannot read `{}`: {err}", path.display()),
-            )
-        })?;
-        Self::from_toml(&source)
+    ) -> elide::Result<Self> {
+        crate::load::from_toml(source, lookup, |wire: DeploymentWire| Self::try_from(wire))
     }
 
     /// Check this deployment describes something the runtime can
     /// build.
     ///
-    /// Run automatically by the loaders. A deployment assembled in
-    /// code can call it to get the same checks, though the builder
-    /// makes most of them unreachable.
+    /// Run on every way a `Deployment` comes to be, so it is not
+    /// public: no value of this type can fail it.
     ///
     /// What it catches is the configuration that parses but cannot
     /// run: a rate limit that would never admit a call, or two
@@ -270,14 +213,23 @@ impl Deployment {
     ///
     /// # Errors
     ///
-    /// Returns [`Invalid`](crate::ErrorKind::Invalid) naming the
+    /// Returns [`Configuration`](elide::ErrorKind::Configuration) naming the
     /// component and field at fault.
-    pub fn validate(&self) -> crate::Result<()> {
+    fn validate(&self) -> elide::Result<()> {
         for component in &self.recognizers.ner {
             component.validate()?;
         }
         for component in &self.recognizers.llm {
             component.validate()?;
+            // An LLM recognizer attached to no modality never runs,
+            // which reads as configured but undetected.
+            if component.backend.modalities.is_empty() {
+                return Err(elide::Error::configuration(format!(
+                    "recognizers.llm: `{}` declares empty `modalities`; add at least one \
+                     modality or remove the recognizer",
+                    component.name,
+                )));
+            }
         }
         for component in &self.enrichers.ocr {
             component.validate()?;
@@ -285,8 +237,6 @@ impl Deployment {
         for component in &self.enrichers.stt {
             component.validate()?;
         }
-
-        self.enrichers.lingua.validate()?;
 
         duplicate_names(
             "recognizers.ner",
@@ -313,55 +263,14 @@ impl Deployment {
 /// A request's allowlist selects by name, so two components sharing
 /// one are indistinguishable to a caller — and every detection from
 /// either is attributed to the same name on the audit trail.
-fn duplicate_names<'a>(lineup: &str, names: impl Iterator<Item = &'a str>) -> crate::Result<()> {
+fn duplicate_names<'a>(lineup: &str, names: impl Iterator<Item = &'a str>) -> elide::Result<()> {
     let mut seen = std::collections::BTreeSet::new();
     for name in names {
         if !seen.insert(name) {
-            return Err(crate::Error::new(
-                crate::ErrorKind::Invalid,
-                format!(
-                    "{lineup}: two components are both called `{name}`. A request selects components by name, so the duplicate could never be reached and its detections would be attributed to the other."
-                ),
-            ));
+            return Err(elide::Error::configuration(format!(
+                "{lineup}: two components are both called `{name}`. A request selects components by name, so the duplicate could never be reached and its detections would be attributed to the other."
+            )));
         }
     }
     Ok(())
-}
-
-/// Turn a TOML parse failure into an error that carries no
-/// interpolated text.
-///
-/// `toml`'s `Display` quotes the offending *line*, and even
-/// `message()` quotes the offending *value* — `invalid type: string
-/// "sk-…", expected f32`. Either leaks a credential once `${VAR}`
-/// has been expanded, and a startup failure lands in whatever
-/// collects logs.
-///
-/// So the message is only passed through when expansion changed
-/// nothing: then every byte the parser saw was already in the
-/// file, and quoting it discloses nothing the operator does not
-/// have. When expansion did change the document, the message is
-/// replaced with a fixed one and only the location survives.
-///
-/// The location is always safe: a line number is derived from the
-/// span, and interpolation substitutes within a line rather than
-/// adding or removing one, so the number refers to the operator's
-/// own file.
-fn parse_error(err: &toml::de::Error, source: &str, expanded: &str) -> crate::Error {
-    let location = err.span().map(|span| {
-        let line = 1 + expanded[..span.start]
-            .bytes()
-            .filter(|&b| b == b'\n')
-            .count();
-        format!(" at line {line}")
-    });
-    let what = if source == expanded {
-        err.message()
-    } else {
-        "invalid TOML (details withheld: the document interpolates values)"
-    };
-    crate::Error::new(
-        crate::ErrorKind::Malformed,
-        format!("{what}{}", location.as_deref().unwrap_or_default()),
-    )
 }

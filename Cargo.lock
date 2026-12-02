@@ -1813,7 +1813,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 [[package]]
 name = "elide"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "elide-audio",
  "elide-backend",
@@ -1837,7 +1837,7 @@ dependencies = [
 [[package]]
 name = "elide-audio"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "bytes",
  "elide-codec",
@@ -1864,7 +1864,7 @@ dependencies = [
 [[package]]
 name = "elide-backend"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "elide-core",
  "gloo-timers",
@@ -1895,7 +1895,7 @@ dependencies = [
 [[package]]
 name = "elide-codec"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "bytes",
  "elide-core",
@@ -1906,7 +1906,7 @@ dependencies = [
 [[package]]
 name = "elide-core"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "blake3",
  "celes",
@@ -1934,7 +1934,7 @@ dependencies = [
 [[package]]
 name = "elide-detection"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "elide-core",
  "futures",
@@ -1947,7 +1947,7 @@ dependencies = [
 [[package]]
 name = "elide-engine"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "bytes",
  "elide-audio",
@@ -1970,7 +1970,7 @@ dependencies = [
 [[package]]
 name = "elide-fake"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "elide-core",
  "fake",
@@ -1981,7 +1981,7 @@ dependencies = [
 [[package]]
 name = "elide-format"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "elide-audio",
  "elide-codec",
@@ -2007,7 +2007,7 @@ dependencies = [
 [[package]]
 name = "elide-image"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "bytes",
  "elide-codec",
@@ -2024,7 +2024,7 @@ dependencies = [
 [[package]]
 name = "elide-lingua"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "elide-core",
  "lingua",
@@ -2034,7 +2034,7 @@ dependencies = [
 [[package]]
 name = "elide-llm"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "base64 0.23.1",
  "elide-core",
@@ -2057,7 +2057,7 @@ dependencies = [
 [[package]]
 name = "elide-macros"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -2068,7 +2068,7 @@ dependencies = [
 [[package]]
 name = "elide-markup"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "elide-codec",
  "elide-core",
@@ -2078,7 +2078,7 @@ dependencies = [
 [[package]]
 name = "elide-ner"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "elide-core",
  "hipstr",
@@ -2089,7 +2089,7 @@ dependencies = [
 [[package]]
 name = "elide-office"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "bytes",
  "elide-codec",
@@ -2103,7 +2103,7 @@ dependencies = [
 [[package]]
 name = "elide-pattern"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "aho-corasick",
  "bs58",
@@ -2123,7 +2123,7 @@ dependencies = [
 [[package]]
 name = "elide-pdf"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "bytes",
  "elide-codec",
@@ -2156,7 +2156,7 @@ dependencies = [
 [[package]]
 name = "elide-plain"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "anstream",
  "bytes",
@@ -2168,7 +2168,7 @@ dependencies = [
 [[package]]
 name = "elide-redaction"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
+source = "git+https://github.com/nvisycom/elide?branch=main#f7907584a3e5ccdd39c7208602032a9014e40f46"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
@@ -2252,6 +2252,7 @@ name = "elide-runtime-deployment"
 version = "0.1.0"
 dependencies = [
  "elide",
+ "elide-runtime-core",
  "hipstr",
  "schemars 1.2.3",
  "serde",
@@ -2264,6 +2265,7 @@ name = "elide-runtime-governance"
 version = "0.1.0"
 dependencies = [
  "elide",
+ "elide-runtime-core",
  "hipstr",
  "schemars 1.2.3",
  "semver",
@@ -2289,10 +2291,10 @@ dependencies = [
  "elide-runtime-governance",
  "elide-runtime-provider",
  "elide-runtime-template",
+ "hipstr",
  "schemars 1.2.3",
  "serde",
  "serde_json",
- "tokio",
  "uuid",
 ]
 
@@ -2314,6 +2316,7 @@ name = "elide-runtime-template"
 version = "0.1.0"
 dependencies = [
  "elide",
+ "elide-runtime-core",
  "elide-runtime-governance",
  "hipstr",
  "jiff 1.0.3",
@@ -5132,7 +5135,7 @@ dependencies = [
  "nom 7.1.3",
  "once_cell",
  "postcard",
- "quick-xml 0.41.0",
+ "quick-xml 0.38.4",
  "regex",
  "regex-cache",
  "serde",
@@ -5452,15 +5455,6 @@ checksum = "b66c2058c55a409d601666cffe35f04333cf1013010882cec174a7467cd4e21c"
 dependencies = [
  "memchr",
  "serde",
-]
-
-[[package]]
-name = "quick-xml"
-version = "0.41.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
-dependencies = [
- "memchr",
 ]
 
 [[package]]

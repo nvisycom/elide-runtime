@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// [`Policy`]: super::Policy
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct TemplateOrigin {
     /// The template's machine key: `"hipaa_deid_safe_harbor"`,
     /// `"pci_dss_pan_hmac_sha256"`. Stable across version bumps.

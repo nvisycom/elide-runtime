@@ -4,7 +4,7 @@ use elide_runtime_governance::policy::{LabelEntry, LabelScope, Policy, PolicyRul
 use elide_runtime_governance::redaction::{ClampBucket, ModalityRedactions, TextRedaction};
 use semver::Version;
 
-use super::super::{cited, derived_id, origin};
+use super::super::{cited, derived_id, policy_id};
 use super::safe_harbor::{SAFE_HARBOR_TABLE_LABELS, labels as safe_harbor_labels};
 use super::{EFFECTIVE_DATE, HipaaAccountNumbers, Template, template_id};
 
@@ -19,49 +19,45 @@ const ED_SCOPE_NAME: &str = "hipaa_expert_determination";
 const ED_ID: &str = "hipaa_deid_expert_determination";
 
 pub(super) fn expert_determination_template(accounts: HipaaAccountNumbers) -> Template {
-    Template {
-        id: template_id(ED_ID, accounts).into(),
-        name: "HIPAA §164.514(b)(1) Expert Determination (scaffold)".into(),
-        version: Version::new(1, 0, 0),
-        effective_date: EFFECTIVE_DATE,
-        description: Some(
-            "Starting scaffold for HIPAA §164.514(b)(1) Expert Determination. \
+    Template::new(
+        template_id(ED_ID, accounts),
+        "HIPAA §164.514(b)(1) Expert Determination (scaffold)",
+        Version::new(1, 0, 0),
+        EFFECTIVE_DATE,
+        expert_determination_policy(accounts),
+    )
+    .with_description(
+        "Starting scaffold for HIPAA §164.514(b)(1) Expert Determination. \
              Ships the 18-identifier label set with pseudonymization as the \
              default terminal (identity-preserving across mentions). Does not \
              certify de-identification. §164.514(b)(1) requires a qualified \
              statistician to apply generally-accepted principles and methods, \
              determine that re-identification risk is `very small`, and document \
              that determination. Shipping this template's output as \
-             de-identified without that documentation violates the rule."
-                .into(),
-        ),
-        policy: expert_determination_policy(accounts),
-    }
+             de-identified without that documentation violates the rule.",
+    )
 }
 
 fn expert_determination_policy(accounts: HipaaAccountNumbers) -> Policy {
-    Policy {
-        id: derived_id(&format!("{}:policy", template_id(ED_ID, accounts))),
-        name: "hipaa-expert-determination".into(),
-        description: Some(
-            "HIPAA Expert Determination scaffold. Same 18-identifier label set \
+    Policy::new(
+        policy_id(&template_id(ED_ID, accounts)),
+        "hipaa-expert-determination",
+    )
+    .with_description(
+        "HIPAA Expert Determination scaffold. Same 18-identifier label set \
              as Safe Harbor with pseudonymization as the default terminal to \
              preserve coreference across mentions. A qualified statistician \
              must attest that re-identification risk is `very small` for the \
              recipient's dataset before the output can be treated as \
-             de-identified."
-                .into(),
-        ),
-        template: Some(origin(
-            "hipaa_deid_expert_determination",
-            Version::new(1, 0, 0),
-        )),
-        scopes: vec![ed_scope(accounts)],
-        // Same split as Safe Harbor: the table claims age and the
-        // dates, the fallback pseudonymizes the rest of the scope.
-        rules: vec![ed_table_rule(accounts)],
-        fallback: Some(ModalityRedactions::textual(TextRedaction::Pseudonymize)),
-    }
+             de-identified.",
+    )
+    .with_scopes(vec![ed_scope(accounts)])
+    // Same split as Safe Harbor: the table claims age and the
+    // dates, the fallback pseudonymizes the rest of the scope.
+    .with_rules(vec![ed_table_rule(accounts)])
+    .with_fallback(ModalityRedactions::text_and_cells(
+        TextRedaction::Pseudonymize,
+    ))
 }
 
 fn ed_scope(accounts: HipaaAccountNumbers) -> LabelScope {
@@ -115,7 +111,7 @@ fn ed_table_rule(accounts: HipaaAccountNumbers) -> PolicyRule {
             operators: vec![
                 LabelEntry {
                     label: LabelRef::from_static("age"),
-                    action: ModalityRedactions::textual(TextRedaction::Clamp {
+                    action: ModalityRedactions::text_and_cells(TextRedaction::Clamp {
                         ceiling: Some(90.0),
                         ceiling_bucket: Some(ClampBucket::Plain("90 or older".to_owned())),
                         floor: None,
@@ -125,7 +121,7 @@ fn ed_table_rule(accounts: HipaaAccountNumbers) -> PolicyRule {
                 },
                 LabelEntry {
                     label: LabelRef::from_static("date_of_birth"),
-                    action: ModalityRedactions::textual(TextRedaction::GeneralizeDate {
+                    action: ModalityRedactions::text_and_cells(TextRedaction::GeneralizeDate {
                         granularity: DateGranularity::Year,
                         style: DateStyle::Iso,
                         fallback: None,
@@ -133,7 +129,7 @@ fn ed_table_rule(accounts: HipaaAccountNumbers) -> PolicyRule {
                 },
                 LabelEntry {
                     label: LabelRef::from_static("individual_date"),
-                    action: ModalityRedactions::textual(TextRedaction::GeneralizeDate {
+                    action: ModalityRedactions::text_and_cells(TextRedaction::GeneralizeDate {
                         granularity: DateGranularity::Year,
                         style: DateStyle::Iso,
                         fallback: None,

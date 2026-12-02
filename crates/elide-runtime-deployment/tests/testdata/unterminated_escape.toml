@@ -1,9 +1,8 @@
-# This comment has an escape that never closes: $${LITERAL
-# Expansion runs before the parse, so the unterminated `$${` must
-# not swallow the real reference below and emit it verbatim.
+# The escape in `base_url` never closes, so it must not run on to
+# the real reference after it and emit that verbatim.
 
 [[recognizers.ner]]
 name = "n"
 kind = "bento"
-base_url = "${REAL_URL}"
+base_url = "$${LITERAL ${REAL_URL}"
 model = "m"

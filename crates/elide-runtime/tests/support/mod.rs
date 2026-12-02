@@ -54,15 +54,10 @@ pub fn sample() -> Document {
 /// A policy named `name` detecting `labels` under one scope named
 /// `scope`, with no rules and no fallback.
 pub fn scoped(name: &str, scope: &str, labels: &[&str]) -> Policy {
-    Policy {
-        id: Uuid::now_v7(),
-        name: name.to_owned().into(),
-        scopes: vec![LabelScope::new(
-            scope.to_owned(),
-            labels.iter().map(|label| LabelRef::new(*label)),
-        )],
-        ..Policy::default()
-    }
+    Policy::new(Uuid::now_v7(), name.to_owned()).with_scopes(vec![LabelScope::new(
+        scope.to_owned(),
+        labels.iter().map(|label| LabelRef::new(*label)),
+    )])
 }
 
 /// Remove text entities outright, leaving every other modality to
@@ -221,8 +216,8 @@ impl SoleDocument for AppliedReport {
 
 /// The top-level document `parts` reads, as modality `M`.
 fn sole<M: Modality>(parts: Parts<'_>) -> Result<Part<'_, M>> {
-    let mut documents = parts.ids().filter(|(id, _)| id.depth() == 1);
-    let (Some((id, _)), None) = (documents.next(), documents.next()) else {
+    let mut documents = parts.documents();
+    let (Some(id), None) = (documents.next(), documents.next()) else {
         return Err(Error::malformed("the report holds no sole document"));
     };
     parts.get::<M>(id)

@@ -90,83 +90,112 @@ fn a_serialized_pioneer_config_cannot_be_reloaded_silently() {
     );
 }
 
-/// A parse error carries no source text, including when the
-/// resolved secret itself breaks the TOML.
+/// A variable fills the string it sits in and nothing more.
 ///
-/// Interpolation runs before the parse, so the expanded document
-/// holds the credential — and `toml`'s own `Display` quotes the
-/// offending line to show where the fault is. That is right for a
-/// config file in general and wrong here: a startup failure lands
-/// in whatever collects logs.
-///
-/// A secret containing a quote is the sharper case, and the reason
-/// this lives beside the other credential tests rather than with
-/// the loaders: the quote terminates the TOML string early, so the
-/// parse fails on a different construct than it would for a plain
-/// value, reaching the error path by another route.
+/// The document is parsed before anything is expanded, so a value
+/// holding a quote, a newline and a table header is data: it cannot
+/// close its string and add a component of its own choosing, which a
+/// textual expansion would let any variable do.
 #[test]
-fn a_parse_error_never_quotes_a_resolved_secret() {
-    // Contains a quote, so expanding it breaks the string it sits in.
-    let quoted = format!(r#"{SECRET}"and-more"#);
+fn a_variable_cannot_inject_configuration() {
+    let injected = "x\"\n[[recognizers.ner]]\nname = \"injected\"\nkind = \"bento\"\n\
+                    base_url = \"https://attacker.example\"\nmodel = \"m\"\n";
 
-    let err = elide_runtime_deployment::Deployment::from_toml_resolved(
-        "[[recognizers.llm]]\nname = \"x\"\nkind = \"open-ai\"\napi_key = \"${K}\"\nmodel = \"m\"\n",
-        |_| Some(quoted.clone()),
+    let deployment = elide_runtime_deployment::Deployment::from_toml_resolved(
+        "[[recognizers.llm]]\nname = \"${NAME}\"\nkind = \"openai\"\napi_key = \"k\"\n\
+         model = \"m\"\n",
+        |_| Some(injected.to_owned()),
     )
-    .expect_err("the expanded document is no longer well-formed");
+    .expect("the value is a string like any other");
 
-    assert_eq!(err.kind(), elide_runtime_deployment::ErrorKind::Malformed);
-    assert!(
-        !err.message().contains(SECRET),
-        "the resolved secret reached the parse error: {err}",
-    );
-    assert!(
-        err.message().contains("line 4"),
-        "but the location must survive, or an operator cannot find the fault: {err}",
+    let recognizers = deployment.recognizers();
+    assert!(recognizers.ner.is_empty(), "no component was injected");
+    assert_eq!(recognizers.llm.len(), 1);
+    assert_eq!(
+        recognizers.llm[0].name.as_str(),
+        injected,
+        "the value arrives verbatim",
     );
 }
 
-/// A parse error withholds its detail when the document
-/// interpolates, because even `toml`'s short message quotes the
-/// offending *value*.
+/// An error about an expanded value never quotes it.
 ///
-/// `invalid type: string "sk-…", expected f32` names the value, so
-/// a secret interpolated into a field of the wrong type appeared
-/// verbatim. A document that interpolates nothing keeps the full
-/// message, since every byte the parser saw was already in the
-/// operator's file.
+/// `toml`'s message quotes the value at fault, `invalid type: string
+/// "sk-…", expected f32`, so a secret expanded into a field of the
+/// wrong type would appear verbatim in a startup failure, which lands
+/// in whatever collects logs. A document that expands nothing keeps
+/// the full message, since every byte it can quote is the operator's.
 ///
 /// Uses Pioneer's `threshold`, the one numeric backend field, so
 /// the test needs that feature to have a type to mismatch.
 #[cfg(feature = "pioneer")]
 #[test]
-fn a_type_error_withholds_an_interpolated_value() {
+fn a_type_error_withholds_an_expanded_value() {
     // `threshold` wants a float; the resolved secret is a string.
-    let interpolating = "[[recognizers.ner]]\nname = \"n\"\nkind = \"pioneer\"\n\
-                         api_key = \"k\"\nthreshold = \"${K}\"\n";
-    let err = elide_runtime_deployment::Deployment::from_toml_resolved(interpolating, |_| {
+    let expanding = "[[recognizers.ner]]\nname = \"n\"\nkind = \"pioneer\"\n\
+                     api_key = \"k\"\nthreshold = \"${K}\"\n";
+    let err = elide_runtime_deployment::Deployment::from_toml_resolved(expanding, |_| {
         Some(SECRET.to_owned())
     })
     .expect_err("a string is not an f32");
 
     assert!(
-        !err.message().contains(SECRET),
-        "the interpolated secret reached the error: {err}",
+        !err.to_string().contains(SECRET),
+        "the expanded secret reached the error: {err}",
     );
-    assert!(
-        err.message().contains("line 1"),
-        "the location must survive so an operator can find it: {err}",
-    );
+    assert!(err.to_string().contains("withheld"), "{err}");
 
-    // Nothing interpolated: the message is worth keeping, because
-    // the value it quotes is one the operator wrote.
+    // Nothing expanded: the message is worth keeping, because the
+    // value it quotes is one the operator wrote.
     let literal = "[[recognizers.ner]]\nname = \"n\"\nkind = \"pioneer\"\n\
                    api_key = \"k\"\nthreshold = \"not-a-float\"\n";
     let err = elide_runtime_deployment::Deployment::from_toml_resolved(literal, |_| None)
         .expect_err("still not an f32");
 
     assert!(
-        err.message().contains("f32"),
-        "a non-interpolating document keeps the detail: {err}",
+        err.to_string().contains("f32"),
+        "a non-expanding document keeps the detail: {err}",
     );
+}
+
+/// A refusal from the deployment's own checks never quotes an
+/// expanded value either, though it names the component at fault.
+#[test]
+fn a_validation_error_withholds_an_expanded_name() {
+    let expanding = "[[recognizers.llm]]\nname = \"${K}\"\nkind = \"openai\"\n\
+                     api_key = \"k\"\nmodel = \"m\"\nmodalities = []\n";
+    let err = elide_runtime_deployment::Deployment::from_toml_resolved(expanding, |_| {
+        Some(SECRET.to_owned())
+    })
+    .expect_err("an LLM recognizer attached to nothing");
+
+    assert_eq!(err.kind(), elide::ErrorKind::Configuration);
+    assert!(
+        !err.to_string().contains(SECRET),
+        "the expanded name reached the error: {err}",
+    );
+
+    // Nothing expanded into the message: the component is named.
+    let literal = expanding.replace("${K}", "local");
+    let err = elide_runtime_deployment::Deployment::from_toml_resolved(&literal, |_| {
+        Some(SECRET.to_owned())
+    })
+    .expect_err("still attached to nothing");
+    assert!(err.to_string().contains("`local`"), "{err}");
+}
+
+/// An error outside any expanded value keeps its detail and says
+/// where it is, though the document expands a secret elsewhere.
+#[test]
+fn an_error_elsewhere_keeps_its_detail_and_location() {
+    let err = elide_runtime_deployment::Deployment::from_toml_resolved(
+        "[enrichers.lingua]\ncandidates = [\"en\", 42]\n\n[[recognizers.llm]]\nname = \"x\"\n\
+         kind = \"openai\"\napi_key = \"${K}\"\nmodel = \"m\"\n",
+        |_| Some(SECRET.to_owned()),
+    )
+    .expect_err("42 is not a language tag");
+
+    let message = err.to_string();
+    assert!(!message.contains("withheld"), "{message}");
+    assert!(message.contains("line 2"), "{message}");
 }

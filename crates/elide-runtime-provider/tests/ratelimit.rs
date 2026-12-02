@@ -17,15 +17,10 @@ use elide_runtime_provider::{
 /// A policy naming one label, so compilation reaches the backend
 /// wiring rather than stopping at "nothing to detect".
 fn a_policy() -> Policy {
-    Policy {
-        id: uuid::Uuid::now_v7(),
-        name: "detect-email".into(),
-        scopes: vec![LabelScope::new(
-            "contact",
-            vec![LabelRef::new("email_address")],
-        )],
-        ..Policy::default()
-    }
+    Policy::new(uuid::Uuid::now_v7(), "detect-email").with_scopes(vec![LabelScope::new(
+        "contact",
+        vec![LabelRef::new("email_address")],
+    )])
 }
 
 /// Compile an analyzer over one mock NER component carrying
@@ -48,12 +43,13 @@ fn compile_with(rate_limit: Option<RateLimit>) -> Result<(), (ErrorKind, String)
 
     provider
         .analyze_orchestrator(
-            &Pass {
-                policies: &[a_policy()],
-                context: &DocumentContext::default(),
-                recognition: &[],
-                correlation_id: uuid::Uuid::now_v7(),
-            },
+            &Pass::new(
+                &[a_policy()],
+                &DocumentContext::default(),
+                &[],
+                uuid::Uuid::now_v7(),
+            )
+            .expect("the pass compiles"),
             &ComponentSelection::new(),
         )
         .map(|_| ())
@@ -101,17 +97,13 @@ fn a_severe_limit_still_compiles() {
     .expect("compiles");
 }
 
-/// An unvalidated deployment is refused when the provider is
-/// built, not when a request arrives.
+/// A deployment no limiter could serve never reaches the provider.
 ///
-/// Deserializing a `Deployment` through serde directly skips
-/// validation — that is documented, and the reason `validate` is
-/// public. Regression: `Provider::new` accepted such a value and
-/// built fine, then panicked from inside `RateLimited::new` at
-/// request compile, far from the configuration at fault.
+/// Deserializing a `Deployment` validates it, so a zero rate is
+/// refused where the configuration is read rather than at request
+/// compile, far from the file at fault.
 #[test]
-#[should_panic(expected = "invalid deployment")]
-fn an_unvalidated_deployment_is_refused_at_construction() {
+fn a_deployment_with_a_zero_rate_cannot_be_deserialized() {
     let json = r#"{
         "recognizers": {"ner": [{
             "name": "n", "kind": "mock", "rate_limit": {"requests": 0}
@@ -119,9 +111,10 @@ fn an_unvalidated_deployment_is_refused_at_construction() {
         "enrichers": {},
         "availability": "all"
     }"#;
-    let deployment: Deployment =
-        serde_json::from_str(json).expect("serde deserializes without validating");
-
-    // Panics: the rate limit would never admit a call.
-    let _ = Provider::new(deployment);
+    let err = serde_json::from_str::<Deployment>(json)
+        .expect_err("a rate limit that never admits a call is refused");
+    assert!(
+        err.to_string().contains("`n`"),
+        "names the component: {err}"
+    );
 }

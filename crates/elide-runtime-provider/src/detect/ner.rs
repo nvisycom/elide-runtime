@@ -10,14 +10,13 @@ use elide::{Error, ErrorKind, Result};
 use elide_bentoml::ner::BentoNer;
 #[cfg(feature = "pioneer")]
 use elide_pioneer_gliner::PioneerNer;
-use elide_runtime_deployment::component::{Backend, Component, NerBackend as NerBackendConfig};
+use elide_runtime_deployment::component::{Backend, Component, NerBackend};
 
 use super::decorate::{Decorated, decorate};
-use crate::detect::NerBackend;
 
 pub(super) fn attach_ner_lineup<M>(
     mut analyzer: Analyzer<M>,
-    ner: &[Component<NerBackendConfig>],
+    ner: &[&Component<NerBackend>],
 ) -> Result<Analyzer<M>>
 where
     M: TextRecognizable,

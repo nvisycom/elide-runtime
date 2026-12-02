@@ -94,26 +94,13 @@ so a host's call site does not change with the feature set"
             } = &component.backend
             {
                 let name = component.name.as_str().to_owned();
-                // Refuse a repeat name rather than letting the map
-                // overwrite. `Deployment::validate` already rejects
-                // a duplicated lineup name, but this map's
-                // correctness depends on uniqueness: silently
-                // overwriting would run OCR against the *other*
-                // component's processor — a different model
-                // version, region, possibly trust boundary — with
-                // no error anywhere.
-                if clients.document_ai.contains_key(&name) {
-                    return Err(Error::new(
-                        ErrorKind::Configuration,
-                        format!(
-                            "enrichers.ocr: two components are both called `{name}`, so one would run against the other's processor. Give each a unique name."
-                        ),
-                    ));
-                }
-                clients.document_ai.insert(
-                    name,
-                    document_ai_client(processor, endpoint.as_deref()).await?,
-                );
+                // Names are unique: every `Deployment` refuses a
+                // duplicated lineup name. An overwrite here would run
+                // OCR against the other component's processor, so the
+                // invariant is asserted where it is relied upon.
+                let client = document_ai_client(processor, endpoint.as_deref()).await?;
+                let previous = clients.document_ai.insert(name, client);
+                debug_assert!(previous.is_none(), "a deployment's OCR names are unique");
             }
         }
 

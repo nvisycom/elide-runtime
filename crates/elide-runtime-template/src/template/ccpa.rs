@@ -28,9 +28,8 @@ use elide_runtime_governance::policy::{LabelScope, Policy};
 use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
 use jiff::civil::Date;
 use semver::Version;
-use uuid::{Uuid, uuid};
 
-use super::{Template, cited, origin};
+use super::{Template, cited, policy_id};
 
 /// Name of the scope this template declares.
 pub(crate) const CCPA_SCOPE_NAME: &str = "ccpa_personal_information";
@@ -126,22 +125,22 @@ const CCPA_LABELS: &[LabelRef] = &[
     LabelRef::from_static("inference"),
 ];
 
-const POLICY_ID: Uuid = uuid!("016806b5-bc00-7000-8000-000000000001");
+/// The CCPA template's id.
+const ID: &str = "ccpa";
 
 /// Build the CCPA template.
 pub(crate) fn template() -> Template {
-    Template {
-        id: "ccpa".into(),
-        name: "CCPA / CPRA personal information".into(),
-        version: Version::new(1, 0, 0),
-        effective_date: Date::constant(2020, 1, 1),
-        description: Some(
-            "Cal. Civ. Code §1798.140(v)(1): erase every enumerated personal information \
-             category."
-                .into(),
-        ),
-        policy: policy(),
-    }
+    Template::new(
+        ID,
+        "CCPA / CPRA personal information",
+        Version::new(1, 0, 0),
+        Date::constant(2020, 1, 1),
+        policy(),
+    )
+    .with_description(
+        "Cal. Civ. Code §1798.140(v)(1): erase every enumerated personal information \
+             category.",
+    )
 }
 
 fn scope() -> LabelScope {
@@ -166,22 +165,16 @@ fn scope() -> LabelScope {
 }
 
 fn policy() -> Policy {
-    Policy {
-        id: POLICY_ID,
-        name: "ccpa-personal-information".into(),
-        description: Some(
+    Policy::new(policy_id(ID), "ccpa-personal-information")
+        .with_description(
             "Erase every §1798.140(v)(1) personal-information entity by default. \
              Callers under a §1798.145 retention exception override the operator \
-             to Pseudonymize on the returned rule."
-                .into(),
-        ),
-        template: Some(origin("ccpa", Version::new(1, 0, 0))),
-        scopes: vec![scope()],
+             to Pseudonymize on the returned rule.",
+        )
+        .with_scopes(vec![scope()])
         // No rules: every label in scope gets the same treatment,
         // which is exactly what the fallback expresses.
-        fallback: Some(ModalityRedactions::textual(TextRedaction::Remove)),
-        ..Policy::default()
-    }
+        .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove))
 }
 
 #[cfg(test)]

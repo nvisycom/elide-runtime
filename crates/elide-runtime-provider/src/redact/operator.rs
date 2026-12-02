@@ -9,7 +9,7 @@
 //!
 //! [`text`]: self::text
 //! [`compile_and_attach`]: self::text::compile_and_attach
-//! [`Target::attach_with`]: super::target::Target::attach_with
+//! [`Target::attach_with`]: super::dispatch::Target::attach_with
 //! [`TextRedaction`]: elide_runtime_governance::redaction::TextRedaction
 
 pub(super) mod audio;

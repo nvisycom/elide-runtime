@@ -23,7 +23,7 @@ use super::text::TextRedaction;
 
 /// Operator spec a `redact` tabular rule carries.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TabularRedaction {
     /// Run a text-modality operator on the matched cell's
     /// content. Cells are `TextBacked` in elide, so any
@@ -35,8 +35,10 @@ pub enum TabularRedaction {
         spec: TextRedaction,
     },
     /// Drop the entire row a matched cell sits in.
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     DropRow,
     /// Drop the entire column a matched cell sits in (header
     /// included).
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     DropColumn,
 }

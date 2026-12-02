@@ -1,127 +1,14 @@
-//! Building a [`Deployment`] in code, and expanding `${VAR}`
-//! references in a configuration document.
+//! Building a [`Deployment`] in code.
 
+use elide::Result;
+use elide::primitive::LanguageTag;
 use hipstr::HipStr;
 
+use crate::Deployment;
 use crate::component::{
     Availability, Component, Enrichers, LlmBackend, NerBackend, OcrBackend, Recognizers, SttBackend,
 };
 use crate::feature::{Lingua, RateLimit};
-use crate::{Deployment, Error, ErrorKind, Result};
-
-/// Expand `${VAR}` references in `source`, resolving each through
-/// `lookup`.
-///
-/// Textual, deliberately: it runs before parsing, so a variable can
-/// hold any scalar a configuration document accepts rather than
-/// only a string field's contents. The expansion is not recursive —
-/// a value containing `${...}` is left alone — so a credential that
-/// happens to look like a reference cannot cause a second lookup.
-///
-/// Running before the parse has one consequence worth knowing: the
-/// whole document is text at that point, comments included, so a
-/// reference written in a comment is expanded like any other and
-/// fails the load if it is unset. Escape it as `$${VAR}` to write
-/// one for illustration.
-///
-/// A missing variable is an error, never an empty string. A
-/// credential that silently became `""` would be sent to the
-/// backend as a credential, and the failure would surface as an
-/// authentication error far from its cause.
-///
-/// `$${VAR}` is an escaped literal `${VAR}`, for the rare document
-/// that needs the text itself.
-///
-/// # Errors
-///
-/// Returns [`MissingVariable`](ErrorKind::MissingVariable) for a
-/// reference `lookup` cannot resolve, and
-/// [`Invalid`](ErrorKind::Invalid) for an unterminated `${`.
-pub(crate) fn interpolate(
-    source: &str,
-    mut lookup: impl FnMut(&str) -> Option<String>,
-) -> Result<String> {
-    // The common case is a document with no references at all, and
-    // it should not pay for a rebuild.
-    if !source.contains("${") {
-        return Ok(source.to_owned());
-    }
-
-    let mut out = String::with_capacity(source.len());
-    let mut rest = source;
-
-    while let Some(at) = rest.find("${") {
-        // `$${VAR}` escapes: emit the literal `${VAR}` and resume
-        // after it, so the inner text is never looked up.
-        //
-        // Indexing `at - 1` by byte is safe: `$` is ASCII, and every
-        // UTF-8 continuation byte is >= 0x80, so a byte equal to
-        // `b'$'` is always a whole character. No multi-byte
-        // character ends in 0x24.
-        if at > 0 && rest.as_bytes()[at - 1] == b'$' {
-            out.push_str(&rest[..at - 1]);
-            // The search is bounded to this token, not the rest of
-            // the document. Unbounded, a `$${` with no closing brace
-            // of its own would consume up to the *next* reference's
-            // `}` and emit that reference verbatim — so a real
-            // `${VAR}` would silently become the literal seven
-            // characters instead of being looked up or reported.
-            let inner = &rest[at + 2..];
-            let Some(end) = inner.find('}') else {
-                return Err(unterminated(&rest[at..]));
-            };
-            // A `${` inside the braces means the token never closed:
-            // the `}` found belongs to something further on.
-            if inner[..end].contains("${") {
-                return Err(unterminated(&rest[at..]));
-            }
-            out.push_str(&rest[at..=at + 2 + end]);
-            rest = &inner[end + 1..];
-            continue;
-        }
-
-        out.push_str(&rest[..at]);
-        let after = &rest[at + 2..];
-        let Some(end) = after.find('}') else {
-            return Err(unterminated(&rest[at..]));
-        };
-        let key = &after[..end];
-
-        if key.is_empty() {
-            return Err(Error::new(
-                ErrorKind::Invalid,
-                "empty interpolation `${}`: name the variable to read, or escape the \
-text as `$${}`",
-            ));
-        }
-
-        let value = lookup(key).ok_or_else(|| {
-            Error::new(
-                ErrorKind::MissingVariable,
-                format!(
-                    "`${{{key}}}` is referenced but `{key}` is not set. Set it, or \
-remove the reference — an unset variable is never treated as \
-empty, since an empty credential would reach the backend as a \
-credential."
-                ),
-            )
-        })?;
-        out.push_str(&value);
-        rest = &after[end + 1..];
-    }
-
-    out.push_str(rest);
-    Ok(out)
-}
-
-/// An unterminated `${` at `at`, quoted back far enough to find.
-fn unterminated(at: &str) -> Error {
-    let shown: String = at.chars().take(24).collect();
-    Error::new(
-        ErrorKind::Invalid,
-        format!("unterminated interpolation starting at `{shown}`: expected a closing `}}`"),
-    )
-}
 
 /// Builds a [`Deployment`] in code.
 ///
@@ -137,6 +24,9 @@ pub struct DeploymentBuilder {
     recognizers: Recognizers,
     enrichers: Enrichers,
     availability: Availability,
+    /// Language candidates as given, parsed into tags by
+    /// [`build`](Self::build).
+    languages: Vec<String>,
 }
 
 impl DeploymentBuilder {
@@ -193,16 +83,15 @@ impl DeploymentBuilder {
         self
     }
 
-    /// Narrow language detection to `candidates`, as BCP-47 tags.
+    /// Narrow language detection to `candidates`, as BCP-47 tags,
+    /// checked by [`build`](Self::build).
     #[must_use]
     pub fn languages<I, S>(mut self, candidates: I) -> Self
     where
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
-        self.enrichers.lingua = Lingua {
-            candidates: candidates.into_iter().map(Into::into).collect(),
-        };
+        self.languages = candidates.into_iter().map(Into::into).collect();
         self
     }
 
@@ -216,8 +105,22 @@ impl DeploymentBuilder {
     ///
     /// # Errors
     ///
-    /// As [`Deployment::try_from_parts`].
-    pub fn build(self) -> Result<Deployment> {
+    /// As [`Deployment::try_from_parts`], and
+    /// [`Configuration`](elide::ErrorKind::Configuration) naming a
+    /// language candidate that is not a BCP-47 tag.
+    pub fn build(mut self) -> Result<Deployment> {
+        let candidates = self
+            .languages
+            .into_iter()
+            .map(|tag| {
+                LanguageTag::parse(tag.clone()).map_err(|err| {
+                    elide::Error::configuration(format!(
+                        "enrichers.lingua.candidates: `{tag}` is not a valid BCP-47 language tag: {err}"
+                    ))
+                })
+            })
+            .collect::<Result<_>>()?;
+        self.enrichers.lingua = Lingua { candidates };
         Deployment::try_from_parts(self.recognizers, self.enrichers, self.availability)
     }
 }

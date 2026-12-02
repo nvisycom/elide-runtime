@@ -1,4 +1,4 @@
-//! [`Engine`]: the stateless pipeline over [`elide`].
+//! [`Engine`]: stateless redaction over [`elide`].
 //!
 //! Its only long-lived state is a [`Provider`]: the deployment's
 //! configuration, already built. It owns the [`FormatRegistry`]
@@ -59,18 +59,17 @@ mod decode;
 mod hidden;
 mod report;
 
-use elide::codec::FormatRegistry;
 use elide_runtime_provider::Provider;
 
 pub use self::anonymize::AnonymizeRequest;
 use crate::audit::RegisteredComponents;
 
-/// Cheaply-cloneable pipeline adapter over [`elide`].
+/// Stateless redaction over [`elide`], cheap to clone.
 ///
 /// Wraps a [`Provider`] — the codec registry and the deployment's
 /// recognizer and enricher lineups — with the two verbs that run
 /// documents through it.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct Engine {
     provider: Provider,
 }
@@ -93,13 +92,9 @@ impl Engine {
         &self.provider
     }
 
-    /// The codec registry the engine decodes documents through.
-    pub fn formats(&self) -> &FormatRegistry {
-        self.provider.formats()
-    }
-
     /// Every recognizer and enricher this engine has registered,
     /// each lineup in configuration order.
+    #[must_use]
     pub fn components(&self) -> RegisteredComponents {
         let recognizers = self.provider.recognizers();
         let enrichers = self.provider.enrichers();

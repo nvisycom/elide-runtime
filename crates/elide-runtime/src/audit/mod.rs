@@ -36,12 +36,12 @@ use elide::audit::AuditHash;
 use elide::modality::Modality;
 use elide::report::{AppliedReport, Artifacts, Report};
 use elide_runtime_governance::recognition::Recognition;
-use elide_runtime_provider::{CodecParams, ComponentSelection, DocumentContext};
+use elide_runtime_provider::{CodecParams, DocumentContext};
 use schemars::JsonSchema;
 use serde::Serialize;
 use uuid::Uuid;
 
-pub use self::registered::{RegisteredComponents, RegisteredEnricher, RegisteredRecognizer};
+pub use self::registered::{RegisteredComponent, RegisteredComponents};
 use crate::Certificate;
 use crate::file::{Document, Sha256};
 
@@ -102,8 +102,8 @@ pub struct Anonymized {
 ///
 /// Wraps elide's [`Report`] with what anonymize replays and elide
 /// does not model: the recognition [`DocumentContext`] the entities
-/// were scored against, the vocabularies the request introduced, how
-/// the document decoded, and which recognizers it selected.
+/// were scored against, the vocabularies the request introduced, and
+/// how the document decoded.
 ///
 /// Reviewer edits are not here. They are the caller's own input,
 /// applied to the report before anonymize
@@ -155,9 +155,8 @@ pub struct Audit {
     /// What the caller asserted when this document was analyzed:
     /// languages, jurisdictions, document tags.
     ///
-    /// Carried back so [`Engine::anonymize`] compiles against the
-    /// same vocabulary analyze used, and re-decodes under the same
-    /// codec configuration, without the caller re-passing it.
+    /// Carried back so [`Engine::anonymize`] runs under the same
+    /// assertions analyze did, without the caller re-passing them.
     ///
     /// [`Engine::anonymize`]: crate::Engine::anonymize
     pub context: DocumentContext,
@@ -178,16 +177,6 @@ pub struct Audit {
     /// offsets below are stored against the first decode, and a
     /// differently-rendered second one would not line up.
     pub codec: CodecParams,
-    /// Which recognizers this request selected.
-    ///
-    /// Carried back for the same reason [`codec`] is. Anonymize
-    /// compiles its analyzers afresh, and a lineup narrower than
-    /// the one analyze detected with would leave an entity found
-    /// and then silently not redacted.
-    ///
-    /// [`codec`]: Audit::codec
-    #[serde(default, skip_serializing_if = "ComponentSelection::is_empty")]
-    pub selection: ComponentSelection,
 }
 
 impl Audit {
@@ -199,9 +188,9 @@ impl Audit {
     /// it is read back. Keep it where the audit's carrier
     /// cannot change it: on the side that wrote the audit, in a
     /// write-once store, or signed with a key the deployment holds.
-    /// The source digest, context, vocabularies, decode settings,
-    /// and component selection are covered as well as the report,
-    /// since anonymize acts on each.
+    /// The source digest, context, vocabularies and decode settings
+    /// are covered as well as the report, since anonymize acts on
+    /// each.
     ///
     /// Changes when the report does, so take it again after
     /// applying a review.
@@ -213,7 +202,6 @@ impl Audit {
             json(&self.context),
             json(&self.recognition),
             json(&self.codec),
-            json(&self.selection),
         ])
     }
 
@@ -275,22 +263,6 @@ impl Audit {
                 modality: M::NAME,
                 label: e.label().as_str().to_owned(),
             })
-    }
-
-    /// Whether the entity `id` will be left alone.
-    ///
-    /// Reads the entity's own trail, so an applied suppression
-    /// still reports as suppressed after a round trip.
-    ///
-    /// Pending edits are not consulted: they are a separate input
-    /// the caller holds, and whether one *would* suppress this
-    /// entity is that set's question rather than the audit's.
-    #[must_use]
-    pub fn is_suppressed<M: Modality>(&self, id: Uuid) -> bool {
-        self.report
-            .parts()
-            .entity::<M>(id)
-            .is_some_and(elide::entity::Entity::is_suppressed)
     }
 }
 

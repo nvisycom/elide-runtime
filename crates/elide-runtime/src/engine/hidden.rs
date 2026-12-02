@@ -11,6 +11,7 @@ use std::sync::Arc;
 use elide::Result;
 use elide::entity::LabelCatalog;
 use elide::report::Report;
+use elide_runtime_governance::compile_catalog;
 use elide_runtime_governance::policy::Policy;
 use elide_runtime_review::{HiddenContentPlan, HiddenItem};
 use uuid::Uuid;
@@ -40,7 +41,7 @@ impl Engine {
     /// Returns [`Configuration`](elide::ErrorKind::Configuration) if
     /// `policies` cannot compile a catalog, as analyze would.
     pub fn hidden_content(&self, audit: &Audit, policies: &[Policy]) -> Result<Vec<HiddenItem>> {
-        let catalog = elide_runtime_provider::catalog(policies, &audit.recognition)?;
+        let catalog = compile_catalog(policies, &audit.recognition)?;
         Ok(HiddenContentPlan::new(&audit.report, &catalog).into_items())
     }
 }

@@ -323,22 +323,18 @@ async fn cross_policy_group_reference_fails_the_request() {
 #[tokio::test]
 async fn duplicate_scope_names_fail_the_request() {
     let engine = engine();
-    let policy = Policy {
-        id: Uuid::now_v7(),
-        name: "ambiguous".into(),
-        scopes: vec![
+    let policy = Policy::new(Uuid::now_v7(), "ambiguous")
+        .with_scopes(vec![
             LabelScope::new("contact", vec![LabelRef::new("email_address")]),
             LabelScope::new("contact", vec![LabelRef::new("phone_number")]),
-        ],
-        rules: vec![rule(
+        ])
+        .with_rules(vec![rule(
             "erase-contact",
             Predicate::LabelInScope {
                 scope: "contact".to_owned(),
             },
             remove(),
-        )],
-        ..Policy::default()
-    };
+        )]);
 
     let err = expect_err!(
         engine
@@ -369,15 +365,12 @@ async fn fallback_carries_the_scope_attribution() {
         Attribution::cited("CCPA", "Cal. Civ. Code §1798.140(v)(1)")
             .with_rationale("personal information"),
     );
-    let policy = removing(Policy {
-        id: Uuid::now_v7(),
-        name: "sweep-everything".into(),
-        scopes: vec![
+    let policy = removing(
+        Policy::new(Uuid::now_v7(), "sweep-everything").with_scopes(vec![
             LabelScope::new("pi", vec![LabelRef::new("email_address")])
                 .with_attribution(cited.clone()),
-        ],
-        ..Policy::default()
-    });
+        ]),
+    );
 
     let anonymized = redact(&engine, sample(), std::slice::from_ref(&policy), REDACTOR).await;
 
@@ -395,10 +388,7 @@ async fn fallback_carries_the_scope_attribution() {
 #[tokio::test]
 async fn mixed_scope_attribution_does_not_borrow_a_citation() {
     let engine = engine();
-    let policy = removing(Policy {
-        id: Uuid::now_v7(),
-        name: "half-cited".into(),
-        scopes: vec![
+    let policy = removing(Policy::new(Uuid::now_v7(), "half-cited").with_scopes(vec![
             LabelScope::new("cited", vec![LabelRef::new("email_address")]).with_attribution(
                 Attribution::from(
                     Attribution::cited("CCPA", "Cal. Civ. Code §1798.140(v)(1)")
@@ -408,9 +398,7 @@ async fn mixed_scope_attribution_does_not_borrow_a_citation() {
             // No attribution: `phone_number` answers to nothing the
             // policy declared.
             LabelScope::new("uncited", vec![LabelRef::new("phone_number")]),
-        ],
-        ..Policy::default()
-    });
+        ]));
 
     let anonymized = redact(&engine, sample(), std::slice::from_ref(&policy), REDACTOR).await;
 
@@ -463,11 +451,7 @@ async fn a_policy_with_no_scopes_or_no_operators_is_fine() {
     let engine = engine();
     let detects = scoped("detects", "contact", &["email_address"]);
 
-    let no_scopes = removing(Policy {
-        id: Uuid::now_v7(),
-        name: "no-scopes".into(),
-        ..Policy::default()
-    });
+    let no_scopes = removing(Policy::new(Uuid::now_v7(), "no-scopes"));
     engine
         .analyze(
             sample(),

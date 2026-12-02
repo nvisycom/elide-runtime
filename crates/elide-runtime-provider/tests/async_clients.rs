@@ -21,15 +21,10 @@ use elide_runtime_provider::{
 /// A policy naming one label, so compilation reaches the enricher
 /// wiring rather than stopping at "nothing to detect".
 fn a_policy() -> Policy {
-    Policy {
-        id: uuid::Uuid::now_v7(),
-        name: "detect-email".into(),
-        scopes: vec![LabelScope::new(
-            "contact",
-            vec![LabelRef::new("email_address")],
-        )],
-        ..Policy::default()
-    }
+    Policy::new(uuid::Uuid::now_v7(), "detect-email").with_scopes(vec![LabelScope::new(
+        "contact",
+        vec![LabelRef::new("email_address")],
+    )])
 }
 
 /// A deployment naming Document AI.
@@ -59,12 +54,13 @@ fn the_sync_constructor_refuses_rather_than_skipping() {
     let provider = Provider::new(deployment());
 
     let result = provider.analyze_orchestrator(
-        &Pass {
-            policies: &[a_policy()],
-            context: &DocumentContext::default(),
-            recognition: &[],
-            correlation_id: uuid::Uuid::now_v7(),
-        },
+        &Pass::new(
+            &[a_policy()],
+            &DocumentContext::default(),
+            &[],
+            uuid::Uuid::now_v7(),
+        )
+        .expect("the pass compiles"),
         &ComponentSelection::new(),
     );
     let err = elide_runtime_core::expect_err!(
@@ -81,51 +77,5 @@ fn the_sync_constructor_refuses_rather_than_skipping() {
     assert!(
         message.contains("try_new"),
         "and say how to fix it: {message}",
-    );
-}
-
-/// Two Document AI components sharing a name are refused before a
-/// client is ever built.
-///
-/// Now caught by `Deployment::try_from_parts`, since a deployment
-/// cannot hold a duplicated lineup name at all. The client cache
-/// keeps its own check regardless — it is a map keyed by component
-/// name, and silently overwriting would run OCR against the
-/// *other* component's processor (different model version, region,
-/// possibly trust boundary) with no error anywhere. That check is
-/// unreachable while this constructor is the only way in, which is
-/// the right shape: defence where the invariant is relied upon,
-/// enforcement where the value is made.
-#[test]
-fn duplicate_names_cannot_reach_the_client_cache() {
-    let one = |processor: &str| {
-        Component::new(
-            "gcp-ocr",
-            OcrBackend::GoogleDocumentAi {
-                processor: processor.to_owned(),
-                endpoint: None,
-            },
-        )
-    };
-
-    let result = Deployment::try_from_parts(
-        Recognizers::default(),
-        Enrichers {
-            ocr: vec![
-                one("projects/p/locations/eu/processors/first"),
-                one("projects/p/locations/us/processors/second"),
-            ],
-            ..Enrichers::default()
-        },
-        Availability::All,
-    );
-
-    let err = elide_runtime_core::expect_err!(
-        result,
-        "two components named `gcp-ocr` must be refused, not collapsed"
-    );
-    assert!(
-        err.message().contains("gcp-ocr"),
-        "the message must name the collision: {err}",
     );
 }

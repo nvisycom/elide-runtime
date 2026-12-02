@@ -93,9 +93,11 @@ async fn decode_configured(
     bytes: Bytes,
     extension: &str,
     codec: CodecParams,
-) -> std::result::Result<CodecDocument, Error> {
-    // Unused when no format with a configurable default is built.
-    #[allow(unused_mut)]
+) -> Result<CodecDocument> {
+    #[cfg_attr(
+        not(any(feature = "codec-pdf-render", feature = "codec-csv")),
+        expect(unused_mut, reason = "only a configurable format replaces one")
+    )]
     let mut registry = FormatRegistry::with_builtin();
 
     // A raster mode other than `Auto` cannot be honoured without

@@ -3,7 +3,7 @@ use elide_runtime_governance::policy::{LabelScope, Policy};
 use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
 use semver::Version;
 
-use super::super::{cited, derived_id, origin};
+use super::super::{cited, policy_id};
 use super::{EFFECTIVE_DATE, HipaaAccountNumbers, Template, template_id};
 
 /// Name of the scope the Limited Data Set declares.
@@ -77,36 +77,32 @@ fn labels(accounts: HipaaAccountNumbers) -> Vec<LabelRef> {
 }
 
 pub(super) fn limited_data_set_template(accounts: HipaaAccountNumbers) -> Template {
-    Template {
-        id: template_id(LDS_ID, accounts).into(),
-        name: "HIPAA §164.514(e)(2) Limited Data Set".into(),
-        version: Version::new(1, 0, 0),
-        effective_date: EFFECTIVE_DATE,
-        description: Some(
-            "Remove the sixteen identifier categories §164.514(e)(2) enumerates. \
-             Requires a Data Use Agreement out-of-band."
-                .into(),
-        ),
-        policy: limited_data_set_policy(accounts),
-    }
+    Template::new(
+        template_id(LDS_ID, accounts),
+        "HIPAA §164.514(e)(2) Limited Data Set",
+        Version::new(1, 0, 0),
+        EFFECTIVE_DATE,
+        limited_data_set_policy(accounts),
+    )
+    .with_description(
+        "Remove the sixteen identifier categories §164.514(e)(2) enumerates. \
+             Requires a Data Use Agreement out-of-band.",
+    )
 }
 
 fn limited_data_set_policy(accounts: HipaaAccountNumbers) -> Policy {
-    Policy {
-        id: derived_id(&format!("{}:policy", template_id(LDS_ID, accounts))),
-        name: "hipaa-limited-data-set".into(),
-        description: Some(
-            "HIPAA Limited Data Set. Sixteen identifier categories erase; dates, \
-             ages, town/city, state, and ZIP survive verbatim."
-                .into(),
-        ),
-        template: Some(origin("hipaa_deid_limited_data_set", Version::new(1, 0, 0))),
-        scopes: vec![lds_scope(accounts)],
-        // No rules: every §164.514(e)(2) identifier gets the same
-        // treatment, which is what the fallback expresses.
-        fallback: Some(ModalityRedactions::textual(TextRedaction::Remove)),
-        ..Policy::default()
-    }
+    Policy::new(
+        policy_id(&template_id(LDS_ID, accounts)),
+        "hipaa-limited-data-set",
+    )
+    .with_description(
+        "HIPAA Limited Data Set. Sixteen identifier categories erase; dates, \
+             ages, town/city, state, and ZIP survive verbatim.",
+    )
+    .with_scopes(vec![lds_scope(accounts)])
+    // No rules: every §164.514(e)(2) identifier gets the same
+    // treatment, which is what the fallback expresses.
+    .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove))
 }
 
 fn lds_scope(accounts: HipaaAccountNumbers) -> LabelScope {

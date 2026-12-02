@@ -49,6 +49,9 @@ rustdoc-args = ["--cfg", "docsrs"]
 # Elide
 elide = { workspace = true, features = ["schema", "llm", "llm-rig"] }
 
+# Elide Runtime
+elide-runtime-core = { workspace = true, features = [] }
+
 # Serialization
 serde = { workspace = true, features = ["derive"] }
 schemars = { workspace = true, features = ["uuid1"] }

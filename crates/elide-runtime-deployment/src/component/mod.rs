@@ -31,9 +31,7 @@ use hipstr::HipStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub use self::availability::{
-    Availability, ComponentKeys, ComponentSelection, ResolvedComponents, Resolver,
-};
+pub use self::availability::{Availability, ComponentKeys, ComponentSelection, Resolver};
 pub use self::backend::{AttachTo, LlmBackend, LlmSource, NerBackend, OcrBackend, SttBackend};
 pub use self::enrichers::Enrichers;
 pub use self::recognizers::Recognizers;
@@ -154,9 +152,9 @@ impl<B> Component<B> {
     ///
     /// # Errors
     ///
-    /// Returns [`Invalid`](crate::ErrorKind::Invalid) if the rate
+    /// Returns [`Configuration`](elide::ErrorKind::Configuration) if the rate
     /// limit would never admit a call.
-    pub fn validate(&self) -> crate::Result<()> {
+    pub fn validate(&self) -> elide::Result<()> {
         if let Some(rate_limit) = &self.rate_limit {
             rate_limit.validate(self.name.as_str())?;
         }

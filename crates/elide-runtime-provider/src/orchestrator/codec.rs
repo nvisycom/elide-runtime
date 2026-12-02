@@ -7,7 +7,7 @@
 //! against the first decode, and a differently-rendered second one
 //! would not line up.
 //!
-//! [`DocumentContext`]: elide_runtime_core::context::DocumentContext
+//! [`DocumentContext`]: elide_runtime_core::DocumentContext
 
 use elide_pdf::primitive::RasterMode;
 use schemars::JsonSchema;
@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 /// opinion passes [`CodecParams::default`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct CodecParams {
     /// How container formats carrying both a text layer and page
     /// images treat OCR.
@@ -95,9 +95,6 @@ impl CodecParams {
     /// share the prebuilt registry or has to rebuild one.
     #[must_use]
     pub fn uses_default_formats(&self) -> bool {
-        let default = Self::default();
-        self.raster_mode == default.raster_mode
-            && self.csv_has_headers == default.csv_has_headers
-            && self.csv_delimiter == default.csv_delimiter
+        *self == Self::default()
     }
 }

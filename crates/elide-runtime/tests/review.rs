@@ -556,7 +556,6 @@ async fn unhandled_reaches_into_container_parts() {
         source: Sha256::of(SAMPLE),
         context: DocumentContext::default(),
         codec: CodecParams::default(),
-        selection: Default::default(),
     };
 
     let unhandled = audit.unhandled();

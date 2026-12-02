@@ -25,6 +25,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 elide = { workspace = true, features = ["operator-datetime", "operator-sha2"] }
 
 # Elide Runtime
+elide-runtime-core = { workspace = true, features = [] }
 elide-runtime-governance = { workspace = true }
 
 # Serialization
@@ -35,7 +36,7 @@ schemars = { workspace = true, features = [] }
 hipstr = { workspace = true, features = ["serde"] }
 jiff = { workspace = true, features = ["serde"] }
 semver = { workspace = true, features = ["serde"] }
-uuid = { workspace = true, features = ["v5", "v7"] }
+uuid = { workspace = true, features = ["v5"] }
 
 [dev-dependencies]
 # Serialization

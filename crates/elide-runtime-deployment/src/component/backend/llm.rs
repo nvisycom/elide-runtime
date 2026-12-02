@@ -44,7 +44,7 @@ use crate::component::Backend;
 // it catches a misspelled backend key -- `zero_retenton` for
 // `zero_retention` -- which would otherwise be dropped, leaving a
 // deployment believing it asked for something it did not.
-#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum LlmSource {
     /// OpenAI GPT provider.
     OpenAi(AuthenticatedProvider),
@@ -57,6 +57,7 @@ pub enum LlmSource {
     /// No-op source; emits no entities. Test-only.
     #[cfg(feature = "mocks")]
     #[cfg_attr(docsrs, doc(cfg(feature = "mocks")))]
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Mock,
 }
 

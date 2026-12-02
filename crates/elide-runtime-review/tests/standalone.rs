@@ -63,9 +63,9 @@ fn edits_deserialize_from_a_request_body() {
     // The shape an HTTP layer receives, with no engine in scope.
     let body = r#"{
         "text": [
-            {"op": "suppress", "id": "01958ccd-0000-7000-8000-000000000001",
+            {"kind": "suppress", "id": "01958ccd-0000-7000-8000-000000000001",
              "reason": "false positive"},
-            {"op": "add", "label": "phone_number",
+            {"kind": "add", "label": "phone_number",
              "location": {
                  "kind": "source",
                  "refs": [{"range": {"start": 200, "end": 215},
@@ -507,20 +507,4 @@ fn an_add_naming_no_part_needs_its_medium_in_the_document() {
         ),
         "{err}"
     );
-}
-
-#[test]
-fn hidden_items_are_indexed_in_part_order() {
-    // The report keeps its parts unordered; the index must not.
-    let parts = ["b.xml", "a.xml", "c.xml", "a.xml/nested"];
-    let mut report = Report::new();
-    for part in parts {
-        let id = PartId::from_segments(part.split('/').map(str::to_owned));
-        report = report.insert_part::<Text>(id, Vec::new());
-    }
-    let ordered: Vec<String> = elide_runtime_review::sorted_part_ids(report.parts())
-        .into_iter()
-        .map(|id| id.segments().collect::<Vec<_>>().join("/"))
-        .collect();
-    assert_eq!(ordered, ["a.xml", "a.xml/nested", "b.xml", "c.xml"]);
 }

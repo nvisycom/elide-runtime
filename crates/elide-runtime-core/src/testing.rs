@@ -43,16 +43,14 @@ macro_rules! expect_err {
 /// ```
 #[macro_export]
 macro_rules! assert_err {
-    ($result:expr, $kind:expr, $needle:expr $(,)?) => {
-        $crate::assert_err!(
+    ($result:expr, $kind:expr, $needle:expr $(,)?) => {{
+        let (kind, needle) = ($kind, $needle);
+        let err = $crate::expect_err!(
             $result,
-            $kind,
-            $needle,
-            "expected a {:?} error saying {:?}, got a value",
-            $kind,
-            $needle,
-        )
-    };
+            "expected a {kind:?} error saying {needle:?}, got a value",
+        );
+        $crate::testing::assert_error(&err, kind, needle);
+    }};
     ($result:expr, $kind:expr, $needle:expr, $($why:tt)+) => {{
         let err = $crate::expect_err!($result, $($why)+);
         $crate::testing::assert_error(&err, $kind, $needle);

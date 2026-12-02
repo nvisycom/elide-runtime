@@ -47,7 +47,7 @@ use uuid::Uuid;
 /// engine mints one when the edit is applied, so a client cannot
 /// collide with a real detection or shadow an existing entity.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "op", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 #[serde(bound = "M::Redaction: Serialize + for<'a> Deserialize<'a>, \
                   M::Location: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "M: JsonSchema, M::Redaction: JsonSchema, M::Location: JsonSchema")]
@@ -72,6 +72,7 @@ pub enum Edit<M: RedactableModality> {
 /// engine mints one when the edit is applied, so a client cannot
 /// collide with a real detection or shadow an existing entity.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 #[serde(bound = "M::Location: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "M: JsonSchema, M::Location: JsonSchema")]
 #[schemars(rename = "{M}Add")]
@@ -132,6 +133,7 @@ pub struct Add<M: RedactableModality> {
 /// leaves the entity alone, exactly as if it had been detected that
 /// way — which is why it is auditable rather than a mutable field.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 #[serde(bound = "M::Location: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "M: JsonSchema, M::Location: JsonSchema")]
 #[schemars(rename = "{M}Retag")]
@@ -156,6 +158,7 @@ pub struct Retag<M: RedactableModality> {
 /// it. Recorded as a `Manual` event, so *who* decided and *why* is
 /// auditable rather than the detection silently disappearing.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Suppress {
     /// The entity to leave alone.
     pub id: Uuid,
@@ -251,5 +254,40 @@ impl<M: RedactableModality> Edit<M> {
             // no midpoint exists.
             _ => false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use elide::modality::text::Text;
+    use serde_json::json;
+
+    use super::Edit;
+
+    /// The error `value` fails to parse as a text edit with.
+    fn refused(value: serde_json::Value) -> String {
+        serde_json::from_value::<Edit<Text>>(value)
+            .expect_err("an unknown field must be refused")
+            .to_string()
+    }
+
+    #[test]
+    fn an_edit_is_tagged_by_kind() {
+        let id = uuid::Uuid::now_v7();
+        let edit: Edit<Text> =
+            serde_json::from_value(json!({ "kind": "suppress", "id": id })).expect("parses");
+        assert_eq!(edit.target(), Some(id));
+    }
+
+    #[test]
+    fn a_misspelled_field_is_refused_not_ignored() {
+        // Ignored, a retag carrying only a misspelled label would
+        // parse as a retag that changes nothing.
+        let id = uuid::Uuid::now_v7();
+        assert!(
+            refused(json!({ "kind": "retag", "id": id, "lable": "email_address" }))
+                .contains("lable")
+        );
+        assert!(refused(json!({ "kind": "suppress", "id": id, "reasn": "x" })).contains("reasn"));
     }
 }

@@ -58,9 +58,8 @@ use jiff::civil::Date;
 use schemars::JsonSchema;
 use semver::Version;
 use serde::{Deserialize, Serialize};
-use uuid::{Uuid, uuid};
 
-use super::{Template, cited, origin};
+use super::{Template, cited, policy_id};
 
 /// Which PCI DSS subsection this template addresses.
 ///
@@ -73,7 +72,7 @@ use super::{Template, cited, origin};
 ///   posture: erase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "part", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PciDssPart {
     /// §3.5.1 PAN render posture.
     PanRender {
@@ -82,6 +81,7 @@ pub enum PciDssPart {
         render: PciPanRender,
     },
     /// §3.3.1 Sensitive Authentication Data erasure.
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     SavErase,
 }
 
@@ -133,6 +133,24 @@ pub enum PciPanRender {
     HmacSha512,
 }
 
+impl PciPanRender {
+    /// Every shipped §3.5.1 render posture.
+    pub const ALL: &[Self] = &[
+        Self::Truncate,
+        Self::TruncateLastFour,
+        Self::HmacSha256,
+        Self::HmacSha512,
+    ];
+
+    /// Compile-time proof that [`ALL`](Self::ALL) lists every
+    /// variant. Never called.
+    const fn _exhaustive(self) {
+        match self {
+            Self::Truncate | Self::TruncateLastFour | Self::HmacSha256 | Self::HmacSha512 => {}
+        }
+    }
+}
+
 /// The elide-builtin label PCI PAN templates dispatch on.
 const PAN_LABEL: LabelRef = LabelRef::from_static("payment_card");
 
@@ -156,11 +174,8 @@ const V4_EFFECTIVE_DATE: Date = Date::constant(2022, 3, 31);
 /// the HMAC render variants.
 const KEYED_HASH_EFFECTIVE_DATE: Date = Date::constant(2025, 3, 31);
 
-const TRUNCATE_POLICY_ID: Uuid = uuid!("01958ccd-0000-7000-8000-000000000001");
-const HMAC_SHA256_POLICY_ID: Uuid = uuid!("01958ccd-0000-7000-8000-000000000003");
-const TRUNCATE_LAST_FOUR_POLICY_ID: Uuid = uuid!("01958ccd-0000-7000-8000-000000000005");
-const HMAC_SHA512_POLICY_ID: Uuid = uuid!("01958ccd-0000-7000-8000-000000000007");
-const SAV_POLICY_ID: Uuid = uuid!("01958ccd-0000-7000-8000-000000000009");
+/// The §3.3.1 SAV template's id.
+const SAV_ID: &str = "pci_dss_sav_erase";
 
 /// Per-render specification collapsed into the shape [`template`]
 /// uses to fill in the shared shell.
@@ -168,7 +183,6 @@ struct RenderSpec {
     id: &'static str,
     name: &'static str,
     description: &'static str,
-    policy_id: Uuid,
     policy_name: &'static str,
     policy_description: &'static str,
     /// The scope this variant declares, carrying the provision that
@@ -197,25 +211,20 @@ fn pan_template(render: PciPanRender) -> Template {
         PciPanRender::HmacSha256 | PciPanRender::HmacSha512 => KEYED_HASH_EFFECTIVE_DATE,
         PciPanRender::Truncate | PciPanRender::TruncateLastFour => V4_EFFECTIVE_DATE,
     };
-    Template {
-        id: spec.id.into(),
-        name: spec.name.into(),
-        version: Version::new(1, 0, 0),
+    Template::new(
+        spec.id,
+        spec.name,
+        Version::new(1, 0, 0),
         effective_date,
-        description: Some(spec.description.into()),
-        policy: Policy {
-            id: spec.policy_id,
-            name: spec.policy_name.into(),
-            description: Some(spec.policy_description.into()),
-            template: Some(origin(spec.id, Version::new(1, 0, 0))),
-            scopes: vec![spec.scope],
+        Policy::new(policy_id(spec.id), spec.policy_name)
+            .with_description(spec.policy_description)
+            .with_scopes(vec![spec.scope])
             // No rules: the scope is one label and the whole point
             // of the variant is what happens to it, so the fallback
             // carries the action and inherits the scope's citation.
-            fallback: Some(ModalityRedactions::textual(spec.action)),
-            ..Policy::default()
-        },
-    }
+            .with_fallback(ModalityRedactions::text_and_cells(spec.action)),
+    )
+    .with_description(spec.description)
 }
 
 /// A PAN scope named `name`, citing the provision that makes this
@@ -237,7 +246,6 @@ fn spec(render: PciPanRender) -> RenderSpec {
             name: "PCI DSS §3.5.1 PAN: truncate",
             description: "Render stored PAN unreadable via truncation, keeping the first six \
                           (BIN) and last four digits.",
-            policy_id: TRUNCATE_POLICY_ID,
             policy_name: "pci-dss-pan-truncate",
             policy_description: "Truncate stored PAN to the first six digits and last four, \
                                  dropping the middle. Keeps BIN and last-four for downstream \
@@ -260,7 +268,6 @@ fn spec(render: PciPanRender) -> RenderSpec {
             description: "Render stored PAN unreadable via truncation to the last four digits \
                           only. The conservative posture where a hashed copy of the same PAN \
                           also exists in the environment.",
-            policy_id: TRUNCATE_LAST_FOUR_POLICY_ID,
             policy_name: "pci-dss-pan-truncate-last-four",
             policy_description: "Truncate stored PAN to the last four digits, dropping BIN and \
                                  middle. PCI DSS §3.5.1 requires controls preventing hashed and \
@@ -283,7 +290,6 @@ fn spec(render: PciPanRender) -> RenderSpec {
             name: "PCI DSS §3.5.1 PAN: HMAC-SHA-256",
             description: "Render stored PAN unreadable via a keyed HMAC-SHA-256 digest. Requires \
                           a key supplied with each anonymize call.",
-            policy_id: HMAC_SHA256_POLICY_ID,
             policy_name: "pci-dss-pan-hmac-sha256",
             policy_description: HMAC_POLICY_DESCRIPTION,
             scope: pan_scope(
@@ -301,7 +307,6 @@ fn spec(render: PciPanRender) -> RenderSpec {
             name: "PCI DSS §3.5.1 PAN: HMAC-SHA-512",
             description: "Render stored PAN unreadable via a keyed HMAC-SHA-512 digest. Requires \
                           a key supplied with each anonymize call.",
-            policy_id: HMAC_SHA512_POLICY_ID,
             policy_name: "pci-dss-pan-hmac-sha512",
             policy_description: HMAC_POLICY_DESCRIPTION,
             scope: pan_scope(
@@ -328,29 +333,19 @@ const HMAC_POLICY_DESCRIPTION: &str = "Replace stored PAN with a keyed HMAC dige
 /// (`card_security_code`), magnetic-stripe / chip track data
 /// (`card_track_data`), and PIN blocks (`pin_block`).
 fn sav_template() -> Template {
-    Template {
-        id: "pci_dss_sav_erase".into(),
-        name: "PCI DSS §3.3.1 SAV: erase".into(),
-        version: Version::new(1, 0, 0),
-        effective_date: V4_EFFECTIVE_DATE,
-        description: Some(
-            "Erase Sensitive Authentication Data (CVV/CVC, track data, PIN blocks). \
-             §3.3.1 prohibits storing SAV after authorization: the correct posture is \
-             erasure, not render-unreadable."
-                .into(),
-        ),
-        policy: Policy {
-            id: SAV_POLICY_ID,
-            name: "pci-dss-sav-erase".into(),
-            template: Some(origin("pci_dss_sav_erase", Version::new(1, 0, 0))),
-            description: Some(
+    Template::new(
+        SAV_ID,
+        "PCI DSS §3.3.1 SAV: erase",
+        Version::new(1, 0, 0),
+        V4_EFFECTIVE_DATE,
+        Policy::new(policy_id(SAV_ID), "pci-dss-sav-erase")
+            .with_description(
                 "Erase every SAV entity: CVV/CVC, magnetic-stripe/chip track data, \
                  and PIN blocks. PCI DSS §3.3.1 forbids SAV storage after \
                  authorization completes; unlike PAN, SAV has no render-unreadable \
-                 posture: it must be erased."
-                    .into(),
-            ),
-            scopes: vec![
+                 posture: it must be erased.",
+            )
+            .with_scopes(vec![
                 LabelScope::new("pci_sav", SAV_LABELS.to_vec())
                     .with_description(
                         "Sensitive authentication data: CVV/CVC, magnetic-stripe and \
@@ -362,15 +357,18 @@ fn sav_template() -> Template {
                         "sensitive authentication data must not be retained after \
                          authorization completes",
                     )),
-            ],
+            ])
             // No rules: §3.3.1 admits one posture for every SAV
             // category, so the fallback expresses it and inherits
             // the scope's citation. Unlike §3.5.1, there is no
             // render choice to cite per-variant.
-            fallback: Some(ModalityRedactions::textual(TextRedaction::Remove)),
-            ..Policy::default()
-        },
-    }
+            .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove)),
+    )
+    .with_description(
+        "Erase Sensitive Authentication Data (CVV/CVC, track data, PIN blocks). \
+             §3.3.1 prohibits storing SAV after authorization: the correct posture is \
+             erasure, not render-unreadable.",
+    )
 }
 
 #[cfg(test)]
@@ -378,13 +376,6 @@ mod tests {
     use elide::redaction::Attribution;
 
     use super::*;
-
-    const ALL: &[PciPanRender] = &[
-        PciPanRender::Truncate,
-        PciPanRender::TruncateLastFour,
-        PciPanRender::HmacSha256,
-        PciPanRender::HmacSha512,
-    ];
 
     #[test]
     fn only_keyed_hash_variants_carry_the_future_dated_effective_date() {
@@ -394,7 +385,7 @@ mod tests {
         // 2025-03-31; truncation and the §3.3.1 SAV prohibition are
         // not, so stamping them with 2025 would imply no obligation
         // existed before then.
-        for render in ALL {
+        for render in PciPanRender::ALL {
             let want = match render {
                 PciPanRender::HmacSha256 | PciPanRender::HmacSha512 => KEYED_HASH_EFFECTIVE_DATE,
                 PciPanRender::Truncate | PciPanRender::TruncateLastFour => V4_EFFECTIVE_DATE,
@@ -410,7 +401,7 @@ mod tests {
 
     #[test]
     fn every_render_targets_payment_card_label() {
-        for render in ALL {
+        for render in PciPanRender::ALL {
             let t = pan_template(*render);
             assert_eq!(t.policy.scopes.len(), 1, "{render:?} declares one scope");
             assert_eq!(t.policy.scopes[0].labels, vec![PAN_LABEL.clone()]);
@@ -422,7 +413,7 @@ mod tests {
         // Truncation is permitted by §3.5.1; a keyed hash is what
         // §3.5.1.1 mandates. The citation rides on each variant's
         // own scope, so the fallback inherits the right one.
-        for render in ALL {
+        for render in PciPanRender::ALL {
             let want = match render {
                 PciPanRender::HmacSha256 | PciPanRender::HmacSha512 => "§3.5.1.1",
                 PciPanRender::Truncate | PciPanRender::TruncateLastFour => "§3.5.1",
@@ -442,7 +433,7 @@ mod tests {
     fn every_render_carries_its_own_operator() {
         // One assertion per variant, so a mis-wired spec cannot hide
         // behind a sibling that happens to be checked.
-        for render in ALL {
+        for render in PciPanRender::ALL {
             let fallback = pan_template(*render)
                 .policy
                 .fallback
@@ -503,7 +494,7 @@ mod tests {
         // so any collision silently drops one.
         let mut ids = std::collections::HashSet::new();
         let mut policy_ids = std::collections::HashSet::new();
-        for render in ALL {
+        for render in PciPanRender::ALL {
             let t = pan_template(*render);
             assert!(
                 ids.insert(t.id.clone()),
@@ -520,7 +511,7 @@ mod tests {
 
     #[test]
     fn template_ids_are_stable_across_calls() {
-        for render in ALL {
+        for render in PciPanRender::ALL {
             let a = pan_template(*render);
             let b = pan_template(*render);
             assert_eq!(a.id, b.id);
@@ -562,7 +553,7 @@ mod tests {
         // template id or policy id: different regulatory subsection
         // (§3.3.1 vs §3.5.1), different label, different posture.
         let sav = sav_template();
-        for render in ALL {
+        for render in PciPanRender::ALL {
             let pan = pan_template(*render);
             assert_ne!(sav.id, pan.id, "sav vs pan template id collision");
             assert_ne!(

@@ -26,6 +26,7 @@ use std::sync::Arc;
 
 use elide::modality::Modality;
 use elide::modality::text::TextReplacement;
+use elide::primitive::{LanguageTag, LocalizedText};
 use elide::redaction::generator::RandomToken;
 use elide::redaction::operators::{
     AesEncrypt, Clamp, Fake, GeneralizeDate, HmacHash, Keep, KeyProvider, Mask, Pseudonymize,
@@ -35,9 +36,10 @@ use elide::redaction::vault::InMemoryVault;
 use elide::redaction::{Anonymizer, DynOperator, Operator};
 use elide::{Error, ErrorKind, Result};
 use elide_runtime_governance::redaction::{ClampBucket, TerminalFallback, TextRedaction};
+use hipstr::HipStr;
 use uuid::Uuid;
 
-use crate::redact::target::Target;
+use crate::redact::dispatch::Target;
 
 /// Engine-side context the text operator compiler reads at
 /// build time.
@@ -59,10 +61,9 @@ use crate::redact::target::Target;
 ///   `HmacHash`/`Encrypt` policy fails to compile with a clear
 ///   error at request time.
 ///
-/// The provider is per-request state assembled once by
-/// `build_anonymize_orchestrator`; every operator built during
-/// that request shares the same handle so lookups are cheap
-/// [`Arc`] clones.
+/// One context per request, built when its anonymizers are; every
+/// operator built during that request shares the same handle, so
+/// lookups are cheap [`Arc`] clones.
 ///
 /// [`InMemoryVault`]: elide::redaction::vault::InMemoryVault
 /// [`Policy::id`]: elide_runtime_governance::policy::Policy::id
@@ -230,7 +231,7 @@ where
                 ceiling_bucket.as_ref(),
                 *floor,
                 floor_bucket.as_ref(),
-            )?;
+            );
             box_with_optional_fallback(clamp, fallback.as_ref())
         }
         TextRedaction::GeneralizeDate {
@@ -309,38 +310,39 @@ fn build_mask(mask_char: char, keep_prefix: usize, keep_suffix: usize) -> Mask {
         .with_keep_suffix(keep_suffix)
 }
 
-/// Build a [`Clamp`] from wire fields, validating the
-/// bucket/threshold pairing (a threshold without a bucket, or
-/// vice versa, is an author error).
+/// Build a [`Clamp`] from wire fields.
+///
+/// A side applies only with both its threshold and its bucket;
+/// governance refuses a policy setting one without the other.
 fn build_clamp(
     ceiling: Option<f64>,
     ceiling_bucket: Option<&ClampBucket>,
     floor: Option<f64>,
     floor_bucket: Option<&ClampBucket>,
-) -> Result<Clamp> {
-    validate_pair("ceiling", ceiling.is_some(), ceiling_bucket.is_some())?;
-    validate_pair("floor", floor.is_some(), floor_bucket.is_some())?;
+) -> Clamp {
     let mut op = Clamp::new();
     if let (Some(threshold), Some(bucket)) = (ceiling, ceiling_bucket) {
-        op = bucket.attach_ceiling(op, threshold);
+        op = match bucket {
+            ClampBucket::Plain(text) => op.with_ceiling(threshold, text.clone()),
+            ClampBucket::Format { format } => op.with_ceiling_fmt(threshold, format.clone()),
+            ClampBucket::Localized(map) => op.with_ceiling(threshold, localized(map)),
+        };
     }
     if let (Some(threshold), Some(bucket)) = (floor, floor_bucket) {
-        op = bucket.attach_floor(op, threshold);
+        op = match bucket {
+            ClampBucket::Plain(text) => op.with_floor(threshold, text.clone()),
+            ClampBucket::Format { format } => op.with_floor_fmt(threshold, format.clone()),
+            ClampBucket::Localized(map) => op.with_floor(threshold, localized(map)),
+        };
     }
-    Ok(op)
+    op
 }
 
-fn validate_pair(side: &'static str, threshold_set: bool, bucket_set: bool) -> Result<()> {
-    if threshold_set != bucket_set {
-        return Err(Error::new(
-            ErrorKind::Configuration,
-            format!(
-                "policy compile: `clamp.{side}` and `clamp.{side}_bucket` \
-                 must be set together",
-            ),
-        ));
-    }
-    Ok(())
+/// A bucket's per-language text, as the operator renders it.
+fn localized(map: &HashMap<LanguageTag, String>) -> LocalizedText<HipStr<'static>> {
+    map.iter()
+        .map(|(lang, value)| (lang.clone(), HipStr::from(value.as_str())))
+        .collect()
 }
 
 fn missing_infrastructure(

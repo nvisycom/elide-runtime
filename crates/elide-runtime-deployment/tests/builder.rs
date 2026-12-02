@@ -40,7 +40,14 @@ fn the_builder_and_a_literal_agree() {
     assert_eq!(built.recognizers().ner.len(), 1);
     assert_eq!(built.recognizers().ner[0].tags, ["medical"]);
     assert_eq!(built.enrichers().ocr.len(), 1);
-    assert_eq!(built.enrichers().lingua.candidates, ["en", "es"]);
+    let languages: Vec<&str> = built
+        .enrichers()
+        .lingua
+        .candidates
+        .iter()
+        .map(|tag| tag.as_str())
+        .collect();
+    assert_eq!(languages, ["en", "es"]);
 }
 
 /// An empty builder is the empty deployment, not a half-built one.

@@ -206,16 +206,15 @@ impl Engine {
 
         // From the audit, not a fresh request: anonymize compiles
         // the vocabulary analyze detected with.
-        let pass = Pass {
-            policies: request.policies,
-            context: &audit.context,
-            recognition: &audit.recognition,
+        let pass = Pass::new(
+            request.policies,
+            &audit.context,
+            &audit.recognition,
             correlation_id,
-        };
+        )?;
         // The review decides which flagged hidden content goes; the
         // provider redacts by that decision.
-        let catalog = elide_runtime_provider::catalog(pass.policies, pass.recognition)?;
-        let removed = removals(&audit.report, &catalog);
+        let removed = removals(&audit.report, pass.catalog());
         let orchestrator = self
             .provider()
             .anonymize_orchestrator(&pass, &removed, request.key)?;
@@ -232,11 +231,7 @@ impl Engine {
                 source,
                 output: Sha256::of(&bytes),
             },
-            policies: request
-                .policies
-                .iter()
-                .map(PolicyRecord::of)
-                .collect::<Result<_>>()?,
+            policies: request.policies.iter().map(PolicyRecord::of).collect(),
             context: audit.context,
             redacted_by: request.by.to_owned(),
             issued_at: Timestamp::now(),

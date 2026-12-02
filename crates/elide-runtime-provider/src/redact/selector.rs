@@ -53,9 +53,10 @@ use uuid::Uuid;
 ///   another policy pulled into the request's recognition pass.
 /// - `scopes`: resolved scope name → labelset lookup, materialised
 ///   from the policy's [`scopes`] once. A rule can only name a
-///   scope its own policy declared (validated separately in
-///   `orchestrator::validate::validate_scope_references`).
+///   scope its own policy declared, which compiling the catalog
+///   checks first ([`compile_catalog`]).
 ///
+/// [`compile_catalog`]: elide_runtime_governance::compile_catalog
 /// [`scopes`]: elide_runtime_governance::policy::Policy::scopes
 #[derive(Clone)]
 pub(in crate::redact) struct PolicyContext {
@@ -99,6 +100,31 @@ impl PolicyContext {
     /// evaluates.
     pub(in crate::redact) fn label_scope_contains(&self, label: &LabelRef) -> bool {
         self.label_scope.contains(label)
+    }
+}
+
+/// A policy with the scoping context its rules compile against.
+///
+/// Built once per request, before the four modalities attach: each
+/// attaches every policy's rules and fallback, and the context does
+/// not depend on which modality asks.
+pub(in crate::redact) struct Scoped<'a> {
+    /// The policy.
+    pub(in crate::redact) policy: &'a Policy,
+    /// Its scoping context.
+    pub(in crate::redact) context: PolicyContext,
+}
+
+impl<'a> Scoped<'a> {
+    /// Every policy in `policies`, in order, with its context.
+    pub(in crate::redact) fn all(policies: &'a [Policy]) -> Vec<Self> {
+        policies
+            .iter()
+            .map(|policy| Self {
+                policy,
+                context: PolicyContext::from_policy(policy),
+            })
+            .collect()
     }
 }
 
@@ -152,12 +178,12 @@ fn eval<M: Modality>(
             .scopes
             .get(scope.as_str())
             .is_some_and(|labels| labels.contains(cx.entity.label())),
-        Predicate::CoRef { coref } => cx
+        Predicate::CoRef { cluster } => cx
             .entity
             .coref()
-            .is_some_and(|c| c.as_str() == coref.as_str()),
-        Predicate::All { all } => all.iter().all(|p| eval(p, cx, context)),
-        Predicate::Any { any } => any.iter().any(|p| eval(p, cx, context)),
-        Predicate::Not { not } => !eval(not, cx, context),
+            .is_some_and(|c| c.as_str() == cluster.as_str()),
+        Predicate::All { predicates } => predicates.iter().all(|p| eval(p, cx, context)),
+        Predicate::Any { predicates } => predicates.iter().any(|p| eval(p, cx, context)),
+        Predicate::Not { predicate } => !eval(predicate, cx, context),
     }
 }

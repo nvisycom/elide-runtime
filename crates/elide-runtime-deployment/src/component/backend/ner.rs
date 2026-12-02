@@ -99,6 +99,7 @@ pub enum NerBackend {
     /// No-op backend; emits no entities. Test-only.
     #[cfg(feature = "mocks")]
     #[cfg_attr(docsrs, doc(cfg(feature = "mocks")))]
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Mock,
 }
 

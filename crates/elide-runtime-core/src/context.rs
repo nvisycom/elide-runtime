@@ -1,22 +1,18 @@
 //! [`DocumentContext`]: what a caller asserts about a document,
 //! from analyze through anonymize.
 //!
-//! One type for both ends of the round trip. A caller passes it to
-//! analyze; the audit carries it back so anonymize compiles against
-//! exactly the vocabulary the first pass used. It was two types —
-//! request input and recorded state — but the two roles never
-//! diverged: anonymize needs precisely what analyze was asked for,
-//! and a second type only added a field-for-field copy between
-//! them.
+//! One type for both ends of the round trip: a caller passes it to
+//! analyze, and the audit carries it back, so anonymize compiles
+//! against exactly what analyze was asked for.
 //!
 //! Mirrors elide's own [`Scope`]: `languages` and `countries` flat
 //! and typed, free-form classification strings nested under
 //! [`metadata`]. Three of `Scope`'s fields are deliberately absent.
 //! The label catalog is policy-owned, re-derived from the policy set
 //! on every call. The correlation id belongs to the document, which
-//! every call already takes. How the document *decodes* is
-//! the provider's `CodecParams`, because that feeds the codec rather than
-//! recognition.
+//! every call already takes. How the document *decodes* is the
+//! provider's `CodecParams`, because that feeds the codec rather
+//! than recognition.
 //!
 //! [`Scope`]: elide::recognition::Scope
 //! [`metadata`]: DocumentContext::metadata
@@ -32,7 +28,7 @@ use serde::{Deserialize, Serialize};
 /// passes [`DocumentContext::default`] and lets the recognizers use
 /// their own defaults.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct DocumentContext {
     /// Languages the caller asserts the document is in.
     ///

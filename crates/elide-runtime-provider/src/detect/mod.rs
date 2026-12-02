@@ -5,13 +5,11 @@
 //! running before them to stamp a language hint, OCR'd text layout,
 //! or audio transcript segments onto the request.
 //!
-//! Each group holds one module per backend, carrying the
-//! deployment's own configuration — which NER model, which LLM
-//! provider, which OCR and STT engines — beside the `compile` step
-//! that turns those lineups into an [`elide::detection::Analyzer`]
-//! per modality. Config and compile live together because they
-//! change together: adding a backend means a config type *and* the
-//! code that reads it.
+//! One module per kind of backend turns the deployment's lineups —
+//! which NER models, which LLM providers, which OCR and STT engines —
+//! into recognizers and enrichers, and [`analyzers`] assembles them
+//! into an [`Analyzer`] per modality. What a lineup may declare is
+//! the deployment crate's; this is the code that reads it.
 //!
 //! Mirrors the crate's redaction side, which does the same for the
 //! other direction: where recognition finds entities, redaction
@@ -25,12 +23,16 @@
 //!
 //! ## Per-modality coverage
 //!
-//! | Modality | Pattern | NER | LLM |
-//! |----------|---------|-----|-----|
-//! | Text     | yes     | yes | yes |
-//! | Tabular  | yes     | yes | (no upstream `LlmModality` impl) |
-//! | Image    | yes     | yes | yes |
-//! | Audio    | yes     | yes | (no upstream `LlmModality` impl) |
+//! Pattern recognition covers the shipped patterns and the request's
+//! own matchers.
+//!
+//! | Modality | Pattern | NER | LLM | Enricher |
+//! |----------|---------|-----|-----|----------|
+//! | Text     | yes     | yes | yes | language |
+//! | Tabular  | yes     | yes | no upstream `LlmModality` impl | language |
+//! | Image    | yes     | yes | yes | OCR, language |
+//! | Audio    | yes     | yes | no upstream `LlmModality` impl | STT, language |
+//! | Metadata | yes     | yes | no upstream `LlmModality` impl | language |
 //!
 //! [`Analyzer`]: elide::detection::Analyzer
 //! [`Orchestrator`]: elide::Orchestrator
@@ -45,31 +47,18 @@ mod modality;
 mod ner;
 mod pattern;
 
-/// What a deployment declares about recognition, as data.
-///
-/// Every type here is `Deserialize` + `JsonSchema`: a config file
-/// parses straight into [`Recognizers`] and [`Enrichers`], and a
-/// schema can be generated for whatever writes them. Nothing in
-/// this module compiles anything — turning a lineup into an
-/// analyzer is [`analyzers`], which needs the elide runtime and
-/// stays out of the config vocabulary.
-pub mod config {
-    pub use elide_runtime_deployment::component::{
-        AttachTo, Availability, Backend, Component, ComponentKeys, ComponentSelection, Enrichers,
-        LlmBackend, LlmSource, NerBackend, OcrBackend, Recognizers, ResolvedComponents, SttBackend,
-    };
-}
-
 use elide::modality::audio::Audio;
 use elide::modality::image::Image;
 use elide::modality::metadata::Metadata;
 use elide::modality::tabular::Tabular;
 use elide::modality::text::Text;
 use elide::{Orchestrator, Result};
-pub(crate) use elide_runtime_deployment::component::Resolver;
+pub(crate) use elide_runtime_deployment::component::{
+    AttachTo, ComponentSelection, LlmSource, OcrBackend, SttBackend,
+};
 use elide_runtime_governance::recognition::Recognition;
 
-pub use self::config::*;
+pub(crate) use self::custom::compile_custom;
 use self::modality::{
     compile_audio, compile_image, compile_metadata, compile_tabular, compile_text,
 };

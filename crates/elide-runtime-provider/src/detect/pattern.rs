@@ -12,41 +12,14 @@ const MAX_DICTIONARY_TERM_COUNT: usize = 100_000;
 /// Aggregate byte budget across every shipped dictionary's terms.
 const MAX_DICTIONARY_TERM_BYTES: usize = 8 * 1024 * 1024;
 
-/// Cap on matchers one request may declare, across every policy.
-///
-/// Each compiles a regex or a term list on the request path, so
-/// this bounds what a caller can make the engine do before
-/// detection starts.
-pub(super) const MAX_CUSTOM_MATCHERS: usize = 64;
-
-/// Cap on terms in one matcher's list.
-pub(super) const MAX_CUSTOM_TERMS: usize = 4096;
-
-/// Compiled-size budget for one caller-supplied regex.
-///
-/// The `regex` crate does not backtrack, so a pathological pattern
-/// costs compile time and memory rather than match time. This bounds
-/// the compile.
-///
-/// Applied as elide's per-variant NFA budget, not to the shared
-/// union: this is a bound on what one caller-supplied pattern may
-/// compile to.
-///
-/// 256 KiB is not as generous as it reads. A compiled automaton has
-/// a fixed floor — `\d{3}-\d{4}`, about as simple as a useful
-/// pattern gets, needs roughly 64 KiB — so this allows perhaps 4x
-/// the simplest case rather than orders of magnitude. Lowering it
-/// much would start refusing ordinary patterns.
-pub(super) const MAX_CUSTOM_REGEX_BYTES: usize = 256 * 1024;
-
 /// The built-in pattern recognizer, compiled once for the process.
 ///
 /// Building one compiles the whole shipped regex set — around 50 ms
 /// — and the result depends on nothing per-request: the same
-/// patterns, dictionaries and limits every time. It used to be
-/// rebuilt inside [`attach_pattern`], which runs once per modality
-/// per request, so a four-modality deployment paid ~200 ms of regex
-/// compilation before reading a byte of the document.
+/// patterns, dictionaries and limits every time. [`attach_pattern`]
+/// runs once per modality per request, so building it there would
+/// cost every request a few hundred milliseconds of regex compilation
+/// before reading a byte of the document.
 ///
 /// Shared rather than cloned: `PatternRecognizer` owns compiled
 /// automata and is not `Clone`, but an `Arc` is itself a

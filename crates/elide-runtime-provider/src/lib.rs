@@ -18,9 +18,9 @@
 //! orchestrator is constructed per request.
 //!
 //! This crate depends on [`elide`], the governance vocabulary and
-//! the deployment config, never on the pipeline: it is the half
-//! that turns configuration into elide runtime values, and knows
-//! nothing about documents, audits, or reviewer decisions.
+//! the deployment config, never on the engine: it is the half that
+//! turns configuration into elide runtime values, and knows nothing
+//! about documents, audits, or reviewer decisions.
 //!
 //! # Secrets
 //!
@@ -30,7 +30,7 @@
 //! serialized [`Deployment`] therefore contains credentials, and
 //! belongs wherever the deployment already keeps secrets rather
 //! than in version control — or draws them from the environment
-//! with `${VAR}` interpolation, so the file itself holds none.
+//! with `${VAR}` references, so the file itself holds none.
 //!
 //! Cryptographic keys are not here at all. A key belongs to the
 //! caller asking for redaction, not to the process serving them, so
@@ -46,8 +46,8 @@ mod redact;
 
 /// What a caller asserts about a document, carried on
 /// [`RequestContext`]: re-exported so a caller building one does not
-/// need its own dependency on the schema crate.
-pub use elide_runtime_core::context::DocumentContext;
+/// need its own dependency on `elide-runtime-core`.
+pub use elide_runtime_core::DocumentContext;
 /// Deployment configuration: which backends exist, how to reach
 /// them, and which of them a caller may select.
 ///
@@ -60,6 +60,10 @@ pub use elide_runtime_core::context::DocumentContext;
 pub use elide_runtime_deployment as deployment;
 #[doc(inline)]
 pub use elide_runtime_deployment::Deployment;
+pub use elide_runtime_deployment::component::{
+    AttachTo, Availability, Backend, Component, ComponentKeys, ComponentSelection, Enrichers,
+    LlmBackend, LlmSource, NerBackend, OcrBackend, Recognizers, SttBackend,
+};
 /// The vocabulary a request introduces, carried on
 /// [`RequestContext`], with the matcher types it is built from.
 ///
@@ -68,9 +72,5 @@ pub use elide_runtime_deployment::Deployment;
 /// unusable from this facade alone.
 pub use elide_runtime_governance::recognition::{CustomMatcher, MatchOn, Recognition};
 
-pub use self::detect::{
-    AttachTo, Availability, Backend, Component, ComponentKeys, ComponentSelection, Enrichers,
-    LlmBackend, LlmSource, NerBackend, OcrBackend, Recognizers, SttBackend,
-};
-pub use self::orchestrator::{CodecParams, KeyConfig, Pass, Provider, RequestContext, catalog};
+pub use self::orchestrator::{CodecParams, KeyConfig, Pass, Provider, RequestContext};
 pub use self::redact::hidden_content_policy;

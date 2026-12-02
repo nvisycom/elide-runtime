@@ -1,9 +1,7 @@
 //! [`Certificate`] and the records it names: the document and the
 //! policies.
 
-use elide::{Error, ErrorKind, Result};
-use elide_runtime_core::context::DocumentContext;
-use elide_runtime_core::digest::Sha256;
+use elide_runtime_core::{DocumentContext, Sha256};
 use elide_runtime_governance::policy::{Policy, TemplateOrigin};
 use hipstr::HipStr;
 use jiff::Timestamp;
@@ -91,24 +89,19 @@ pub struct PolicyRecord {
 impl PolicyRecord {
     /// The record of `policy`, as it is now.
     ///
-    /// # Errors
+    /// # Panics
     ///
-    /// Returns [`Processing`](ErrorKind::Processing) if the policy
-    /// does not serialize, which a policy that deserialized cannot
-    /// do.
-    pub fn of(policy: &Policy) -> Result<Self> {
-        let value = serde_json::to_value(policy).map_err(|err| {
-            Error::new(
-                ErrorKind::Processing,
-                format!("policy `{}` does not serialize: {err}", policy.id),
-            )
-        })?;
-        Ok(Self {
+    /// Never in practice: a policy is plain data whose maps are keyed
+    /// by strings, so it always serializes to JSON.
+    #[must_use]
+    pub fn of(policy: &Policy) -> Self {
+        let value = serde_json::to_value(policy).expect("a policy always serializes to JSON");
+        Self {
             id: policy.id,
             name: policy.name.clone(),
             template: policy.template.clone(),
             digest: Sha256::of(canonical(value).to_string().as_bytes()),
-        })
+        }
     }
 }
 

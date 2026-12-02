@@ -121,14 +121,47 @@ pub(crate) fn cited(
         .into()
 }
 
-/// The [`TemplateOrigin`] a shipped template stamps on its policy.
-///
-/// Every shipped template is at `1.0.0`; the version is passed
-/// explicitly so a template that bumps its own revision records
-/// the new one here without the call site drifting from
-/// [`Template::version`].
-pub(crate) fn origin(id: &'static str, version: Version) -> TemplateOrigin {
-    TemplateOrigin::new(HipStr::borrowed(id), version)
+impl Template {
+    /// The template `id` at `version`, effective from
+    /// `effective_date`, shipping `policy`.
+    ///
+    /// Stamps `policy` with this template as its origin, from the same
+    /// `id` and `version`, so a policy taken out of its template still
+    /// names exactly the template it came from. A template's identity
+    /// is therefore written once: a variant's id cannot drift from the
+    /// origin its policy records.
+    pub(crate) fn new(
+        id: impl Into<HipStr<'static>>,
+        name: impl Into<HipStr<'static>>,
+        version: Version,
+        effective_date: Date,
+        mut policy: Policy,
+    ) -> Self {
+        let id = id.into();
+        policy.template = Some(TemplateOrigin::new(id.clone(), version.clone()));
+        Self {
+            id,
+            name: name.into(),
+            version,
+            effective_date,
+            description: None,
+            policy,
+        }
+    }
+
+    /// The template, described by `description`.
+    #[must_use]
+    pub(crate) fn with_description(mut self, description: impl Into<HipStr<'static>>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+}
+
+/// The id of the policy the template `template` ships: derived from
+/// the template's own id, so every posture has a distinct,
+/// reproducible policy identity.
+pub(crate) fn policy_id(template: &str) -> Uuid {
+    derived_id(&format!("{template}:policy"))
 }
 
 /// Namespace for every identity this crate derives.

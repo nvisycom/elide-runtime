@@ -1,0 +1,8 @@
+# A comment may mention ${UNSET_VARIABLE} freely: it is not a value,
+# so nothing in it is expanded.
+
+[[recognizers.ner]]
+name = "n"
+kind = "bento"
+base_url = "https://ner.internal"
+model = "m"

@@ -1,13 +1,12 @@
 //! Language-detection configuration reaching the enricher.
 //!
-//! The deployment knob exists because elide offers
-//! `LinguaEnricher::with_candidates` and a deployment previously
-//! had no way to state it: every build ran unrestricted detection.
-//! What matters here is that a configured candidate set is honoured
-//! and a malformed one is refused rather than silently ignored.
+//! A deployment may narrow language detection to a candidate set.
+//! What matters here is that a configured set is honoured and a
+//! malformed one is refused rather than silently ignored.
 
 use elide::ErrorKind;
 use elide::entity::LabelRef;
+use elide::primitive::LanguageTag;
 use elide_runtime_governance::policy::{LabelScope, Policy};
 use elide_runtime_provider::deployment::Lingua;
 use elide_runtime_provider::{
@@ -17,15 +16,10 @@ use elide_runtime_provider::{
 /// A policy naming one label, so compilation gets past the
 /// "nothing to detect" check and reaches the enricher wiring.
 fn a_policy() -> Policy {
-    Policy {
-        id: uuid::Uuid::now_v7(),
-        name: "detect-email".into(),
-        scopes: vec![LabelScope::new(
-            "contact",
-            vec![LabelRef::new("email_address")],
-        )],
-        ..Policy::default()
-    }
+    Policy::new(uuid::Uuid::now_v7(), "detect-email").with_scopes(vec![LabelScope::new(
+        "contact",
+        vec![LabelRef::new("email_address")],
+    )])
 }
 
 /// Compiling an analyzer is what consults the lingua config, so
@@ -44,12 +38,13 @@ fn compile_with(lingua: Lingua) -> Result<(), (ErrorKind, String)> {
 
     provider
         .analyze_orchestrator(
-            &Pass {
-                policies: &[a_policy()],
-                context: &DocumentContext::default(),
-                recognition: &[],
-                correlation_id: uuid::Uuid::now_v7(),
-            },
+            &Pass::new(
+                &[a_policy()],
+                &DocumentContext::default(),
+                &[],
+                uuid::Uuid::now_v7(),
+            )
+            .expect("the pass compiles"),
             &Default::default(),
         )
         .map(|_| ())
@@ -72,7 +67,9 @@ fn an_unconfigured_deployment_leaves_detection_unrestricted() {
 #[test]
 fn configured_candidates_compile_into_the_enricher() {
     compile_with(Lingua {
-        candidates: vec!["en".to_owned(), "es".to_owned()],
+        candidates: ["en", "es"]
+            .map(|tag| LanguageTag::parse(tag).expect("a valid tag"))
+            .to_vec(),
     })
     .expect("a two-language deployment compiles");
 }
@@ -92,19 +89,14 @@ fn configured_candidates_compile_into_the_enricher() {
 /// undetected language.
 #[test]
 fn a_malformed_tag_is_refused_when_the_deployment_is_built() {
-    let result = Deployment::try_from_parts(
-        Recognizers::default(),
-        Enrichers {
-            lingua: Lingua {
-                candidates: vec!["en".to_owned(), "not a language".to_owned()],
-            },
-            ..Enrichers::default()
-        },
-        Availability::All,
-    );
+    // `Lingua` holds parsed tags, so only text can carry a bad one:
+    // the builder's candidates, or a document being read.
+    let result = Deployment::builder()
+        .languages(["en", "not a language"])
+        .build();
 
     let err = elide_runtime_core::expect_err!(result, "a malformed language tag must be refused");
-    let message = err.message();
+    let message = err.to_string();
     assert!(
         message.contains("enrichers.lingua.candidates"),
         "the message must name the deployment field an operator has to fix: {message}",

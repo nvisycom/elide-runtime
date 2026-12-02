@@ -68,5 +68,6 @@ pub mod modality;
 pub mod policy;
 pub mod recognition;
 pub mod redaction;
+mod validate;
 
 pub use self::catalog::compile_catalog;

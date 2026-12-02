@@ -81,6 +81,7 @@ pub enum PciDssPart {
         render: PciPanRender,
     },
     /// §3.3.1 Sensitive Authentication Data erasure.
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     SavErase,
 }
 

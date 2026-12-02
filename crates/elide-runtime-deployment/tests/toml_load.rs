@@ -371,6 +371,21 @@ fn a_misspelled_backend_key_is_refused() {
     );
 }
 
+/// A backend without options refuses one, through the component's
+/// flattened fields as a backend with options does.
+#[cfg(feature = "mocks")]
+#[test]
+fn a_key_on_a_backend_without_options_is_refused() {
+    let err = Deployment::from_toml_resolved(
+        "[[recognizers.ner]]\nname = \"n\"\nkind = \"mock\"\nmodel = \"m\"\n",
+        |_| None,
+    )
+    .expect_err("a mock takes no model");
+
+    assert_eq!(err.kind(), ErrorKind::Configuration);
+    assert!(err.to_string().contains("model"), "{err}");
+}
+
 /// A misspelled key on an LLM component is refused, not ignored.
 ///
 /// Regression: the LLM backend flattens a provider config from elide,

@@ -35,8 +35,10 @@ pub enum TabularRedaction {
         spec: TextRedaction,
     },
     /// Drop the entire row a matched cell sits in.
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     DropRow,
     /// Drop the entire column a matched cell sits in (header
     /// included).
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     DropColumn,
 }

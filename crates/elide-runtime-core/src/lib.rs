@@ -13,6 +13,7 @@
 mod context;
 mod digest;
 mod modality;
+pub mod strict;
 #[cfg(feature = "testing")]
 #[cfg_attr(docsrs, doc(cfg(feature = "testing")))]
 pub mod testing;

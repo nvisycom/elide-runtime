@@ -83,7 +83,12 @@ use serde::{Deserialize, Serialize};
 ///   number. Same rendering in every language.
 ///
 /// Round-trips through serde as whichever form the caller wrote.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+///
+/// Read strictly: an object holding `format` is a format template
+/// and holds nothing else, so `{"format": "{n}+", "french": "…"}` is
+/// refused rather than read as a template that drops `french`, or as
+/// a two-language map keyed `format` and `french`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum ClampBucket {
     /// Plain English-only string.
@@ -97,6 +102,40 @@ pub enum ClampBucket {
     },
     /// Localized map, keyed by BCP-47 language tag.
     Localized(HashMap<LanguageTag, String>),
+}
+
+impl<'de> Deserialize<'de> for ClampBucket {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+
+        /// The two shapes on the wire, before the object is told apart.
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Wire {
+            Plain(String),
+            Object(HashMap<String, String>),
+        }
+
+        match Wire::deserialize(deserializer)? {
+            Wire::Plain(text) => Ok(Self::Plain(text)),
+            Wire::Object(mut object) => match object.remove("format") {
+                Some(format) if object.is_empty() => Ok(Self::Format { format }),
+                Some(_) => {
+                    let mut others: Vec<_> = object.into_keys().collect();
+                    others.sort_unstable();
+                    Err(D::Error::custom(format!(
+                        "a formatted clamp bucket holds only `format`, not also `{}`",
+                        others.join("`, `"),
+                    )))
+                }
+                None => object
+                    .into_iter()
+                    .map(|(tag, text)| Ok((tag.parse().map_err(D::Error::custom)?, text)))
+                    .collect::<Result<_, D::Error>>()
+                    .map(Self::Localized),
+            },
+        }
+    }
 }
 
 /// Fallback operator that runs when a declinable primary
@@ -119,8 +158,10 @@ pub enum ClampBucket {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TerminalFallback {
     /// See [`TextRedaction::Remove`].
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Remove,
     /// See [`TextRedaction::Keep`].
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Keep,
     /// See [`TextRedaction::Replace`].
     Replace {
@@ -148,8 +189,10 @@ pub enum TerminalFallback {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TextRedaction {
     /// Delete the matched span entirely.
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Remove,
     /// Pass the value through unchanged.
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Keep,
     /// Character-replacement masking. Leaves `keep_prefix` leading
     /// and `keep_suffix` trailing characters visible; masks the
@@ -216,10 +259,12 @@ pub enum TextRedaction {
     /// vault + the default [`RandomToken`] generator.
     ///
     /// [`RandomToken`]: https://docs.rs/elide/latest/elide/redaction/generator/struct.RandomToken.html
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Pseudonymize,
     /// Reversible AES-256-GCM ciphertext. The key is supplied with
     /// each anonymize call, so raw key material never lives in a
     /// serialised policy; without one the policy fails to compile.
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Encrypt,
     /// Keyed HMAC-SHA-2 digest. The key stays secret, so an
     /// attacker who obtains the redacted output cannot enumerate
@@ -324,4 +369,44 @@ fn default_mask_char() -> char {
 
 fn is_zero(n: &usize) -> bool {
     *n == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::ClampBucket;
+
+    fn read(value: serde_json::Value) -> Result<ClampBucket, String> {
+        serde_json::from_value(value).map_err(|err| err.to_string())
+    }
+
+    #[test]
+    fn each_form_reads_and_round_trips() {
+        for value in [
+            json!("90 or older"),
+            json!({ "format": "{n} or older" }),
+            json!({ "en": "90 or older", "fr": "90 ou plus" }),
+        ] {
+            let bucket = read(value.clone()).expect("reads");
+            assert_eq!(serde_json::to_value(&bucket).expect("writes"), value);
+        }
+        assert!(matches!(
+            read(json!({ "format": "{n}+" })),
+            Ok(ClampBucket::Format { .. })
+        ));
+    }
+
+    /// A formatted bucket holds `format` alone: an extra key is
+    /// refused rather than dropped, or misread as a language map.
+    #[test]
+    fn a_formatted_bucket_refuses_another_key() {
+        let err = read(json!({ "format": "{n}+", "french": "90 ou plus" })).expect_err("refused");
+        assert!(err.contains("french"), "{err}");
+    }
+
+    #[test]
+    fn a_localized_bucket_refuses_a_malformed_tag() {
+        read(json!({ "en": "90 or older", "not a tag": "x" })).expect_err("refused");
+    }
 }

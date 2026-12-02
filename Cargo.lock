@@ -2252,6 +2252,7 @@ name = "elide-runtime-deployment"
 version = "0.1.0"
 dependencies = [
  "elide",
+ "elide-runtime-core",
  "hipstr",
  "schemars 1.2.3",
  "serde",
@@ -2264,6 +2265,7 @@ name = "elide-runtime-governance"
 version = "0.1.0"
 dependencies = [
  "elide",
+ "elide-runtime-core",
  "hipstr",
  "schemars 1.2.3",
  "semver",
@@ -2314,6 +2316,7 @@ name = "elide-runtime-template"
 version = "0.1.0"
 dependencies = [
  "elide",
+ "elide-runtime-core",
  "elide-runtime-governance",
  "hipstr",
  "jiff 1.0.3",

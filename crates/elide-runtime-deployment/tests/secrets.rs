@@ -158,6 +158,32 @@ fn a_type_error_withholds_an_expanded_value() {
     );
 }
 
+/// A refusal from the deployment's own checks never quotes an
+/// expanded value either, though it names the component at fault.
+#[test]
+fn a_validation_error_withholds_an_expanded_name() {
+    let expanding = "[[recognizers.llm]]\nname = \"${K}\"\nkind = \"openai\"\n\
+                     api_key = \"k\"\nmodel = \"m\"\nmodalities = []\n";
+    let err = elide_runtime_deployment::Deployment::from_toml_resolved(expanding, |_| {
+        Some(SECRET.to_owned())
+    })
+    .expect_err("an LLM recognizer attached to nothing");
+
+    assert_eq!(err.kind(), elide::ErrorKind::Configuration);
+    assert!(
+        !err.to_string().contains(SECRET),
+        "the expanded name reached the error: {err}",
+    );
+
+    // Nothing expanded into the message: the component is named.
+    let literal = expanding.replace("${K}", "local");
+    let err = elide_runtime_deployment::Deployment::from_toml_resolved(&literal, |_| {
+        Some(SECRET.to_owned())
+    })
+    .expect_err("still attached to nothing");
+    assert!(err.to_string().contains("`local`"), "{err}");
+}
+
 /// An error outside any expanded value keeps its detail and says
 /// where it is, though the document expands a secret elsewhere.
 #[test]

@@ -22,8 +22,13 @@ use serde::de::DeserializeOwned;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue, Deserializer};
 
-/// Read a `T` from the TOML `source`, expanding `${VAR}` in its
-/// string values through `lookup`.
+/// Read a `W` from the TOML `source`, expanding `${VAR}` in its
+/// string values through `lookup`, and turn it into a `T` with
+/// `build`.
+///
+/// `build` is where the value's own checks run. Its errors pass
+/// through the same guard as the parser's, since a message naming a
+/// component can quote a name expanded from a variable.
 ///
 /// A missing variable is an error, never an empty string. A
 /// credential that silently became `""` would be sent to the backend
@@ -35,11 +40,14 @@ use toml::de::{DeTable, DeValue, Deserializer};
 /// Returns [`Configuration`](elide::ErrorKind::Configuration) if
 /// `source` is not well-formed TOML, a string value references a
 /// variable `lookup` cannot resolve or writes a malformed reference,
-/// or the expanded document does not deserialize as a `T`. Each
-/// error names the line and column in `source` it arose at.
-pub(crate) fn from_toml<T: DeserializeOwned>(
+/// or the expanded document does not deserialize as a `W`. Each
+/// names the line and column in `source` it arose at. Returns what
+/// `build` returns otherwise, withheld if it would quote an expanded
+/// value.
+pub(crate) fn from_toml<W: DeserializeOwned, T>(
     source: &str,
     mut lookup: impl FnMut(&str) -> Option<String>,
+    build: impl FnOnce(W) -> Result<T>,
 ) -> Result<T> {
     // Nothing is expanded yet, so every byte a syntax error quotes is
     // the operator's own.
@@ -51,7 +59,19 @@ pub(crate) fn from_toml<T: DeserializeOwned>(
     for (_, value) in document.get_mut().iter_mut() {
         expand(value, source, &mut lookup, &mut expanded)?;
     }
-    T::deserialize(Deserializer::from(document)).map_err(|err| toml_error(&err, source, &expanded))
+    let wire = W::deserialize(Deserializer::from(document))
+        .map_err(|err| toml_error(&err, source, &expanded))?;
+    build(wire).map_err(|err| {
+        if expanded.quoted_in(&err.to_string()) {
+            Error::new(
+                err.kind(),
+                "the deployment is refused (details withheld: the reason quotes a value \
+                 expanded from a variable)",
+            )
+        } else {
+            err
+        }
+    })
 }
 
 /// What expansion substituted, so an error can tell whether it might
@@ -67,16 +87,26 @@ struct Expanded {
 }
 
 impl Expanded {
+    /// Whether `message` quotes an expanded value, as written or
+    /// escaped the way `Debug` writes it.
+    ///
+    /// An empty value is skipped: every message contains it.
+    fn quoted_in(&self, message: &str) -> bool {
+        self.values
+            .iter()
+            .filter(|value| !value.is_empty())
+            .any(|value| {
+                let escaped = format!("{value:?}");
+                message.contains(value.as_str()) || message.contains(&escaped[1..escaped.len() - 1])
+            })
+    }
+
     /// Whether `err` might quote something expanded.
     fn reaches(&self, err: &toml::de::Error) -> bool {
         if self.values.is_empty() {
             return false;
         }
-        let message = err.message();
-        let quoted = self.values.iter().any(|value| {
-            let escaped = format!("{value:?}");
-            message.contains(value.as_str()) || message.contains(&escaped[1..escaped.len() - 1])
-        });
+        let quoted = self.quoted_in(err.message());
         let spanned = match err.span().filter(|span| !span.is_empty()) {
             Some(span) => self
                 .spans

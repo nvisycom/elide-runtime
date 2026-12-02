@@ -28,6 +28,7 @@ pub enum ImageRedaction {
         color: Color,
     },
     /// Pass the region through unchanged.
+    #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Keep,
     /// Gaussian-blur the region.
     Blur {

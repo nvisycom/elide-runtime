@@ -113,6 +113,9 @@ does today rather than how it got here.
   are `predicates` (in `all` and `any`) and `predicate` (in `not`),
   with a co-reference matching its `cluster`. Codec parameters, a
   request's key config, and an audit being restored are as strict.
+  So is an operator or backend that takes no options (`{"kind":
+  "keep", "sigma": 4}` is refused), and a clamp bucket: one holding
+  `format` holds nothing else.
 - A **`Recognition`** introduces labels elide does not ship, and
   matchers — a regex or a term list — that find them. A label without
   a matcher is legitimate: it joins the catalog for a reviewer to add

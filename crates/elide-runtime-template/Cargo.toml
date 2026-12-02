@@ -25,6 +25,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 elide = { workspace = true, features = ["operator-datetime", "operator-sha2"] }
 
 # Elide Runtime
+elide-runtime-core = { workspace = true, features = [] }
 elide-runtime-governance = { workspace = true }
 
 # Serialization

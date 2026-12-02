@@ -337,12 +337,26 @@ mod tests {
         in_predicate["rules"][0]["dispatch"]["predicate"] = json!({ "kind": "all", "all": [] });
         assert!(refused(in_predicate).contains("all"));
 
-        // A variant with fields of its own. A field-less one such as
-        // `remove` cannot refuse one: serde applies the check only to
-        // variants that declare fields. Its `kind` alone decides what
-        // runs, so a stray field beside it changes nothing.
         let mut in_action = authored();
         in_action["fallback"]["text"] = json!({ "kind": "mask", "keep_prefx": 2 });
         assert!(refused(in_action).contains("keep_prefx"));
+
+        // A variant without fields refuses one too, in every modality,
+        // while its `kind` alone still reads.
+        for (modality, kind, stray) in [
+            ("text", "remove", "keep_prefix"),
+            ("text", "pseudonymize", "salt"),
+            ("tabular", "drop_row", "column"),
+            ("image", "keep", "sigma"),
+            ("audio", "cover", "hz"),
+        ] {
+            let mut bare = authored();
+            bare["fallback"] = json!({ modality: { "kind": kind } });
+            serde_json::from_value::<Policy>(bare).expect("the tag alone reads");
+
+            let mut stray_field = authored();
+            stray_field["fallback"] = json!({ modality: { "kind": kind, stray: 1 } });
+            assert!(refused(stray_field).contains(stray), "{modality} `{kind}`");
+        }
     }
 }

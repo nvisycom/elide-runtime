@@ -241,6 +241,13 @@ mod tests {
             "part": { "part": "pan_render", "render": "hmac_sha256" },
         });
         refused(tagged_by_part);
+
+        // A part without options refuses one, as a part with them does.
+        let sav = serde_json::json!({
+            "kind": "pci_dss",
+            "part": { "kind": "sav_erase", "render": "truncate" },
+        });
+        assert!(refused(sav).contains("render"));
     }
 
     /// Every schema example reads back as a template. schemars drops

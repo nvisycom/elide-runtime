@@ -196,7 +196,7 @@ impl Deployment {
         source: &str,
         lookup: impl FnMut(&str) -> Option<String>,
     ) -> elide::Result<Self> {
-        Self::try_from(crate::load::from_toml::<DeploymentWire>(source, lookup)?)
+        crate::load::from_toml(source, lookup, |wire: DeploymentWire| Self::try_from(wire))
     }
 
     /// Check this deployment describes something the runtime can

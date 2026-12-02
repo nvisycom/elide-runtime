@@ -1,9 +1,19 @@
 //! Hidden content: [`Engine::hidden_content`], the preview a
-//! reviewer decides from.
+//! reviewer decides from, and the removals anonymize redacts by.
+//!
+//! The review decides which flagged items go; the provider turns
+//! that into redaction. The two meet here, so neither depends on the
+//! other.
+
+use std::collections::HashSet;
+use std::sync::Arc;
 
 use elide::Result;
-use elide_review::HiddenItem;
-use elide_schema::policy::Policy;
+use elide::entity::LabelCatalog;
+use elide::report::Report;
+use elide_runtime_governance::policy::Policy;
+use elide_runtime_review::{HiddenContentPlan, HiddenItem};
+use uuid::Uuid;
 
 use super::Engine;
 use crate::audit::Audit;
@@ -30,9 +40,14 @@ impl Engine {
     /// Returns [`Configuration`](elide::ErrorKind::Configuration) if
     /// `policies` cannot compile a catalog, as analyze would.
     pub fn hidden_content(&self, audit: &Audit, policies: &[Policy]) -> Result<Vec<HiddenItem>> {
-        Ok(self
-            .provider()
-            .hidden_content(&audit.report, &audit.recognition, policies)?
-            .into_items())
+        let catalog = elide_runtime_provider::catalog(policies, &audit.recognition)?;
+        Ok(HiddenContentPlan::new(&audit.report, &catalog).into_items())
     }
+}
+
+/// The flagged hidden content the review of `report` removes, against
+/// `catalog`: what the provider's anonymizers remove, keeping every
+/// other flagged item whole.
+pub(super) fn removals(report: &Report, catalog: &LabelCatalog) -> Arc<HashSet<Uuid>> {
+    Arc::clone(HiddenContentPlan::new(report, catalog).removed())
 }

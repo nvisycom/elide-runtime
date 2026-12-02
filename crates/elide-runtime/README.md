@@ -18,7 +18,7 @@ Owns the two verbs and the document model between them: analyze
 returns an audit a host holds and edits however it sees fit, and
 anonymize applies it, returning the redacted file with a certificate
 of what it withheld, from which file, under which policies. Building
-the orchestrators those verbs run on belongs to elide-provider, which
+the orchestrators those verbs run on belongs to elide-runtime-provider, which
 turns a deployment's configuration into Elide runtime values; this
 crate holds an Engine over one and knows nothing about where that
 configuration came from.
@@ -28,7 +28,7 @@ surfaced here, including the provider vocabulary, the request schemas
 (plan and file), and the governance vocabulary. The Elide toolkit is
 re-exported whole as `elide`, at the version the runtime was built
 with, rather than mirrored type by type, so a host names elide's own
-types through it and they always match the engine's. A host depends on this crate alone, and on elide-certificate
+types through it and they always match the engine's. A host depends on this crate alone, and on elide-runtime-certificate
 as well only to render certificates as PDFs.
 
 ## Project

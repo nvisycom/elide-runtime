@@ -7,12 +7,12 @@ mod support;
 
 use bytes::Bytes;
 use elide::ErrorKind;
-use elide_certificate::{HistoryEvent, Letterhead, Logo, PolicyRecord};
 use elide_runtime::file::Sha256;
 use elide_runtime::provider::RequestContext;
 use elide_runtime::{AnonymizeRequest, Anonymized, Certificate};
-use elide_schema::policy::Policy;
-use elide_schema::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_certificate::{HistoryEvent, Letterhead, Logo, PolicyRecord};
+use elide_runtime_governance::policy::Policy;
+use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
 
 use self::support::{
     REDACTOR, SAMPLE_NAME, SAMPLE_TXT, analyze_with, assert_err, doc, engine, expect_err, removing,

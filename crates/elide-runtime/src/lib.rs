@@ -6,10 +6,10 @@
 //! per-modality analyzers, anonymizers, and orchestrator into a
 //! stateless per-request document pipeline, driven by its own
 //! request schemas ([`RequestContext`](provider::RequestContext), [`file`](mod@file)) and the
-//! governance schema from [elide-schema].
+//! governance schema from [elide-runtime-governance].
 //!
 //! [elide]: https://github.com/nvisycom/elide
-//! [elide-schema]: https://docs.rs/elide-schema
+//! [elide-runtime-governance]: https://docs.rs/elide-runtime-governance
 //!
 //! ## Architecture
 //!
@@ -40,19 +40,22 @@
 //!
 //! Ready-to-run policy sets for common regulatory postures
 //! (HIPAA §164.514, GDPR Article 9, PCI DSS, CCPA / CPRA)
-//! live in the sibling `elide-template` crate, re-exported here
+//! live in the sibling `elide-runtime-template` crate, re-exported here
 //! as [`template`]. Each template carries a single
 //! `Policy` (with inline [`LabelScope`]s) that a caller
 //! hands to [`Engine::analyze`] / [`Engine::anonymize`] as a
 //! one-element slice.
 //!
-//! [`LabelScope`]: elide_schema::policy::LabelScope
-//! [`Policy::scopes`]: elide_schema::policy::Policy::scopes
+//! [`LabelScope`]: elide_runtime_governance::policy::LabelScope
+//! [`Policy::scopes`]: elide_runtime_governance::policy::Policy::scopes
 //!
 //! [`elide`]: elide
 
 mod audit;
 mod engine;
+#[cfg(any(feature = "audit-csv", feature = "audit-json"))]
+#[cfg_attr(docsrs, doc(cfg(any(feature = "audit-csv", feature = "audit-json"))))]
+pub mod export;
 pub mod file;
 
 /// The elide toolkit this runtime is built on, at the exact version
@@ -65,58 +68,14 @@ pub mod file;
 /// that depends on elide itself must resolve the same version, or
 /// Cargo builds two and their types do not meet.
 pub use elide;
-pub use elide_certificate::Certificate;
-
-/// Rendering an [`Audit`] into a transport format.
-///
-/// Only what a caller needs to *export*: the traits and the table
-/// selector. `elide_export`'s implementor-facing plumbing
-/// (`write_rows`, `TableRows`) stays out — writing a new
-/// `ExportCsv` impl means depending on that crate directly.
-#[cfg(any(feature = "audit-csv", feature = "audit-json"))]
-#[cfg_attr(docsrs, doc(cfg(any(feature = "audit-csv", feature = "audit-json"))))]
-pub mod export {
-    /// Whole-document export: blanket implemented for every
-    /// [`Serialize`](serde::Serialize) type, so
-    /// [`Audit`](crate::Audit) gains it from its own serialization.
-    #[cfg(feature = "audit-json")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "audit-json")))]
-    #[doc(inline)]
-    pub use elide_export::ExportJson;
-    /// Flat-table export: [`Audit`](crate::Audit) projects into one
-    /// CSV table per [`Table`] variant.
-    ///
-    /// The `audit-zip` feature adds `ExportCsv::write_zip`, bundling
-    /// every table into a single archive.
-    #[cfg(feature = "audit-csv")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "audit-csv")))]
-    #[doc(inline)]
-    pub use elide_export::{ExportCsv, Table};
-}
-
 /// Certificates: what anonymize issues with a redacted file.
 ///
 /// Re-exported whole, like [`provider`]. The engine takes the crate
 /// without its `pdf` feature; a host that renders certificates
 /// depends on it directly with the feature on.
 #[doc(inline)]
-pub use elide_certificate as certificate;
-/// Providers: who does the detecting, and what a single request
-/// carries into them.
-///
-/// Re-exported whole rather than name by name. The crate keeps its
-/// internals private and re-exports a flat facade at its own root,
-/// so there is no stutter to work around and no hand-maintained
-/// import list here to drift out of step with it.
-#[doc(inline)]
-pub use elide_provider as provider;
-/// Review: a reviewer's edits over an audit's detections — add,
-/// retag, suppress, and the choices over hidden content.
-///
-/// Re-exported whole, like [`provider`]: elide reports what was
-/// detected, and this is the layer it does not model.
-#[doc(inline)]
-pub use elide_review as review;
+pub use elide_runtime_certificate as certificate;
+pub use elide_runtime_certificate::Certificate;
 /// Governance: what happens to sensitive data, and the vocabulary
 /// a request introduces.
 ///
@@ -127,7 +86,23 @@ pub use elide_review as review;
 /// stutters (`policy::policy::Policy`) and puts the vocabulary
 /// behind a module that has nothing to do with it.
 #[doc(inline)]
-pub use elide_schema as governance;
+pub use elide_runtime_governance as governance;
+/// Providers: who does the detecting, and what a single request
+/// carries into them.
+///
+/// Re-exported whole rather than name by name. The crate keeps its
+/// internals private and re-exports a flat facade at its own root,
+/// so there is no stutter to work around and no hand-maintained
+/// import list here to drift out of step with it.
+#[doc(inline)]
+pub use elide_runtime_provider as provider;
+/// Review: a reviewer's edits over an audit's detections — add,
+/// retag, suppress, and the choices over hidden content.
+///
+/// Re-exported whole, like [`provider`]: elide reports what was
+/// detected, and this is the layer it does not model.
+#[doc(inline)]
+pub use elide_runtime_review as review;
 /// Templates: ready-to-run [`Policy`](governance::policy::Policy)
 /// sets for common regulatory postures.
 ///
@@ -138,7 +113,7 @@ pub use elide_schema as governance;
 /// posture (HIPAA, GDPR Article 9, PCI DSS, CCPA/CPRA) instead of
 /// authoring the governance surface by hand.
 #[doc(inline)]
-pub use elide_template as template;
+pub use elide_runtime_template as template;
 
 pub use self::audit::{
     Analyzed, Anonymized, Audit, RegisteredComponents, RegisteredEnricher, RegisteredRecognizer,

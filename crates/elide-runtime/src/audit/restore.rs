@@ -14,8 +14,8 @@ use elide::audit::AuditHash;
 use elide::report::Report;
 use elide::schema::Schema;
 use elide::{Error, ErrorKind, Result};
-use elide_provider::{CodecParams, ComponentSelection, DocumentContext};
-use elide_schema::recognition::Recognition;
+use elide_runtime_governance::recognition::Recognition;
+use elide_runtime_provider::{CodecParams, ComponentSelection, DocumentContext};
 use serde::Deserialize;
 
 use super::Audit;

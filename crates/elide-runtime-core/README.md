@@ -19,8 +19,8 @@ crates' tests share, for extracting and checking an error from a
 result whose value cannot be printed. A crate enables it in its
 dev-dependencies only, so no production build includes them.
 
-It stays narrow on purpose. Governance belongs to elide-schema,
-deployment configuration to elide-deployment, and the engine to
+It stays narrow on purpose. Governance belongs to elide-runtime-governance,
+deployment configuration to elide-runtime-deployment, and the engine to
 elide-runtime; a type joins this crate only when several of those
 need it and it fits none of them.
 

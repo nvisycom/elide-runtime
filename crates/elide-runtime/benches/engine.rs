@@ -19,8 +19,8 @@ use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use elide_runtime::file::Document;
 use elide_runtime::provider::{Deployment, Provider, RequestContext};
 use elide_runtime::{AnonymizeRequest, Audit, Engine};
-use elide_schema::policy::Policy;
-use elide_template::PolicyTemplate;
+use elide_runtime_governance::policy::Policy;
+use elide_runtime_template::PolicyTemplate;
 use tokio::runtime::{Builder, Runtime};
 
 /// Who runs every redaction here, as its certificate names them.

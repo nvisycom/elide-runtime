@@ -11,9 +11,9 @@ mod support;
 
 use std::io::Cursor;
 
-use elide_export::{ExportCsv, ExportJson, Table};
 use elide_runtime::Audit;
-use elide_schema::policy::Policy;
+use elide_runtime::export::{ExportCsv, ExportJson, Table};
+use elide_runtime_governance::policy::Policy;
 use support::{REVIEWER, SoleDocument, engine, redact, removing, sample, scoped, zip_entry};
 
 use self::support::write_artefact;

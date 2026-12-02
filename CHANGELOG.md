@@ -17,26 +17,27 @@ does today rather than how it got here.
   other crates define, so a host reaches everything from here, and
   elide itself whole as `elide`. No crate mirrors elide's types one
   by one: a host names them through that path, so they are always
-  the version the engine was built with.
-- **elide-provider** — deployment-owned configuration: which NER, LLM,
+  the version the engine was built with. Audits export as JSON
+  documents or flat CSV tables, optionally zipped, behind the
+  `audit-json`, `audit-csv`, and `audit-zip` features.
+- **elide-runtime-provider** — deployment-owned configuration: which NER, LLM,
   OCR and STT backends exist, and the per-modality orchestrator built
   from them. A request toggles them; it does not choose them.
-- **elide-schema** — the wire schema for what happens to sensitive
+- **elide-runtime-governance** — the wire schema for what happens to sensitive
   data: policies, scopes, rules, predicates, operator specs, and the
   vocabulary a request introduces.
 - **elide-runtime-core** — the primitives every runtime crate shares
   and none owns: what a caller asserts about a document, the SHA-256
   a file is identified by, and the one walk over every modality.
-- **elide-template** — ready-to-run policy postures for HIPAA
+- **elide-runtime-template** — ready-to-run policy postures for HIPAA
   §164.514, GDPR Article 9, PCI DSS §3.3.1/§3.5.1 and CCPA. Each
   carries its own version and the effective date of the text it
   encodes, independent of the crate release.
-- **elide-review** — reviewer edits over a report: add, retag,
+- **elide-runtime-review** — reviewer edits over a report: add, retag,
   suppress, and remove, keep or remove all hidden content. Validated
   against the report, then applied as one elide review under the
   actor the host authenticated, so a set that cannot apply in full
   applies not at all, and an edit cannot claim to be someone else's.
-- **elide-export** — audits as JSON documents or CSV tables.
 
 ### Detection and redaction
 
@@ -115,7 +116,7 @@ does today rather than how it got here.
   file: what was withheld and why, without the values, plus the
   SHA-256 of the file read and the file written, each policy it ran
   under with a digest of its content, and what the caller asserted.
-- `elide-certificate` defines the certificate, depending on elide
+- `elide-runtime-certificate` defines the certificate, depending on elide
   and the wire schema alone; the engine takes it without its `pdf`
   feature. With the feature, on by default, a certificate renders as
   a PDF/A-2b summary, usually one page, typeset with Typst: the

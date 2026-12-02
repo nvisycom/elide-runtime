@@ -84,30 +84,30 @@ codec-sniff = ["elide/codec-sniff"]
 ## rendering dep.
 codec-pdf-render = ["codec-pdf", "elide/codec-pdf-render"]
 
-## JSON audit export via `elide_export::ExportJson`.
-audit-json = ["dep:elide-export", "elide-export/json"]
-## CSV audit export via `elide_export::ExportCsv`.
-audit-csv = ["dep:elide-export", "elide-export/csv"]
+## JSON audit export via `export::ExportJson`.
+audit-json = []
+## CSV audit export via `export::ExportCsv`.
+audit-csv = ["dep:csv"]
 ## Bundle every audit CSV table into one zip archive via
-## `elide_export::ExportCsv::write_zip`.
-audit-zip = ["audit-csv", "elide-export/zip"]
+## `export::ExportCsv::write_zip`.
+audit-zip = ["audit-csv", "dep:zip"]
 
 ## Ship the Deepgram-backed STT backend, so a deployment can
 ## transcribe through Deepgram's hosted API instead of a self-hosted
 ## service. Off by default: it pulls a third-party HTTP client, and
 ## it sends audio off your infrastructure before redaction runs.
-deepgram = ["elide-provider/deepgram"]
+deepgram = ["elide-runtime-provider/deepgram"]
 
 ## Ship Pioneer's hosted GLiNER service as a NER backend. Off by
 ## default: it sends document text to a third party, and Pioneer's
 ## zero-retention option is a request rather than a guarantee.
-pioneer = ["elide-provider/pioneer"]
+pioneer = ["elide-runtime-provider/pioneer"]
 
 ## Ship Google Cloud Document AI as an OCR backend. Off by default:
 ## it sends document images to a third party. Building its client is
 ## async, so a deployment naming it is built through
 ## `Provider::try_new` rather than `Provider::new`.
-google-document-ai = ["elide-provider/google-document-ai"]
+google-document-ai = ["elide-runtime-provider/google-document-ai"]
 
 ## Turn on the test-only mock variants
 ## (`{Ner,Ocr,Stt,Llm}BackendConfig::Mock`) and the elide mock
@@ -115,7 +115,7 @@ google-document-ai = ["elide-provider/google-document-ai"]
 ## config cannot ship a mock recognizer.
 mocks = [
     "elide/mocks",
-    "elide-provider/mocks",
+    "elide-runtime-provider/mocks",
 ]
 
 [package.metadata.docs.rs]
@@ -127,18 +127,19 @@ rustdoc-args = ["--cfg", "docsrs"]
 elide = { workspace = true, features = ["codec-text", "tabular", "image", "audio", "schema"] }
 
 # Elide Runtime
-elide-certificate = { workspace = true, features = [] }
-elide-export = { workspace = true, features = [], optional = true }
-elide-provider = { workspace = true, features = [] }
-elide-review = { workspace = true, features = [] }
+elide-runtime-certificate = { workspace = true, features = [] }
 elide-runtime-core = { workspace = true, features = [] }
-elide-schema = { workspace = true, features = [] }
-elide-template = { workspace = true }
+elide-runtime-governance = { workspace = true, features = [] }
+elide-runtime-provider = { workspace = true, features = [] }
+elide-runtime-review = { workspace = true, features = [] }
+elide-runtime-template = { workspace = true }
 
 # Serialization
 serde = { workspace = true, features = ["derive"] }
 serde-value = { workspace = true, features = [] }
 serde_json = { workspace = true, features = [] }
+csv = { workspace = true, features = [], optional = true }
+zip = { workspace = true, features = ["deflate"], optional = true }
 schemars = { workspace = true, features = [] }
 
 # Primitive datatypes
@@ -149,9 +150,8 @@ jiff = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
 # Elide Runtime
-elide-certificate = { workspace = true, features = ["pdf"] }
-elide-export = { workspace = true, features = ["json", "csv", "zip"] }
 elide-runtime = { path = ".", features = ["mocks", "audit-json", "audit-csv", "audit-zip"] }
+elide-runtime-certificate = { workspace = true, features = ["pdf"] }
 elide-runtime-core = { workspace = true, features = ["testing"] }
 
 # Serialization
@@ -170,7 +170,7 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 # Benchmarking
 criterion = { workspace = true }
-elide-template = { workspace = true }
+elide-runtime-template = { workspace = true }
 
 [[bench]]
 name = "engine"

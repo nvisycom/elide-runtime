@@ -1893,26 +1893,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "elide-certificate"
-version = "0.1.0"
-dependencies = [
- "bytes",
- "elide",
- "elide-runtime-core",
- "elide-schema",
- "hipstr",
- "jiff 1.0.3",
- "qrcode",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "typst",
- "typst-layout",
- "typst-pdf",
- "uuid",
-]
-
-[[package]]
 name = "elide-codec"
 version = "0.1.0"
 source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
@@ -1952,18 +1932,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "elide-deployment"
-version = "0.1.0"
-dependencies = [
- "elide",
- "hipstr",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "toml 1.2.3+spec-1.1.0",
-]
-
-[[package]]
 name = "elide-detection"
 version = "0.1.0"
 source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
@@ -1997,17 +1965,6 @@ dependencies = [
  "serde_json",
  "smallvec",
  "uuid",
-]
-
-[[package]]
-name = "elide-export"
-version = "0.1.0"
-dependencies = [
- "csv",
- "elide",
- "serde",
- "serde_json",
- "zip",
 ]
 
 [[package]]
@@ -2209,31 +2166,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "elide-provider"
-version = "0.1.0"
-dependencies = [
- "criterion",
- "elide",
- "elide-bentoml",
- "elide-deepgram",
- "elide-deployment",
- "elide-google-document-ai",
- "elide-llm",
- "elide-pdf",
- "elide-pioneer-gliner",
- "elide-provider",
- "elide-review",
- "elide-runtime-core",
- "elide-schema",
- "elide-template",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "tokio",
- "uuid",
-]
-
-[[package]]
 name = "elide-redaction"
 version = "0.1.0"
 source = "git+https://github.com/nvisycom/elide?branch=main#4f759e258db38d1cccde3d340374bc58f78552dd"
@@ -2259,33 +2191,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "elide-review"
-version = "0.1.0"
-dependencies = [
- "elide",
- "elide-runtime-core",
- "elide-schema",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "uuid",
-]
-
-[[package]]
 name = "elide-runtime"
 version = "0.1.0"
 dependencies = [
  "bytes",
  "criterion",
+ "csv",
  "elide",
- "elide-certificate",
- "elide-export",
- "elide-provider",
- "elide-review",
  "elide-runtime",
+ "elide-runtime-certificate",
  "elide-runtime-core",
- "elide-schema",
- "elide-template",
+ "elide-runtime-governance",
+ "elide-runtime-provider",
+ "elide-runtime-review",
+ "elide-runtime-template",
  "hipstr",
  "jiff 1.0.3",
  "schemars 1.2.3",
@@ -2295,6 +2214,26 @@ dependencies = [
  "tokio",
  "uuid",
  "zip",
+]
+
+[[package]]
+name = "elide-runtime-certificate"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "elide",
+ "elide-runtime-core",
+ "elide-runtime-governance",
+ "hipstr",
+ "jiff 1.0.3",
+ "qrcode",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "typst",
+ "typst-layout",
+ "typst-pdf",
+ "uuid",
 ]
 
 [[package]]
@@ -2309,7 +2248,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "elide-schema"
+name = "elide-runtime-deployment"
+version = "0.1.0"
+dependencies = [
+ "elide",
+ "hipstr",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "elide-runtime-governance"
 version = "0.1.0"
 dependencies = [
  "elide",
@@ -2322,11 +2273,48 @@ dependencies = [
 ]
 
 [[package]]
-name = "elide-template"
+name = "elide-runtime-provider"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "elide",
+ "elide-bentoml",
+ "elide-deepgram",
+ "elide-google-document-ai",
+ "elide-llm",
+ "elide-pdf",
+ "elide-pioneer-gliner",
+ "elide-runtime-core",
+ "elide-runtime-deployment",
+ "elide-runtime-governance",
+ "elide-runtime-provider",
+ "elide-runtime-template",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "elide-runtime-review"
 version = "0.1.0"
 dependencies = [
  "elide",
- "elide-schema",
+ "elide-runtime-core",
+ "elide-runtime-governance",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "elide-runtime-template"
+version = "0.1.0"
+dependencies = [
+ "elide",
+ "elide-runtime-governance",
  "hipstr",
  "jiff 1.0.3",
  "schemars 1.2.3",

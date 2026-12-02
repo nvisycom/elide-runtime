@@ -9,7 +9,7 @@ use elide::PartId;
 use elide::modality::tabular::Tabular;
 use elide_runtime::file::Document;
 use elide_runtime::provider::{CodecParams, RequestContext};
-use elide_schema::policy::Policy;
+use elide_runtime_governance::policy::Policy;
 
 use self::support::{analyze_with, doc, engine, scoped};
 

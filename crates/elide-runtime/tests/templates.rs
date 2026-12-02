@@ -1,4 +1,4 @@
-//! End-to-end tests for the templates shipped in [`elide_template`].
+//! End-to-end tests for the templates shipped in [`elide_runtime_template`].
 //!
 //! Each test submits a template through the full analyze →
 //! anonymize pipeline against the plaintext sample and asserts
@@ -11,7 +11,7 @@ mod support;
 
 use elide_runtime::provider::KeyConfig;
 use elide_runtime::{AnonymizeRequest, Engine};
-use elide_template::{
+use elide_runtime_template::{
     GdprArticle9Treatment, GdprSensitiveScope, HipaaAccountNumbers, HipaaDeidMethod, PciDssPart,
     PciPanRender, PolicyTemplate, Template,
 };
@@ -31,7 +31,7 @@ const SSN: &str = "123-45-6789";
 /// request, so the engine itself carries none.
 fn key() -> KeyConfig {
     KeyConfig::Static {
-        key: b"elide-template-test-key-32bytes!".to_vec(),
+        key: b"elide-runtime-template-test-key-32bytes!".to_vec(),
     }
 }
 
@@ -104,7 +104,7 @@ async fn hipaa_limited_data_set_erases_contact_info_from_sample() {
     // Harbor and LDS (email, phone, SSN, address, name). The
     // distinguishing survivor set for LDS (dates, ages, ZIP)
     // isn't in this sample: that split is proved by
-    // `elide-template`'s unit tests. This test's job is to
+    // `elide-runtime-template`'s unit tests. This test's job is to
     // confirm the LDS template wires end-to-end through the
     // engine and erases what §164.514(e)(2) tells it to.
     let template = PolicyTemplate::HipaaDeidentification {

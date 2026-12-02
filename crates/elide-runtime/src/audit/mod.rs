@@ -35,11 +35,11 @@ mod csv;
 mod registered;
 mod stored;
 
-use elide::audit::AuditHash;
-use elide::modality::Modality;
-use elide::report::{AppliedReport, Artifacts, Report};
+use elide::audit::{AuditHash, AuditKindTag};
+use elide::report::{AppliedReport, Artifacts, PartEntity, Report};
 use elide_runtime_governance::recognition::Recognition;
 use elide_runtime_provider::{CodecParams, DocumentContext};
+use schemars::JsonSchema;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -121,13 +121,15 @@ pub struct Anonymized {
 /// and the registry its report's modalities are read under.
 /// [`Schema::json_schema`] describes its wire form under that
 /// registry; its `JsonSchema` describes it under
-/// [`Schema::builtin`].
+/// [`Schema::builtin`]. Both are the same derived schema, but for
+/// the report's modalities.
 ///
 /// [`Report`]: elide::report::Report
 /// [`Schema::read`]: elide::schema::Schema::read
 /// [`Schema::json_schema`]: elide::schema::Schema::json_schema
 /// [`Schema::builtin`]: elide::schema::Schema::builtin
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
 pub struct Audit {
     /// The detections: elide's own report, every document and the
     /// parts nested in one, each entity carrying its provenance
@@ -140,6 +142,7 @@ pub struct Audit {
     /// [`Report`]: elide::report::Report
     /// [`Report::parts`]: elide::report::Report::parts
     /// [`EditSet::apply`]: crate::review::EditSet::apply
+    #[schemars(schema_with = "stored::builtin_report")]
     pub report: Report,
     /// The digest of the file analyzed.
     ///
@@ -224,38 +227,33 @@ impl Audit {
     /// [`Unmatched`]: elide::certificate::Disclosure::Unmatched
     #[must_use]
     pub fn unhandled(&self) -> Vec<Unhandled> {
-        let mut unhandled = Vec::new();
-        elide_runtime_core::each_modality!(|M| unhandled.extend(self.unhandled_in::<M>()));
-        unhandled
-    }
-
-    /// One modality's unhandled detections, across the body and
-    /// every container part.
-    ///
-    /// A nested part is where this matters most: a DOCX's embedded
-    /// image is exactly the place a text-only policy leaves
-    /// something behind, so reading the document alone would miss
-    /// the case the method exists for.
-    fn unhandled_in<M: Modality>(&self) -> impl Iterator<Item = Unhandled> + '_ {
-        // The part tree alone: the sole document is itself a
-        // depth-1 part, so reading it as well would report every
+        // The part tree alone, every modality and container part: a
+        // DOCX's embedded image is exactly the place a text-only
+        // policy leaves something behind. The sole document is itself
+        // a depth-1 part, so reading it as well would report every
         // entity of a single-document report twice.
-        let parts = self.report.parts();
-        parts
-            .ids()
-            .flat_map(move |(id, _)| {
-                parts
-                    .get::<M>(id)
-                    .map(|part| part.entities())
-                    .unwrap_or_default()
-                    .iter()
+        self.report
+            .parts()
+            .entities()
+            .filter(|PartEntity { entity, .. }| {
+                // The pick on the entity's line, not anywhere in its
+                // trail: one an absorbed detection carried in is not
+                // what the entity is picked for now.
+                !entity.is_suppressed()
+                    && !entity
+                        .line()
+                        .any(|event| event.tag() == AuditKindTag::Selected)
             })
-            .filter(|e| e.audit().selection().is_none() && !e.is_suppressed())
-            .map(|e| Unhandled {
-                entity_id: e.id(),
-                modality: M::NAME,
-                label: e.label().as_str().to_owned(),
-            })
+            .map(
+                |PartEntity {
+                     modality, entity, ..
+                 }| Unhandled {
+                    entity_id: entity.id(),
+                    modality,
+                    label: entity.label().as_str().to_owned(),
+                },
+            )
+            .collect()
     }
 }
 

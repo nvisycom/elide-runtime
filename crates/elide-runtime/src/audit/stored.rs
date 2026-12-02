@@ -7,7 +7,7 @@ use elide::schema::{Schema, SchemaPending, Stored, StoredSchema, digest};
 use elide::{Error, Result};
 use elide_runtime_governance::recognition::Recognition;
 use elide_runtime_provider::{CodecParams, DocumentContext};
-use schemars::{JsonSchema, Schema as Json, SchemaGenerator, json_schema};
+use schemars::{JsonSchema, Schema as Json, SchemaGenerator};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::Audit;
@@ -49,39 +49,25 @@ impl Stored for Audit {
 }
 
 impl StoredSchema for Audit {
-    /// The wire form, its report's parts one arm per modality
+    /// The derived schema, its report's parts one arm per modality
     /// `registry` reads.
     fn schema(registry: &Schema, generator: &mut SchemaGenerator) -> Json {
-        json_schema!({
-            "type": "object",
-            "properties": {
-                "report": registry.json_schema::<Report>(generator),
-                "source": generator.subschema_for::<Sha256>(),
-                "context": generator.subschema_for::<DocumentContext>(),
-                "recognition": generator.subschema_for::<Vec<Recognition>>(),
-                "codec": generator.subschema_for::<CodecParams>(),
-            },
-            "required": ["report", "source", "context", "codec"],
-            "additionalProperties": false,
-        })
+        let mut schema = <Self as JsonSchema>::json_schema(generator);
+        let report = registry.json_schema::<Report>(generator);
+        schema
+            .get_mut("properties")
+            .and_then(|properties| properties.as_object_mut())
+            .expect("a struct's schema lists its properties")
+            .insert("report".to_owned(), report.into());
+        schema
     }
 }
 
-/// The wire form under every modality elide compiles in, as for
-/// elide's own [`Report`]. A host registering its own reads it with
-/// [`Schema::json_schema`].
-impl JsonSchema for Audit {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        "Audit".into()
-    }
-
-    fn schema_id() -> std::borrow::Cow<'static, str> {
-        concat!(module_path!(), "::Audit").into()
-    }
-
-    fn json_schema(generator: &mut SchemaGenerator) -> Json {
-        Schema::builtin().json_schema::<Self>(generator)
-    }
+/// The schema of an [`Audit`]'s report under every modality elide
+/// compiles in, inline rather than a shared definition: a registry's
+/// own replaces it ([`StoredSchema::schema`]).
+pub(super) fn builtin_report(generator: &mut SchemaGenerator) -> Json {
+    Schema::builtin().json_schema::<Report>(generator)
 }
 
 /// The wire form of an [`Audit`], its report held until the registry

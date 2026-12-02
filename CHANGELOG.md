@@ -148,8 +148,9 @@ does today rather than how it got here.
   `Schema::read`, as it does a report, a review or artifacts, under the
   registry it reads them with, and `Schema::json_schema` describes it
   under that registry.
-- The CSV export walks every entity through elide's modality-free view,
-  so a modality elide adds appears in it without a change here.
+- The CSV export and `Audit::unhandled` walk every entity through
+  elide's modality-free view, so a modality elide adds appears in them
+  without a change here.
 - Detections no policy acted on are reported rather than left silent.
 - `anonymize` issues a certificate to hand over with the redacted
   file: what was withheld and why, without the values, plus the

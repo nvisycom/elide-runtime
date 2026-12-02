@@ -125,6 +125,18 @@ async fn an_audit_reads_back_under_the_hosts_registry() {
         ["text"],
         "the schema describes the registry's modalities"
     );
+
+    // The rest is the struct's own derived schema: its fields'
+    // docs, which of them are required, and no field besides.
+    let schema = schema.as_value();
+    assert!(
+        schema["properties"]["source"]["description"].is_string(),
+        "fields carry their docs: {schema}"
+    );
+    assert_eq!(schema["additionalProperties"], false, "{schema}");
+    let required = schema["required"].as_array().expect("required fields");
+    assert!(!required.contains(&"recognition".into()), "{schema}");
+    assert!(required.contains(&"report".into()), "{schema}");
 }
 
 #[tokio::test]

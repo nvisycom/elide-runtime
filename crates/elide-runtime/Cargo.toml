@@ -126,7 +126,6 @@ elide-runtime-template = { workspace = true }
 
 # Serialization
 serde = { workspace = true, features = ["derive"] }
-serde-value = { workspace = true, features = [] }
 serde_json = { workspace = true, features = [] }
 csv = { workspace = true, features = [], optional = true }
 zip = { workspace = true, features = ["deflate"], optional = true }

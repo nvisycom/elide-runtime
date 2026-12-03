@@ -13,7 +13,7 @@ use elide::modality::Modality;
 use elide::modality::text::Text;
 use elide::report::{AppliedReport, Part, Parts, Report};
 use elide::schema::Schema;
-use elide::{Error, Result};
+use elide::{Error, PartId, Result};
 use elide_runtime::file::Document;
 use elide_runtime::provider::{Deployment, Provider, RequestContext};
 use elide_runtime::review::{Edit, EditSet, Suppress};
@@ -186,42 +186,37 @@ pub fn write_artefact(stem: &str, tag: &str, bytes: &[u8]) {
         .unwrap_or_else(|err| panic!("write artefact {}: {err}", path.display()));
 }
 
-/// Reading the one document a single-document report holds.
-pub trait SoleDocument {
-    /// The top-level document, as modality `M`.
+/// Reading the document's own content, the root part, from a report.
+pub trait RootPart {
+    /// The report's parts.
+    fn report_parts(&self) -> Parts<'_>;
+
+    /// The root part, as modality `M`.
     ///
     /// # Errors
     ///
-    /// When the report holds no top-level document, or more than
-    /// one, or holds it as another modality.
-    fn document<M: Modality>(&self) -> Result<Part<'_, M>>;
+    /// When the report holds no root part, or holds it as another
+    /// modality.
+    fn root<M: Modality>(&self) -> Result<Part<'_, M>> {
+        self.report_parts().get::<M>(&PartId::root())
+    }
 
-    /// The text entities of the top-level document, which must be a
-    /// text body.
+    /// The text entities of the root part, which must be a text body.
     fn text_entities(&self) -> &[Entity<Text>] {
-        self.document::<Text>()
-            .expect("the report's sole document is a text body")
+        self.root::<Text>()
+            .expect("the document's own content is a text body")
             .entities()
     }
 }
 
-impl SoleDocument for Report {
-    fn document<M: Modality>(&self) -> Result<Part<'_, M>> {
-        sole(self.parts())
+impl RootPart for Report {
+    fn report_parts(&self) -> Parts<'_> {
+        self.parts()
     }
 }
 
-impl SoleDocument for AppliedReport {
-    fn document<M: Modality>(&self) -> Result<Part<'_, M>> {
-        sole(self.parts())
+impl RootPart for AppliedReport {
+    fn report_parts(&self) -> Parts<'_> {
+        self.parts()
     }
-}
-
-/// The top-level document `parts` reads, as modality `M`.
-fn sole<M: Modality>(parts: Parts<'_>) -> Result<Part<'_, M>> {
-    let mut documents = parts.documents();
-    let (Some(id), None) = (documents.next(), documents.next()) else {
-        return Err(Error::malformed("the report holds no sole document"));
-    };
-    parts.get::<M>(id)
 }

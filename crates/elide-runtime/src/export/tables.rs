@@ -28,8 +28,8 @@ use elide::{PartId, Result};
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
-use super::{Anonymized, Audit};
-use crate::export::{ExportCsv, Table, write_rows};
+use super::{ExportCsv, Table, write_rows};
+use crate::{Anonymized, Audit};
 
 impl ExportCsv for Audit {
     /// Entities first, then their provenance, then reviewer
@@ -60,9 +60,9 @@ impl ExportCsv for Audit {
     /// `(entity_id, event_index)`, reviews by
     /// `(entity_id, timestamp)`.
     ///
-    /// `part_id` is the part's path, segments joined for display,
-    /// and `coref` is empty
-    /// outside a coreference cluster.
+    /// `part_id` is the part's path within the document as a JSON
+    /// array, `[]` for the document's own content, and `coref` is
+    /// empty outside a coreference cluster.
     ///
     /// Locations and nested event payloads are dropped: CSV holds
     /// neither polymorphic locations nor event chains. Callers who

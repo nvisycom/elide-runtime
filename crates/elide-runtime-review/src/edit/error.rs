@@ -40,41 +40,16 @@ pub enum EditError {
     ///
     /// Rejected rather than skipped for the same reason as an
     /// unknown target: landing drops an add whose part does not
-    /// resolve, as another modality or not at all, so the addition would vanish and the
-    /// reviewer would be told it landed.
+    /// resolve, as another modality or not at all, so the addition
+    /// would vanish and the reviewer would be told it landed.
     UnknownPart {
-        /// The part path the edit names, top-level document first.
+        /// The part path the edit names within the document, empty
+        /// for the document's own content.
         part: Vec<String>,
         /// The modality the add carries, which is what the part was
         /// searched for.
         modality: &'static str,
     },
-    /// An add leaves its part unset against a report describing
-    /// several documents, so "the one I sent" names nothing.
-    ///
-    /// An unset part is shorthand for the sole document, which only
-    /// resolves when the report holds exactly one. With several,
-    /// there is nothing to resolve it to and the addition would
-    /// silently go nowhere.
-    AmbiguousPart {
-        /// How many documents the report describes. Always more
-        /// than one: an empty report is [`EmptyReport`] instead,
-        /// and exactly one is the case this variant excludes.
-        ///
-        /// [`EmptyReport`]: Self::EmptyReport
-        documents: usize,
-    },
-    /// An edit is applied to a report describing no document at
-    /// all.
-    ///
-    /// Distinct from [`AmbiguousPart`]: naming a part cannot help,
-    /// because the report holds none. A report is empty only when
-    /// analysis never ran, or ran against a document the
-    /// orchestrator has no pipeline for, so the fix is upstream of
-    /// the edit.
-    ///
-    /// [`AmbiguousPart`]: Self::AmbiguousPart
-    EmptyReport,
     /// An edit names an entity the report does not hold — a stale
     /// id, or one filed under the wrong modality.
     ///
@@ -135,10 +110,7 @@ impl EditError {
             | Self::HiddenContentItem { entity_id, .. } => Some(*entity_id),
             // An add names no entity: the engine mints the id when
             // the edit lands.
-            Self::UnknownPart { .. }
-            | Self::AmbiguousPart { .. }
-            | Self::EmptyReport
-            | Self::Refused { .. } => None,
+            Self::UnknownPart { .. } | Self::Refused { .. } => None,
         }
     }
 
@@ -193,22 +165,17 @@ impl fmt::Display for EditError {
                  `{earlier}` and `{later}` answer the same question differently. \
                  Send one.",
             ),
+            Self::UnknownPart { part, modality } if part.is_empty() => write!(
+                f,
+                "the document's own content is not `{modality}`: name the \
+                 embedded part the addition belongs to.",
+            ),
             Self::UnknownPart { part, modality } => write!(
                 f,
                 "no `{modality}` part `{}` in this report: the add names \
                  a part the document does not carry, or one holding a \
                  different medium.",
                 part.join(" / "),
-            ),
-            Self::AmbiguousPart { documents } => write!(
-                f,
-                "the add leaves its part unset, which means the sole \
-                 document, but this report describes {documents} of them. \
-                 Name the part the addition belongs to.",
-            ),
-            Self::EmptyReport => f.write_str(
-                "this report describes no document, so there is nothing \
-                 to edit: analyze must run first.",
             ),
             Self::UnknownTarget {
                 entity_id,

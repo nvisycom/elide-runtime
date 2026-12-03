@@ -136,9 +136,20 @@ does today rather than how it got here.
   the recognition context, the codec parameters and the request's
   vocabulary, so `anonymize` compiles against the same labels and
   decodes to the same bytes `analyze` did. The key is never recorded.
+- An audit holds three things: the `report`, its `source` (the
+  file's SHA-256 and the salt its certificate is sealed with), and
+  what anonymize `replay`s (the caller's context, vocabularies, and
+  codec settings). `Analyzed`, `Anonymized` and the registered
+  components are the engine's, and no longer sit beside it.
 - An audit records the SHA-256 of the file analyzed, and `anonymize`
-  refuses any other file under the same name, since the audit's
-  offsets would land on different content.
+  refuses any other file, or the same bytes read as another format, since the audit's offsets would land on
+  different content. The audit is tied to the bytes, not the file's
+  name: a file renamed between the passes still redacts, and the
+  certificate records the name it was given at anonymize.
+- A report covers one document, as elide's does: a part is addressed
+  by its path within the document, `[]` for the document's own
+  content, in the CSV export, a reviewer's `add`, and the
+  certificate's findings.
 - An audit, and the artifacts beside it, read back only against
   the digest it had when it was written, so one changed in transit —
   an entity dropped, a trail cut back, a setting swapped — is refused.
@@ -154,8 +165,16 @@ does today rather than how it got here.
 - Detections no policy acted on are reported rather than left silent.
 - `anonymize` issues a certificate to hand over with the redacted
   file: what was withheld and why, without the values, plus the
-  SHA-256 of the file read and the file written, each policy it ran
-  under with a digest of its content, and what the caller asserted.
+  SHA-256 of the file written, each policy it ran under with a
+  digest of its content, and what the caller asserted. The file
+  read is named by a sealed digest, SHA-256 of a random salt then
+  the file: a plain one would let the recipient confirm a guess at
+  a withheld value. Analyze draws the salt and the audit keeps it,
+  so the issuer can show the certificate covers an original by
+  handing over both.
+  Hidden content removed is counted by item, naming no part, and a
+  reviewer's reason appears as written, so it should never quote
+  what was withheld.
 - `elide-runtime-certificate` defines the certificate, depending on elide
   and the wire schema alone; the engine takes it without its `pdf`
   feature. With the feature, on by default, a certificate renders as

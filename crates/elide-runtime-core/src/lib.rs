@@ -13,6 +13,7 @@
 mod context;
 mod digest;
 mod modality;
+mod salt;
 pub mod strict;
 #[cfg(feature = "testing")]
 #[cfg_attr(docsrs, doc(cfg(feature = "testing")))]
@@ -25,3 +26,4 @@ pub use elide as __elide;
 
 pub use self::context::DocumentContext;
 pub use self::digest::Sha256;
+pub use self::salt::Salt;

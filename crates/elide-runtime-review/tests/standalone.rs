@@ -8,7 +8,7 @@
 use elide::PartId;
 use elide::audit::recognition::{Pattern, PatternRule};
 use elide::audit::review::ManualIntent;
-use elide::audit::{Actor, AuditKind};
+use elide::audit::{Actor, AuditHash, AuditKind};
 use elide::entity::{Entity, LabelRef};
 use elide::modality::image::{Image, ImageLocation};
 use elide::modality::text::{Text, TextLocation};
@@ -38,24 +38,24 @@ const REVIEWER: &str = "alice";
 fn entities(report: &Report) -> &[Entity<Text>] {
     report
         .parts()
-        .get::<Text>(&document())
+        .get::<Text>(&PartId::root())
         .map(|part| part.entities())
         .expect("text body")
 }
 
-/// The one document these reports hold. Since elide unified the
-/// body into the part tree, a document is a named depth-1 part and
-/// anything it embeds is a child of it.
-const DOCUMENT: &str = "report.docx";
-
-fn document() -> PartId {
-    PartId::leaf(DOCUMENT)
+/// An empty report on a document: its own content is the root part,
+/// and anything it embeds is a child of the root.
+fn new_report() -> Report {
+    Report::new(AuditHash::of_fields(["report.docx"]))
 }
 
 fn report_with_one() -> (Report, Uuid) {
     let e = entity("email_address", (0, 5));
     let id = e.id();
-    (Report::new().insert_part::<Text>(document(), vec![e]), id)
+    (
+        new_report().insert_part::<Text>(PartId::root(), vec![e]),
+        id,
+    )
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn edits_deserialize_from_a_request_body() {
     let Some(Edit::Add(add)) = edits.text.get(1) else {
         panic!("the second edit is the add");
     };
-    assert_eq!(add.part, None, "text goes to the document itself");
+    assert!(add.part.is_empty(), "text goes to the document itself");
     assert_eq!(
         add.location.range(),
         None,
@@ -144,7 +144,7 @@ fn apply_lands_add_retag_and_suppress_on_the_report() {
     edits.text.push(Edit::Add(Add {
         label: LabelRef::new("phone_number"),
         location: TextLocation::inline(10..22),
-        part: None,
+        part: Vec::new(),
         reason: None,
     }));
     edits.text.push(Edit::Retag(Retag {
@@ -227,12 +227,12 @@ fn a_third_retag_conflicts_with_the_first() {
 fn an_added_entity_keeps_its_reason_and_reviewer() {
     // The edit is consumed once applied, so if the trail does not
     // carry them the audit can no longer say who added the entity.
-    let mut report = Report::new().insert_part::<Text>(document(), Vec::new());
+    let mut report = new_report().insert_part::<Text>(PartId::root(), Vec::new());
     let mut edits = EditSet::default();
     edits.text.push(Edit::Add(Add {
         label: LabelRef::new("phone_number"),
         location: TextLocation::inline(10..22),
-        part: None,
+        part: Vec::new(),
         reason: Some("recognizer missed it".to_owned()),
     }));
     edits
@@ -428,19 +428,16 @@ fn an_image_add_lands_in_the_part_it_names() {
     // Text does not need this: a DOCX's `word/document.xml` text
     // belongs to the document part itself, and where a span came
     // from is carried by `TextLocation::source_refs`.
-    let part = document().child("word/media/image1.png");
-    let mut report = Report::new()
-        .insert_part::<Text>(document(), Vec::new())
+    let part = PartId::leaf("word/media/image1.png");
+    let mut report = new_report()
+        .insert_part::<Text>(PartId::root(), Vec::new())
         .insert_part::<Image>(part.clone(), Vec::new());
 
     let mut edits = EditSet::default();
     edits.edit(Edit::Add(Add::<Image> {
         label: LabelRef::new("person_name"),
         location: ImageLocation::new(BoundingBox::new(Point::new(0.0, 0.0), Point::new(4.0, 4.0))),
-        part: Some(vec![
-            DOCUMENT.to_owned(),
-            "word/media/image1.png".to_owned(),
-        ]),
+        part: vec!["word/media/image1.png".to_owned()],
         reason: None,
     }));
 
@@ -462,13 +459,13 @@ fn an_image_add_lands_in_the_part_it_names() {
 fn an_add_naming_an_absent_part_is_rejected() {
     // Landing drops an add whose part the report does not carry, so without this the addition would vanish and the
     // reviewer would be told it landed.
-    let report = Report::new().insert_part::<Text>(document(), Vec::new());
+    let report = new_report().insert_part::<Text>(PartId::root(), Vec::new());
 
     let mut edits = EditSet::default();
     edits.edit(Edit::Add(Add::<Text> {
         label: LabelRef::new("email_address"),
         location: TextLocation::inline(0..4),
-        part: Some(vec![DOCUMENT.to_owned(), "word/nonexistent.xml".to_owned()]),
+        part: vec!["word/nonexistent.xml".to_owned()],
         reason: None,
     }));
 
@@ -483,15 +480,16 @@ fn an_add_naming_an_absent_part_is_rejected() {
 }
 
 #[test]
-fn an_add_naming_no_part_needs_its_medium_in_the_document() {
-    // The sole document is text, so an image add with no part has
+fn an_add_naming_no_part_needs_its_medium_in_the_root() {
+    // The document's own content is text, so an image add with no
+    // part has
     // nowhere to go: rejected up front, not refused by elide later.
-    let report = Report::new().insert_part::<Text>(document(), Vec::new());
+    let report = new_report().insert_part::<Text>(PartId::root(), Vec::new());
     let mut edits = EditSet::default();
     edits.edit(Edit::Add(Add::<Image> {
         label: LabelRef::new("person_name"),
         location: ImageLocation::new(BoundingBox::new(Point::new(0.0, 0.0), Point::new(4.0, 4.0))),
-        part: None,
+        part: Vec::new(),
         reason: None,
     }));
     let err = edits

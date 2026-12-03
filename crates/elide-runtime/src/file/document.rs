@@ -37,17 +37,15 @@ use uuid::Uuid;
 /// [`Engine::analyze`]: crate::Engine::analyze
 #[derive(Debug, Clone)]
 pub struct Document {
-    /// What to call this document.
+    /// What to call this document: the file name the certificate
+    /// records, and what the format resolves from unless
+    /// [`extension`] says otherwise. A real filename reads best.
     ///
-    /// The engine keys the document's own content under this name
-    /// and prefixes every part beneath it, so it is the first
-    /// segment of every part path an audit reports:
-    /// `["report.docx", "word/media/image1.png"]`. A real filename
-    /// reads best.
+    /// It identifies nothing: the audit is tied to the document's
+    /// bytes, so a file renamed between analyze and anonymize still
+    /// redacts, and another file under the same name does not.
     ///
-    /// Must be unique within one analyze call. Two documents
-    /// sharing a name is rejected rather than silently merged,
-    /// since their parts would collide.
+    /// [`extension`]: Document::extension
     pub name: HipStr<'static>,
     /// Raw file bytes.
     pub bytes: Bytes,
@@ -86,11 +84,9 @@ impl Document {
     /// New document named `name`, with a freshly minted UUIDv7
     /// correlation id.
     ///
-    /// `name` is what the engine calls this document in every part
-    /// path it reports, *and* what the format resolves from: pass a
-    /// real filename (`report.docx`) and the codec follows. When the
-    /// name cannot say what the bytes are, chain
-    /// [`with_extension`].
+    /// The format resolves from `name`: pass a real filename
+    /// (`report.docx`) and the codec follows. When the name cannot
+    /// say what the bytes are, chain [`with_extension`].
     ///
     /// Chain [`with_content_type`] or [`with_correlation_id`] to
     /// set the other optional fields.

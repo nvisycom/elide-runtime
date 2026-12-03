@@ -70,7 +70,8 @@ pub enum Removal {
 pub struct HiddenItem {
     /// The item's entity id: what a reviewer's decision names.
     pub id: Uuid,
-    /// The part holding it, top-level document first.
+    /// The part holding it, as its path within the document: empty
+    /// for the document's own content.
     pub part: Vec<String>,
     /// The modality it was decoded as: `metadata` for a field,
     /// `text` for a comment or tracked change.

@@ -108,7 +108,7 @@ where
     for edit in M::bucket(edits) {
         let part = match edit.target() {
             Some(id) => part_of::<M>(report, id),
-            None => added_to(report, edit),
+            None => added_to(edit),
         };
         // Validation has already rejected an edit whose entity or
         // part the report does not hold.
@@ -153,17 +153,12 @@ where
     })
 }
 
-/// The part an add names: its path, or the sole document when it
-/// names none, which validation has checked holds the add's
-/// modality.
-fn added_to<M: EditBucket>(report: &Report, edit: &Edit<M>) -> Option<PartId> {
+/// The part an add names, by its path within the document.
+fn added_to<M: EditBucket>(edit: &Edit<M>) -> Option<PartId> {
     let Edit::Add(add) = edit else {
         return None;
     };
-    match &add.part {
-        Some(path) => Some(PartId::from_segments(path.clone())),
-        None => report.parts().documents().next().cloned(),
-    }
+    Some(PartId::from_segments(add.part.clone()))
 }
 
 /// The part of `report` holding the `M` entity `id`.

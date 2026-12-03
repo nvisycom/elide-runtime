@@ -169,50 +169,18 @@ fn validate_modality<M: RedactableModality>(
     for edit in edits {
         // An add names no entity — the engine mints the id when it
         // lands — but it addresses a part, and landing drops an add
-        // whose part does not resolve. A named part
-        // must exist; an unnamed one means the sole document, which
-        // only resolves when there is exactly one.
+        // whose part does not resolve, so the part must exist.
+        // Checked through `part::<M>`, not by path alone: a part held
+        // as another modality fails the same lookup landing makes, so
+        // a text add naming an image part would otherwise validate
+        // and then vanish.
         if let Edit::Add(add) = edit {
-            match add.part.as_deref() {
-                Some(part) => {
-                    // Checked through `part::<M>`, not by path
-                    // alone: a part held as another modality fails
-                    // the same lookup landing makes, so a text add
-                    // naming an image part would otherwise validate
-                    // and then vanish.
-                    let id = PartId::from_segments(part.to_vec());
-                    if report.parts().get::<M>(&id).is_err() {
-                        return Err(EditError::UnknownPart {
-                            part: part.to_vec(),
-                            modality: M::NAME,
-                        });
-                    }
-                }
-                None => {
-                    // Zero and many fail for different reasons and
-                    // take different fixes, so they are told apart:
-                    // naming a part answers the second and cannot
-                    // answer the first.
-                    let mut documents = report.parts().documents();
-                    match (documents.next(), documents.count()) {
-                        (None, _) => return Err(EditError::EmptyReport),
-                        // The sole document must hold this medium,
-                        // as a named part must.
-                        (Some(id), 0) => {
-                            if report.parts().get::<M>(id).is_err() {
-                                return Err(EditError::UnknownPart {
-                                    part: id.segments().map(str::to_owned).collect(),
-                                    modality: M::NAME,
-                                });
-                            }
-                        }
-                        (Some(_), rest) => {
-                            return Err(EditError::AmbiguousPart {
-                                documents: rest + 1,
-                            });
-                        }
-                    }
-                }
+            let id = PartId::from_segments(add.part.clone());
+            if report.parts().get::<M>(&id).is_err() {
+                return Err(EditError::UnknownPart {
+                    part: add.part.clone(),
+                    modality: M::NAME,
+                });
             }
         }
         let Some(id) = edit.target() else {

@@ -19,19 +19,18 @@ use elide::modality::text::{Text, TextLocation};
 use elide::primitive::{BoundingBox, Point};
 use elide::redaction::Attribution;
 use elide::report::AppliedReport;
-use elide_runtime::file::{Document, Sha256};
+use elide_runtime::file::Document;
 use elide_runtime::review::{Add, Edit, EditError, EditSet, Retag, Suppress};
-use elide_runtime::{AnonymizeRequest, Audit};
+use elide_runtime::{AnonymizeRequest, Audit, Replay, Source};
 use elide_runtime_governance::policy::Policy;
 use support::{
-    REVIEWER, SAMPLE_NAME, SoleDocument, analyze, anonymize, assert_error, body, engine,
-    expect_err, removing, round_trip, scoped, suppress,
+    REVIEWER, RootPart, SAMPLE_NAME, analyze, anonymize, assert_err, body, engine, removing,
+    round_trip, scoped, suppress,
 };
 use uuid::Uuid;
 
-/// The sample this file reviews, analyzed under [`SAMPLE_NAME`],
-/// which roots every part path in the report. Not the shared sample:
-/// these tests need two addresses and a span no recognizer flags.
+/// The sample this file reviews. Not the shared sample: these tests
+/// need two addresses and a span no recognizer flags.
 const SAMPLE: &[u8] = b"Email alice@example.com or bob@example.com. Case SECRET-9 open.";
 const POLICY_ID: uuid::Uuid = uuid::Uuid::from_u128(0x0123_4567_89ab_7000_8000_0000_0000_0042);
 
@@ -86,9 +85,8 @@ async fn review_and_apply(review: impl FnOnce(&Audit, &mut EditSet)) -> (String,
 fn unmatched(report: &AppliedReport) -> Vec<Finding> {
     report
         .certificate()
-        .documents
+        .disclosed
         .into_iter()
-        .flat_map(|document| document.disclosed)
         .filter(|disclosed| matches!(disclosed.why, Disclosure::Unmatched))
         .map(|disclosed| disclosed.finding)
         .collect()
@@ -110,7 +108,7 @@ fn ordered(audit: &Audit) -> Vec<Uuid> {
 }
 
 /// The body entity `id`, for asserting on its trail.
-fn entity<R: SoleDocument>(report: &R, id: Uuid) -> &Entity<Text> {
+fn entity<R: RootPart>(report: &R, id: Uuid) -> &Entity<Text> {
     report
         .text_entities()
         .iter()
@@ -183,7 +181,7 @@ async fn include_redacts_what_recognition_missed() {
         edits.edit(Edit::Add(Add::<Text> {
             label: LabelRef::new("email_address"),
             location: span_of(b"SECRET-9"),
-            part: None,
+            part: Vec::new(),
             reason: None,
         }));
     })
@@ -206,7 +204,7 @@ async fn include_stamps_manual_provenance() {
     edits.edit(Edit::Add(Add::<Text> {
         label: LabelRef::new("email_address"),
         location: span_of(b"SECRET-9"),
-        part: None,
+        part: Vec::new(),
         reason: None,
     }));
     edits
@@ -240,7 +238,7 @@ async fn include_rejects_a_foreign_modality() {
     edits.edit(Edit::Add(Add::<Image> {
         label: LabelRef::new("person_name"),
         location: ImageLocation::new(BoundingBox::new(Point::new(0.0, 0.0), Point::new(4.0, 4.0))),
-        part: Some(vec![SAMPLE_NAME.to_owned()]),
+        part: Vec::new(),
         reason: None,
     }));
     assert!(
@@ -269,7 +267,7 @@ async fn several_edits_compose_in_one_pass() {
         edits.edit(Edit::Add(Add::<Text> {
             label: LabelRef::new("email_address"),
             location: span_of(b"SECRET-9"),
-            part: None,
+            part: Vec::new(),
             reason: None,
         }));
     })
@@ -405,7 +403,7 @@ async fn an_add_edit_redacts_what_recognition_missed() {
         edits.edit(Edit::Add(Add::<Text> {
             label: LabelRef::new("email_address"),
             location: span_of(b"SECRET-9"),
-            part: None,
+            part: Vec::new(),
             reason: Some("recognizer missed it".to_owned()),
         }));
     })
@@ -497,9 +495,7 @@ async fn unhandled_names_a_detection_no_policy_acted_on() {
         !unhandled.is_empty(),
         "an unredacted detection is reported, not silent",
     );
-    // The sole document is itself a part, so reading the
-    // single-document shorthand *and* walking the part tree would
-    // report every entity of a one-document report twice.
+    // Each entity is reported once, under the part holding it.
     let mut ids: Vec<_> = unhandled.iter().map(|u| u.entity_id).collect();
     let found = ids.len();
     ids.sort_unstable();
@@ -525,10 +521,10 @@ async fn unhandled_reaches_into_container_parts() {
     // leaves something behind, so reading the body alone would miss
     // the case this method exists for.
     use elide::PartId;
+    use elide::audit::AuditHash;
     use elide::audit::recognition::{Pattern, PatternRule};
     use elide::primitive::{ComponentId, Confidence};
     use elide::report::Report;
-    use elide_runtime::provider::{CodecParams, DocumentContext};
 
     let detection = |label: &str| {
         let location = TextLocation::inline(0..4);
@@ -546,16 +542,14 @@ async fn unhandled_reaches_into_container_parts() {
     // A document detection and a nested-part detection, neither
     // acted on.
     let audit = Audit {
-        recognition: Vec::new(),
-        report: Report::new()
-            .insert_part::<Text>(PartId::leaf(SAMPLE_NAME), vec![detection("email_address")])
+        report: Report::new(AuditHash::of_fields([SAMPLE]))
+            .insert_part::<Text>(PartId::root(), vec![detection("email_address")])
             .insert_part::<Text>(
-                PartId::leaf(SAMPLE_NAME).child("word/embedded.txt"),
+                PartId::leaf("word/embedded.txt"),
                 vec![detection("phone_number")],
             ),
-        source: Sha256::of(SAMPLE),
-        context: DocumentContext::default(),
-        codec: CodecParams::default(),
+        source: Source::of(SAMPLE).expect("a source"),
+        replay: Replay::default(),
     };
 
     let unhandled = audit.unhandled();
@@ -570,31 +564,41 @@ async fn unhandled_reaches_into_container_parts() {
     );
 }
 
-/// A document renamed between the two passes is refused, not
-/// silently returned unredacted.
-///
-/// The name roots every part path in the report, and elide matches
-/// a document to its entities by it: a name the report does not
-/// carry matches nothing, and elide skips that document rather
-/// than failing. Without the guard this call hands back the
-/// original bytes with a clean `Ok` — the exact "you believe it is
-/// clean" fault the no-document check exists to prevent, reached by
-/// a different route.
+/// A document renamed between the two passes still redacts: the
+/// audit is tied to the bytes analyzed, not to what the file is
+/// called, and the certificate records the name it was given now.
 #[tokio::test]
-async fn anonymize_rejects_a_document_renamed_since_analyze() {
+async fn anonymize_redacts_a_document_renamed_since_analyze() {
     let engine = engine();
     let policies = [policy()];
     let audit = analyze(&engine, doc(), &policies).await;
 
     // Same bytes, different name.
     let renamed = support::doc("renamed.txt", SAMPLE);
-    let err = expect_err!(
-        engine
-            .anonymize(renamed, audit, &AnonymizeRequest::new(&policies, REVIEWER))
-            .await,
-        "a renamed document must not come back reported as redacted"
+    let out = anonymize(&engine, renamed, audit, &policies, REVIEWER).await;
+    assert!(
+        !body(&out).contains("@example.com"),
+        "the renamed document is redacted: {}",
+        body(&out),
     );
-    // The error names both what was sent and what the audit holds.
-    assert_error(&err, ErrorKind::Configuration, "renamed.txt");
-    assert_error(&err, ErrorKind::Configuration, SAMPLE_NAME);
+    assert_eq!(out.certificate.document.name, "renamed.txt");
+}
+
+#[tokio::test]
+async fn anonymize_refuses_a_document_read_as_another_format() {
+    let engine = engine();
+    let policies = [policy()];
+    let audit = analyze(&engine, doc(), &policies).await;
+
+    // Same bytes, read as CSV: other content, which the audit's
+    // offsets would land on.
+    let csv = support::doc("sample.csv", SAMPLE);
+    assert_err!(
+        engine
+            .anonymize(csv, audit, &AnonymizeRequest::new(&policies, REVIEWER))
+            .await,
+        ErrorKind::Configuration,
+        "but the audit was analyzed as",
+        "a document read as another format must be refused"
+    );
 }

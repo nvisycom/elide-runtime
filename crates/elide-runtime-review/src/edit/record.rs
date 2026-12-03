@@ -104,23 +104,21 @@ pub struct Add<M: RedactableModality> {
     /// [`Marked`]: elide::modality::text::Marked
     /// [`is_empty`]: elide::modality::text::TextLocation::is_empty
     pub location: M::Location,
-    /// The part this belongs to, as a path: `["report.docx"]` for
-    /// the document itself, `["report.docx", "word/media/image1.png"]`
-    /// for media it embeds. `None` means the request's sole
-    /// document, which is the common case and saves a caller
-    /// naming what it already sent.
+    /// The part this belongs to, as its path within the document:
+    /// empty for the document's own content, `["word/media/image1.png"]`
+    /// for media it embeds. Empty is the common case, and is left out
+    /// of the wire form.
     ///
     /// Nested media needs this: the report holds an embedded image
     /// as its own part, and an addition to one has nowhere to go
     /// without naming it. Text usually does not — a source
     /// reference already names the part it came from, alongside the
     /// raw range.
-    ///
-    /// `None` is an error when the request carried several
-    /// documents, since there is then no sole document to mean.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub part: Option<Vec<String>>,
-    /// Why the reviewer made this edit, when they said.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub part: Vec<String>,
+    /// Why the reviewer made this edit, when they said. The
+    /// certificate shows it as written, to whoever the redacted document is
+    /// handed: it should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
@@ -147,7 +145,9 @@ pub struct Retag<M: RedactableModality> {
     /// ran past it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<M::Location>,
-    /// Why the reviewer made this edit, when they said.
+    /// Why the reviewer made this edit, when they said. The
+    /// certificate shows it as written, to whoever the redacted document is
+    /// handed: it should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
@@ -162,7 +162,9 @@ pub struct Retag<M: RedactableModality> {
 pub struct Suppress {
     /// The entity to leave alone.
     pub id: Uuid,
-    /// Why the reviewer made this edit, when they said.
+    /// Why the reviewer made this edit, when they said. The
+    /// certificate shows it as written, to whoever the redacted document is
+    /// handed: it should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }

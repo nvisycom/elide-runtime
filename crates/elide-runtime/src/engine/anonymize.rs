@@ -6,6 +6,9 @@
 //! a way an audit can fail to describe the document in hand, and
 //! each would otherwise return the wrong bytes with a clean `Ok`.
 
+use bytes::Bytes;
+use elide::codec::Document as CodecDocument;
+use elide::report::{AppliedReport, Report};
 use elide::{Error, ErrorKind, Result};
 use elide_runtime_certificate::{Certificate, DocumentRecord, PolicyRecord};
 use elide_runtime_governance::policy::Policy;
@@ -14,9 +17,26 @@ use jiff::Timestamp;
 
 use super::Engine;
 use super::hidden::removals;
-use super::report::{document_names, encode_redacted, has_documents, names_a_document};
-use crate::audit::{Anonymized, Audit};
+use crate::audit::{Audit, Source};
 use crate::file::{Document, Sha256};
+
+/// What [`Engine::anonymize`] produced: the redacted document, the
+/// record of what was redacted, and the certificate to hand over
+/// with it.
+pub struct Anonymized {
+    /// The document, redacted and re-encoded in its own format.
+    pub document: Document,
+    /// What was redacted, by which operator under which rule:
+    /// elide's applied report, each entity's trail ending in its
+    /// redaction. Read-only, so it is never reviewed or applied
+    /// again; keep its [digest](AppliedReport::digest), and read a
+    /// stored one back with
+    /// [`Schema::read`](elide::schema::Schema::read).
+    pub report: AppliedReport,
+    /// What was withheld and why, the files read and written, and
+    /// the policies it ran under, holding none of what it withheld.
+    pub certificate: Certificate,
+}
 
 /// What a caller asks of one [`Engine::anonymize`]: the policies to
 /// apply, the key for keyed operators, and who is asking.
@@ -87,24 +107,19 @@ impl Engine {
     /// trail ending in the redaction that ran on it. To anonymize
     /// again, read the stored audit back.
     ///
-    /// `document` must be the file analyzed, byte for byte: the
-    /// report's entities sit at offsets into it, so it is checked
-    /// against the audit's [`source`](Audit::source) digest. The
-    /// [`Certificate`] then names that file, the one written, every
-    /// policy applied by digest, and who ran it.
+    /// `document` must be the file analyzed, byte for byte and read
+    /// as the same format: the report's entities sit at offsets into
+    /// it, so it is checked against the audit's
+    /// [`source`](Audit::source) and the format its report was
+    /// walked as. The [`Certificate`] then names that file, sealed,
+    /// the one written, every policy applied by digest, and who ran
+    /// it.
     ///
-    /// The label catalog is re-derived on every call, from two
-    /// sources. The request's policies bring the scopes and the
-    /// rules, so governance stays live between the two passes. The
-    /// audit brings the labels the analyze *request* introduced,
-    /// because a caller re-supplies policies but not the
-    /// [`RequestContext`] — and a custom label missing from the
-    /// catalog is a label a policy scope cannot resolve, which fails
-    /// the call rather than redacting nothing.
-    ///
-    /// What must *not* drift travels on the audit for the same
-    /// reason: the recognition context, the codec params, and that
-    /// vocabulary, all as [`analyze`](Self::analyze) saw them.
+    /// The request's policies are compiled afresh, so governance
+    /// stays live between the two passes; what must not drift (the
+    /// context, the vocabularies, the decode) is the audit's
+    /// [`Replay`](crate::Replay), as [`analyze`](Self::analyze) ran
+    /// under it.
     ///
     /// # Composition
     ///
@@ -123,14 +138,16 @@ impl Engine {
     ///
     /// Returns [`Configuration`](ErrorKind::Configuration) for a
     /// request naming no one in [`by`](AnonymizeRequest::by), a
-    /// policy that cannot compile, an audit that was never
-    /// analyzed, or a document that is not the one analyzed, and
+    /// policy that cannot compile or names a keyed operator with no
+    /// [`key`](AnonymizeRequest::key), an audit that was never
+    /// analyzed, or a document that is not the one analyzed (other
+    /// bytes, or the same read as another format);
     /// [`MalformedInput`](ErrorKind::MalformedInput) for a document
-    /// the codec cannot decode.
+    /// the codec cannot decode; and
+    /// [`Redaction`](ErrorKind::Redaction) when the redacted document
+    /// cannot be encoded.
     ///
-    /// [`AppliedReport`]: elide::report::AppliedReport
     /// [`Pseudonymize`]: elide_runtime_governance::redaction::TextRedaction::Pseudonymize
-    /// [`RequestContext`]: elide_runtime_provider::RequestContext
     pub async fn anonymize(
         &self,
         document: Document,
@@ -147,70 +164,26 @@ impl Engine {
             ));
         }
 
-        let name = document.name.clone();
-
-        // An audit describing no document was never analyzed.
-        // Applying it would return the document unredacted and
-        // report success, which reads exactly like "nothing to
-        // redact" — so refuse instead of handing back bytes a
-        // caller may believe are clean.
-        if !has_documents(&audit.report) {
+        // An audit describing nothing was never analyzed: applying
+        // it would hand back the document unredacted with a clean
+        // `Ok`, which reads exactly like "nothing to redact".
+        if audit.report.parts().ids().next().is_none() {
             return Err(Error::new(
                 ErrorKind::Configuration,
                 "anonymize: the audit describes no document; analyze must run first",
             ));
         }
-
-        // The name is the join key between the two passes: it roots
-        // every part path in the report, and elide matches a
-        // document to its entities by it. A name the report does
-        // not carry matches nothing, and elide skips that document
-        // rather than failing — so without this the call returns
-        // the original bytes, unredacted, with a clean `Ok`. That is
-        // the same fault the check above refuses, reached by a
-        // different route: an audit rebuilt against a re-derived or
-        // normalised filename.
-        if !names_a_document(&audit.report, name.as_str()) {
-            let known: Vec<&str> = document_names(&audit.report).collect();
-            return Err(Error::new(
-                ErrorKind::Configuration,
-                format!(
-                    "anonymize: this audit describes {known:?}, not `{name}`. The \
-                     document must carry the name it was analyzed under, since the \
-                     report keys its entities by it.",
-                ),
-            ));
-        }
-
-        // The name matching is not enough: the report's entities sit
-        // at offsets into the bytes analyzed, and in any others they
-        // land on different content, redacting the wrong spans and
-        // leaving the right ones. Hashed only now, past the checks
-        // that cost nothing.
-        let source = Sha256::of(&document.bytes);
-        if source != audit.source {
-            return Err(Error::new(
-                ErrorKind::Configuration,
-                format!(
-                    "anonymize: `{name}` is not the file this audit was analyzed from: \
-                     its SHA-256 is {source}, the audit's is {}",
-                    audit.source,
-                ),
-            ));
-        }
-
-        let correlation_id = document.correlation_id;
-        let extension = document.extension.clone();
-        let content_type = document.content_type.clone();
-        let mut decoded = self.decode(document, audit.codec).await?;
+        refuse_another_file(&document, &audit.source)?;
+        let mut decoded = self.decode(&document, audit.replay.codec).await?;
+        refuse_another_format(&document, &decoded, &audit.report)?;
 
         // From the audit, not a fresh request: anonymize compiles
         // the vocabulary analyze detected with.
         let pass = Pass::new(
             request.policies,
-            &audit.context,
-            &audit.recognition,
-            correlation_id,
+            &audit.replay.context,
+            &audit.replay.recognition,
+            document.correlation_id,
         )?;
         // The review decides which flagged hidden content goes; the
         // provider redacts by that decision.
@@ -222,32 +195,87 @@ impl Engine {
         let report = orchestrator
             .anonymize_with(&mut decoded, audit.report)
             .await?;
-        let bytes = encode_redacted(&decoded.document)?;
+        let bytes = encode_redacted(&decoded)?;
 
         let certificate = Certificate {
             document: DocumentRecord {
-                name: name.clone(),
-                content_type: content_type.clone(),
-                source,
+                name: document.name.clone(),
+                content_type: document.content_type.clone(),
+                sealed: audit.source.salt.seal(&document.bytes),
                 output: Sha256::of(&bytes),
             },
             policies: request.policies.iter().map(PolicyRecord::of).collect(),
-            context: audit.context,
+            context: audit.replay.context,
             redacted_by: request.by.to_owned(),
             issued_at: Timestamp::now(),
             redaction: report.certificate(),
         };
 
         Ok(Anonymized {
-            document: Document {
-                name,
-                bytes,
-                extension,
-                content_type,
-                correlation_id,
-            },
+            document: Document { bytes, ..document },
             report,
             certificate,
         })
     }
+}
+
+/// Refuse a `document` other than the one `source` names.
+///
+/// The report's entities sit at offsets into the bytes analyzed, and
+/// in any others land on different content. elide refuses a report on
+/// another document too, but only once decoded; this costs a hash,
+/// and names the file and both digests.
+fn refuse_another_file(document: &Document, source: &Source) -> Result<()> {
+    let sha256 = Sha256::of(&document.bytes);
+    if sha256 == source.sha256 {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::Configuration,
+        format!(
+            "anonymize: `{}` is not the file this audit was analyzed from: \
+             its SHA-256 is {sha256}, the audit's is {}",
+            document.name, source.sha256,
+        ),
+    ))
+}
+
+/// Refuse a `document` decoded as another format than `report` was
+/// walked as.
+///
+/// The same bytes read as another format (a `.csv` renamed `.txt`,
+/// another extension override) decode to other content, and neither
+/// the bytes' digest nor elide's can tell.
+fn refuse_another_format(
+    document: &Document,
+    decoded: &CodecDocument,
+    report: &Report,
+) -> Result<()> {
+    let format = decoded.format_id();
+    if format.as_str() == report.format() {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::Configuration,
+        format!(
+            "anonymize: `{}` reads as `{format}`, but the audit was analyzed as `{}`; \
+             give it the name or extension it had at analyze",
+            document.name,
+            report.format(),
+        ),
+    ))
+}
+
+/// Re-encode the redacted document into its own format.
+///
+/// The codec's error is mapped to a redaction-stage one, so a failure
+/// here is not mistaken for malformed input.
+fn encode_redacted(document: &CodecDocument) -> Result<Bytes> {
+    let content = document.encode().map_err(|err| {
+        Error::new(
+            ErrorKind::Redaction,
+            format!("post-apply encode failed: {err}"),
+        )
+    })?;
+    Ok(content.into_bytes())
 }

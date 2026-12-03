@@ -2,38 +2,60 @@
 
 [![Build](https://img.shields.io/github/actions/workflow/status/nvisycom/elide-runtime/build.yml?branch=main&label=build%20%26%20test&style=flat-square)](https://github.com/nvisycom/elide-runtime/actions/workflows/build.yml)
 
-Redaction certificates for Elide Runtime: the record anonymize
-issues with a redacted file, and its PDF.
+Redaction certificates: the record anonymize issues with a redacted file, and its PDF.
 
 ## Overview
 
-A certificate says what was withheld from a document and why,
-without the values, so it can be handed to whoever receives the
-redacted file. It names the file read and the file written by their
-SHA-256 digests, each policy it ran under by a digest of its content,
-what the caller asserted about the document, and elide's own
-certificate, tied to the applied report it was read from.
+A certificate says what was withheld from a document and why, without
+the values, so it can be handed to whoever receives the redacted file:
+a court, a records requester, a regulator. It names:
+
+- the file anonymize read, by a sealed digest, and the file it wrote,
+  by its SHA-256;
+- each policy it ran under, by a digest of the policy's content;
+- what the caller asserted about the document;
+- elide's own certificate, tied to the applied report it was read from:
+  each finding withheld or left visible, why, and who reviewed it.
 
 The engine issues certificates; this crate defines them. The types
-depend on elide and the wire schema and nothing else, so the engine
-takes them without a typesetter.
+depend on elide and the governance schema alone, so the engine takes
+them without a typesetter. `withheld_by_label` and `disclosed_by_label`
+count the findings for a host's own summary, and agree with the PDF.
 
-With the pdf feature, on by default, a certificate renders as a
+## The sealed digest
+
+The recipient of the redacted file knows all of the original but the
+withheld values. With a plain digest of the original, they could fill
+in a guess at a low-entropy value (a date of birth, an account number),
+hash the result, and confirm it. So the certificate carries the
+original's digest sealed with a salt the issuer keeps: SHA-256 of the
+salt's 32 bytes followed by the file. Whoever the issuer gives the salt
+and the file can check it:
+
+```sh
+{ printf %s "$SALT" | xxd -r -p; cat original.pdf; } | sha256sum
+```
+
+## The PDF
+
+With the `pdf` feature, on by default, a certificate renders as a
 PDF/A-2b summary, usually one page: the file's status and digests, its
-activity, and its findings counted by label, with any finding no
-rule matched flagged. The host supplies a letterhead: its name and
-logo, the certificate's reference, a verification link drawn as a QR
-code for the full list of findings, events only it saw such as an
-upload, and the time zone its readers use. The same certificate on
-the same letterhead always renders the same bytes.
+activity, and its findings counted by label, with any finding no rule
+matched flagged.
 
-The page is set in Inter and JetBrains Mono, which cover Latin,
-Greek, Cyrillic, and Vietnamese. The noto feature adds Noto Sans
-fallbacks for Chinese, Japanese, Korean, Arabic, Hebrew, Devanagari,
-Bengali, Tamil, Thai, Armenian, and Georgian, so a file or a person
-named in one of those scripts prints legibly rather than as empty
-boxes; it adds about 20 MB, so it is off by default. Every font is
-bundled under the SIL Open Font License.
+The host supplies a `Letterhead`: its name and logo, the certificate's
+reference, a verification link drawn as a QR code, events only it saw
+(such as an upload), display names for the account ids the certificate
+records, and the time zone its readers use. The same certificate on the
+same letterhead always renders the same bytes.
+
+The page is set in Inter and JetBrains Mono, which cover Latin, Greek,
+Cyrillic, and Vietnamese. The `noto` feature adds Noto Sans fallbacks
+for Chinese, Japanese, Korean, Arabic, Hebrew, Devanagari, Bengali,
+Tamil, Thai, Armenian, and Georgian, so a file or a person named in one
+of those scripts prints legibly rather than as empty boxes. It adds
+about 20 MB, so it is off by default. Every font is bundled under the
+SIL Open Font License.
 
 ## Project
 
@@ -41,6 +63,8 @@ bundled under the SIL Open Font License.
 - **Contributing**: [CONTRIBUTING.md](../../CONTRIBUTING.md) for setup, local CI targets, and the pull-request process
 - **License**: Apache 2.0, see [LICENSE](../../LICENSE)
 
-## Changelog
+## Support
 
-See [CHANGELOG.md](../../CHANGELOG.md) for release notes and version history.
+- **Documentation**: [docs.nvisy.com](https://docs.nvisy.com)
+- **Issues**: [GitHub Issues](https://github.com/nvisycom/elide-runtime/issues)
+- **Email**: [hello@nvisy.com](mailto:hello@nvisy.com)

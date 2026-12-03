@@ -54,7 +54,7 @@ Ready-to-run policy postures for HIPAA, GDPR, PCI DSS and CCPA, so a common obli
 No persistence, no HTTP layer, no background tasks. Each call to `analyze` or `anonymize` is self-contained.
 
 **Bring your own inference**  
-Any service reproducing the wire contract replaces a shipped one, including self-hosted or custom models and weights — see [`docs/inference.md`](docs/inference.md).
+Any service reproducing the wire contract replaces a shipped one, including self-hosted or custom models and weights; see [`elide-core`](packages/elide-core#bringing-your-own-inference).
 
 ## Engine
 
@@ -126,8 +126,8 @@ The wire-contract types the services share. Not a service itself: no
 
 Each adapter speaks its service through that contract, not the model behind
 it, so swapping in your own inference is a URL in configuration rather than a
-code change. [`docs/inference.md`](docs/inference.md) has the endpoints, the
-request envelopes, and the three things that are easy to get wrong.
+code change. Its README has the endpoints, the request envelopes, and
+what every model behind them must meet.
 
 ## Quick Start
 

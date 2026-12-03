@@ -2,45 +2,53 @@
 
 [![Build](https://img.shields.io/github/actions/workflow/status/nvisycom/elide-runtime/build.yml?branch=main&label=build%20%26%20test&style=flat-square)](https://github.com/nvisycom/elide-runtime/actions/workflows/build.yml)
 
-Wire schema for Nvisy policies: authored redaction governance.
+The request-side vocabulary: policies, scopes, rules, predicates, and redactions.
 
 ## Overview
 
-A policy declares named label scopes (what to detect), rules (what
-to do), and an optional fallback (what happens to anything no rule
-claimed). Each request submits policies in precedence order; the
-engine walks them and, for each policy, walks its rules in order and
-runs the first matching rule's action.
+A policy declares named label scopes (what to detect), rules (what to
+do), and an optional fallback (what happens to anything no rule
+claimed). A request submits policies in precedence order. The engine
+walks them and, within each policy, walks its rules in order and runs
+the first matching rule's action.
+
+This crate is plain data that serializes. `elide-runtime` takes it as
+request schema, and a consumer can depend on it alone to author
+policies without the engine.
+
+## Precedence
 
 A fallback runs only when no rule in its own policy matched, and only
-on labels that policy scopes. Setting one halts the chain for that
+on labels that policy scopes. Setting one ends the chain for that
 entity, so lower-precedence policies never see it; leaving it unset
-falls through to the next policy.
+passes the entity to the next policy.
 
 Scopes let a policy detect more than its rules act on: scope a whole
-regulatory category, write rules for the labels needing special
-treatment, and let the fallback sweep the rest. Policies carry
-per-modality redaction operators (remove, cover, mask, replace, hash,
-encrypt, blur, pixelate, ...) and entity-match predicates, which may
-target a scope by name.
+regulatory category, write rules for the labels that need special
+treatment, and let the fallback sweep the rest.
 
-Consumed by elide-runtime, which carries the request schemas and the
-engine. Consumers may also depend on this crate directly to author
-policies without pulling the engine in.
+## Rules
+
+A rule pairs an entity-match predicate, which may name a scope, with a
+redaction for each modality: remove, cover, mask, replace, hash,
+encrypt, blur, pixelate, and more. A rule can cite the regulation it
+applies, and the certificate prints that citation beside every finding
+it withheld.
+
+## Recognition
+
+A request can introduce its own vocabulary: labels elide does not ship,
+such as an employee id or a client codename, and how to find them, by a
+regular expression or a whole-word term list. It is per request rather
+than per policy: policies decide what happens to sensitive data, and
+this decides what the engine can find. The engine records it on the
+audit, so anonymize resolves the same labels analyze found.
 
 ## Project
 
 - **Changelog**: [CHANGELOG.md](../../CHANGELOG.md) for release notes and version history
 - **Contributing**: [CONTRIBUTING.md](../../CONTRIBUTING.md) for setup, local CI targets, and the pull-request process
 - **License**: Apache 2.0, see [LICENSE](../../LICENSE)
-
-## Changelog
-
-See [CHANGELOG.md](../../CHANGELOG.md) for release notes and version history.
-
-## License
-
-Apache 2.0 License, see [LICENSE](../../LICENSE)
 
 ## Support
 

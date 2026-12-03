@@ -2,74 +2,63 @@
 
 [![Build](https://img.shields.io/github/actions/workflow/status/nvisycom/elide-runtime/build.yml?branch=main&label=build%20%26%20test&style=flat-square)](https://github.com/nvisycom/elide-runtime/actions/workflows/build.yml)
 
-Ready-to-run Nvisy policy templates for common regulatory postures.
+Ready-to-run policy templates for common regulatory postures.
 
 ## Overview
 
-Each template packages a regulatory posture as engine-ready data:
-the labels the regulation targets, the operator dispatched at
-each label, and the identity metadata (machine id, display name,
-semver version, and the effective date of the regulatory text)
-audits key on. Where a regulation permits more than one operator,
-the template exposes the shipped choices as options; where it
-doesn't, no options.
+Each template packages a regulatory posture as engine-ready data: the
+labels the regulation targets, the operator applied to each, and the
+identity an audit keys on (an id, a display name, a semver version, and
+the effective date of the regulatory text). Where a regulation permits
+more than one operator, the template offers the shipped choices as
+options.
 
-Templates are plain data. Callers submit them to the engine as-is,
-or mutate the returned policy where their internal posture
-diverges from the shipped default.
+Templates are plain data. A caller submits one to the engine as it is,
+or changes the returned policy where its own posture differs from the
+shipped default.
 
 ## What's covered
 
-Four regulatory postures across eleven shipped variants:
+Four regulatory postures across eleven variants:
 
-- **HIPAA §164.514 de-identification**. Ships all three methods
-  the rule permits: Safe Harbor (fixed 18-identifier removal),
-  Limited Data Set (narrower subtraction that keeps dates,
-  ages, and coarse geography for research handoffs governed by
-  a Data Use Agreement), and an Expert Determination scaffold
-  (identity-preserving pseudonymization; requires a qualified
-  statistician to attest that re-identification risk is "very
-  small" before the output can be treated as de-identified).
-- **GDPR Article 9**: special-category personal data. Ships
-  two treatments: erasure (the default no-basis posture) and
-  pseudonymization (identity-preserving; requires an Article
-  9(2) lawful-basis carve-out established out-of-band).
-- **PCI DSS**. Two families:
-  - **§3.5.1 Primary Account Number render posture.** Ships four
-    render variants covering the truncation and keyed-hash
-    approaches §3.5.1 permits: keep-BIN-and-last-four truncation,
-    last-four-only truncation (the stricter §3.5.1.1 posture
-    required when a hashed copy of the same PAN coexists in the
-    environment), HMAC-SHA-256, and HMAC-SHA-512. HMAC variants
-    require a key supplied with each anonymize call.
-  - **§3.3.1 Sensitive Authentication Data erasure.** SAV
-    (CVV/CVC, track data, PIN blocks) is prohibited from storage
-    after authorization: the correct posture is erasure, not
-    render-unreadable. Currently covers CVV/CVC.
-- **CCPA**: Cal. Civ. Code §1798.140 personal-information
-  categories.
+- **HIPAA §164.514 de-identification.** All three methods the rule
+  permits:
+  - *Safe Harbor*: removal of the fixed 18 identifiers.
+  - *Limited Data Set*: a narrower removal that keeps dates, ages, and
+    coarse geography, for research handoffs under a Data Use Agreement.
+  - *Expert Determination*: an identity-preserving pseudonymization
+    scaffold. A qualified statistician must attest that the
+    re-identification risk is very small before the output counts as
+    de-identified.
+- **GDPR Article 9 special-category data.** Erasure, the default where
+  there is no lawful basis, and pseudonymization, which needs an
+  Article 9(2) basis established out of band.
+- **PCI DSS.**
+  - *§3.5.1 Primary Account Number rendering*: four variants covering
+    the truncation and keyed-hash approaches it permits. Keep the BIN
+    and last four; keep the last four only (the stricter §3.5.1.1
+    posture, required when a hashed copy of the same PAN exists in the
+    environment); HMAC-SHA-256; and HMAC-SHA-512. The HMAC variants
+    need a key with each anonymize call.
+  - *§3.3.1 Sensitive Authentication Data erasure*: card verification
+    codes, track data, and PIN blocks may not be stored after
+    authorization, so the posture is erasure rather than rendering.
+    Card verification codes are covered today.
+- **CCPA.** The personal-information categories of Cal. Civ. Code
+  §1798.140.
 
 ## Versioning
 
-Each template carries its own version alongside the effective date
-of the regulatory text it encodes, both independent of the crate
-release. A customer transitioning between regulatory revisions
-pins the template version per document class rather than pinning
-the crate.
+Each template carries its own version beside the effective date of the
+regulatory text it encodes, both independent of the crate's release. A
+deployment moving between revisions of a regulation pins the template
+version per document class, rather than pinning the crate.
 
 ## Project
 
 - **Changelog**: [CHANGELOG.md](../../CHANGELOG.md) for release notes and version history
 - **Contributing**: [CONTRIBUTING.md](../../CONTRIBUTING.md) for setup, local CI targets, and the pull-request process
 - **License**: Apache 2.0, see [LICENSE](../../LICENSE)
-
-## Changelog
-
-See [CHANGELOG.md](../../CHANGELOG.md) for release notes and version history.
-
-## License
-
-Apache 2.0 License, see [LICENSE](../../LICENSE)
 
 ## Support
 

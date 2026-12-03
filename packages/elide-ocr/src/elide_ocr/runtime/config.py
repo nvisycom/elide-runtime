@@ -36,7 +36,7 @@ DEFAULT_DETECTION = "db_resnet50"
 # recognizer has a French vocabulary, without á, ä, ł or Ł, so a name like
 # García, Schäfer or Łukasz cannot be read at all, and what OCR cannot read
 # cannot be redacted. This one covers twelve European Latin-script languages
-# (Apache-2.0); it has no Cyrillic. See docs/design/ocr.md for the evaluation.
+# (Apache-2.0); it has no Cyrillic. See packages/elide-ocr/README.md for the evaluation.
 RECOGNITION_ENV = "ELIDE_BENTO_OCR_RECOGNITION"
 DEFAULT_RECOGNITION = (
     "Felix92/onnxtr-parseq-multilingual-v1@7d7329948dbcff02637a3eb9c14ae0c4440c5ed0"

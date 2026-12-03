@@ -21,7 +21,7 @@
 
 use bytes::Bytes;
 use elide::codec::{Document as CodecDocument, FormatRegistry};
-use elide::{Error, ErrorKind, NamedDocument, Result};
+use elide::{Error, ErrorKind, Result};
 use elide_runtime_provider::{CodecParams, hidden_content_policy};
 
 use super::Engine;
@@ -35,9 +35,9 @@ impl Engine {
     /// every format is at its default, rebuilding one when not.
     pub(super) async fn decode(
         &self,
-        document: Document,
+        document: &Document,
         codec: CodecParams,
-    ) -> Result<NamedDocument> {
+    ) -> Result<CodecDocument> {
         // The format comes from the document's name unless it
         // carries an explicit override; neither means there is
         // nothing to resolve a codec from.
@@ -51,7 +51,7 @@ impl Engine {
                 ),
             )
         })?;
-        let Document { name, bytes, .. } = document;
+        let bytes = document.bytes.clone();
         // The shared registry is built for the default formats, so
         // only a request that overrides one has to pay for a rebuild.
         let result = if codec.uses_default_formats() {
@@ -62,7 +62,7 @@ impl Engine {
         } else {
             decode_configured(bytes, &extension, codec).await
         };
-        let handle = result.map_err(|err| {
+        result.map_err(|err| {
             // A missing renderer is not malformed input; keep the kind so
             // callers can tell "unsupported build" from "bad document".
             let kind = match err.kind() {
@@ -73,11 +73,7 @@ impl Engine {
                 kind,
                 format!("codec decode failed for extension {extension:?}: {err}"),
             )
-        })?;
-        // The name roots every part path the report reports, so it
-        // is attached here rather than left to the codec: a handle
-        // is bytes and format, never an identity.
-        Ok(NamedDocument::new(name.as_str().to_owned(), handle))
+        })
     }
 }
 

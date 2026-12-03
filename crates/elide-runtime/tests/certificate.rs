@@ -7,7 +7,7 @@ mod support;
 
 use bytes::Bytes;
 use elide::ErrorKind;
-use elide_runtime::file::Sha256;
+use elide_runtime::file::{Salt, Sha256};
 use elide_runtime::provider::RequestContext;
 use elide_runtime::{AnonymizeRequest, Anonymized, Certificate};
 use elide_runtime_certificate::{HistoryEvent, Letterhead, Logo, PolicyRecord};
@@ -37,26 +37,37 @@ fn request() -> RequestContext {
 }
 
 async fn anonymize(policy: &Policy) -> Anonymized {
+    anonymize_sealed(policy).await.0
+}
+
+/// Anonymize under `policy`, with the salt the audit sealed the
+/// certificate's source digest with.
+async fn anonymize_sealed(policy: &Policy) -> (Anonymized, Salt) {
     let engine = engine();
     let policies = std::slice::from_ref(policy);
     let audit = analyze_with(&engine, sample(), policies, &request()).await;
-    support::anonymize(&engine, sample(), audit, policies, REDACTOR).await
+    let salt = audit.source.salt;
+    let anonymized = support::anonymize(&engine, sample(), audit, policies, REDACTOR).await;
+    (anonymized, salt)
 }
 
 #[tokio::test]
 async fn a_certificate_names_the_files_the_policies_and_the_report() {
     let policy = policy();
-    let anonymized = anonymize(&policy).await;
+    let (anonymized, salt) = anonymize_sealed(&policy).await;
     let certificate = &anonymized.certificate;
 
-    // The files, by digests anyone can recompute with `sha256sum`.
+    // The output by a digest anyone can recompute with `sha256sum`;
+    // the original by one sealed with the audit's salt, which its
+    // recipient cannot check a guessed withheld value against.
     let document = &certificate.document;
     assert_eq!(document.name, SAMPLE_NAME);
-    assert_eq!(document.source, Sha256::of(SAMPLE_TXT));
     assert_eq!(document.output, Sha256::of(&anonymized.document.bytes));
+    assert_eq!(document.sealed, salt.seal(SAMPLE_TXT));
     assert_ne!(
-        document.source, document.output,
-        "the policy removes contacts, so the output differs from the source",
+        document.sealed,
+        Sha256::of(SAMPLE_TXT),
+        "the certificate carries no plain digest of the original",
     );
 
     // The policy, by a digest of what ran rather than its id alone.
@@ -70,7 +81,8 @@ async fn a_certificate_names_the_files_the_policies_and_the_report() {
     // Who ran it, and when it was issued: after the redaction it
     // certifies.
     assert_eq!(certificate.redacted_by, REDACTOR);
-    let redacted_at = certificate.redaction.documents[0]
+    let redacted_at = certificate
+        .redaction
         .redacted_at
         .expect("the sample had findings to redact");
     assert!(certificate.issued_at >= redacted_at);
@@ -84,12 +96,8 @@ async fn a_certificate_names_the_files_the_policies_and_the_report() {
     // elide's certificate, tied to the applied report it was read
     // from.
     assert_eq!(certificate.redaction.digest, anonymized.report.digest());
-    let [redacted] = certificate.redaction.documents.as_slice() else {
-        panic!("one document was anonymized");
-    };
-    assert_eq!(redacted.name, SAMPLE_NAME);
     assert!(
-        !redacted.withheld.is_empty(),
+        !certificate.redaction.withheld.is_empty(),
         "the sample's contacts are withheld",
     );
 }

@@ -51,16 +51,23 @@ pub struct Certificate {
 /// the one it wrote.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct DocumentRecord {
-    /// The name the document was analyzed and anonymized under.
+    /// The name the caller gave the file anonymize read.
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
     /// The MIME type the caller gave, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
     pub content_type: Option<HipStr<'static>>,
-    /// The digest of the file analyzed, which anonymize checked the
-    /// file it was given against.
-    pub source: Sha256,
+    /// The digest of the file anonymize read, sealed with a salt
+    /// the issuer keeps: SHA-256 of the salt's 32 bytes followed by
+    /// the file.
+    ///
+    /// Not the plain digest: the recipient knows all of the file
+    /// but the values withheld, and could confirm a guess at one
+    /// against it. Whoever the issuer gives the salt (64 hex digits)
+    /// and the file can check it with
+    /// `{ printf %s "$SALT" | xxd -r -p; cat file; } | sha256sum`.
+    pub sealed: Sha256,
     /// The digest of the redacted file anonymize wrote.
     pub output: Sha256,
 }

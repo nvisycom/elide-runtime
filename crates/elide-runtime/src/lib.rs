@@ -117,7 +117,7 @@ pub use elide_runtime_review as review;
 #[doc(inline)]
 pub use elide_runtime_template as template;
 
-pub use self::audit::{
-    Analyzed, Anonymized, Audit, RegisteredComponent, RegisteredComponents, Unhandled,
+pub use self::audit::{Audit, Replay, Source, Unhandled};
+pub use self::engine::{
+    Analyzed, AnonymizeRequest, Anonymized, Engine, RegisteredComponent, RegisteredComponents,
 };
-pub use self::engine::{AnonymizeRequest, Engine};

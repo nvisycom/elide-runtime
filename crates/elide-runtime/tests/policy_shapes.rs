@@ -23,7 +23,7 @@ use elide_runtime_governance::policy::{
 use elide_runtime_governance::recognition::{CustomMatcher, MatchOn};
 use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
 use support::{
-    REDACTOR, SAMPLE_NAME, SoleDocument, analyze_with, anonymize, assert_err, body, doc, engine,
+    REDACTOR, RootPart, SAMPLE_NAME, analyze_with, anonymize, assert_err, body, doc, engine,
     expect_err, redact, remove, removing, round_trip, rule, sample, scoped,
 };
 use uuid::Uuid;
@@ -33,7 +33,7 @@ use uuid::Uuid;
 /// stamped once per operator run, so this is the number of
 /// operator hits on the labeled entities.
 fn redaction_hits(report: &AppliedReport, label: &str) -> usize {
-    let Some(entities) = report.document::<Text>().ok().map(|part| part.entities()) else {
+    let Some(entities) = report.root::<Text>().ok().map(|part| part.entities()) else {
         return 0;
     };
     entities
@@ -617,7 +617,7 @@ async fn the_vocabulary_survives_an_audit_round_trip() {
     // The round trip a stateless host makes between the two passes.
     let restored = round_trip(&audit);
     assert!(
-        !restored.recognition.is_empty(),
+        !restored.replay.recognition.is_empty(),
         "the vocabulary rides along with the audit",
     );
 
@@ -649,9 +649,11 @@ async fn an_audit_without_its_vocabulary_is_refused() {
 
     // Strip the vocabulary on the wire: the digest catches it.
     let mut wire = serde_json::to_value(&audit).expect("audit serializes");
-    wire.as_object_mut()
-        .expect("an audit is a JSON object")
-        .remove("recognition");
+    wire["replay"]
+        .as_object_mut()
+        .expect("a replay is a JSON object")
+        .remove("recognition")
+        .expect("the vocabulary was serialized");
     let stripped = serde_json::to_string(&wire).expect("re-serializes");
     let mut de = serde_json::Deserializer::from_str(&stripped);
     let err = expect_err!(
@@ -662,7 +664,7 @@ async fn an_audit_without_its_vocabulary_is_refused() {
 
     // Strip it in memory: the catalog cannot resolve the label.
     let mut stripped = audit;
-    stripped.recognition.clear();
+    stripped.replay.recognition.clear();
     // The error names the label it cannot resolve.
     assert_err!(
         engine

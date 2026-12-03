@@ -61,8 +61,5 @@ typst-pdf = { workspace = true, optional = true }
 qrcode = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Elide Runtime
-elide-runtime-core = { workspace = true, features = ["testing"] }
-
 # Primitive datatypes
 uuid = { workspace = true, features = ["v7"] }

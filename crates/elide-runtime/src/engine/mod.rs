@@ -55,14 +55,15 @@
 
 mod analyze;
 mod anonymize;
+mod components;
 mod decode;
 mod hidden;
-mod report;
 
 use elide_runtime_provider::Provider;
 
-pub use self::anonymize::AnonymizeRequest;
-use crate::audit::RegisteredComponents;
+pub use self::analyze::Analyzed;
+pub use self::anonymize::{AnonymizeRequest, Anonymized};
+pub use self::components::{RegisteredComponent, RegisteredComponents};
 
 /// Stateless redaction over [`elide`], cheap to clone.
 ///

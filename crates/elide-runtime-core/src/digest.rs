@@ -15,7 +15,8 @@ use sha2::Digest;
 /// What a file is identified by outside the engine: anyone holding
 /// the file can check it with `sha256sum`, with no part of this
 /// workspace. An audit records its source file's, and a certificate
-/// its source and output files' and each policy's.
+/// its output file's and each policy's. A certificate's source file
+/// is [sealed](crate::Salt::seal) instead.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Sha256([u8; 32]);
 
@@ -24,6 +25,11 @@ impl Sha256 {
     #[must_use]
     pub fn of(bytes: &[u8]) -> Self {
         Self(sha2::Sha256::digest(bytes).into())
+    }
+
+    /// The digest whose raw bytes are `bytes`.
+    pub(crate) const fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(bytes)
     }
 
     /// The raw 32 digest bytes.
@@ -63,19 +69,23 @@ impl FromStr for Sha256 {
                 format!("`{hex}` is not a SHA-256 digest: expected 64 lowercase hex digits"),
             )
         };
-        let digits = hex.as_bytes();
-        if digits.len() != 64 {
-            return Err(malformed());
-        }
-        let mut bytes = [0u8; 32];
-        let (pairs, _) = digits.as_chunks::<2>();
-        for (byte, &[high, low]) in bytes.iter_mut().zip(pairs) {
-            let high = nibble(high).ok_or_else(malformed)?;
-            let low = nibble(low).ok_or_else(malformed)?;
-            *byte = (high << 4) | low;
-        }
-        Ok(Self(bytes))
+        hex32(hex).map(Self).ok_or_else(malformed)
     }
+}
+
+/// 32 bytes read from 64 lowercase hex digits, or `None` for any
+/// other spelling.
+pub(crate) fn hex32(hex: &str) -> Option<[u8; 32]> {
+    let digits = hex.as_bytes();
+    if digits.len() != 64 {
+        return None;
+    }
+    let mut bytes = [0u8; 32];
+    let (pairs, _) = digits.as_chunks::<2>();
+    for (byte, &[high, low]) in bytes.iter_mut().zip(pairs) {
+        *byte = (nibble(high)? << 4) | nibble(low)?;
+    }
+    Some(bytes)
 }
 
 /// The value of one lowercase hex digit.

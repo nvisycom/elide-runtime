@@ -20,7 +20,7 @@ use elide_runtime::export::{ExportCsv, ExportJson, Table};
 use elide_runtime_governance::policy::Policy;
 use schemars::SchemaGenerator;
 use support::{
-    REVIEWER, SoleDocument, engine, expect_err, redact, removing, sample, scoped, zip_entry,
+    REVIEWER, RootPart, engine, expect_err, redact, removing, sample, scoped, zip_entry,
 };
 
 use self::support::write_artefact;

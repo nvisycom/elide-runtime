@@ -120,7 +120,9 @@ impl HiddenChoices {
 pub struct HiddenChoice {
     /// The item's entity id, as analyze reported it.
     pub id: Uuid,
-    /// Why the reviewer decided so, when they said.
+    /// Why the reviewer decided so, when they said. The
+    /// certificate shows it as written, to whoever the redacted document is
+    /// handed: it should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
@@ -144,7 +146,9 @@ impl HiddenChoice {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RemoveAll {
-    /// Why the reviewer decided so, when they said.
+    /// Why the reviewer decided so, when they said. The
+    /// certificate shows it as written, to whoever the redacted document is
+    /// handed: it should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }

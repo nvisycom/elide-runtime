@@ -13,9 +13,28 @@ use elide_runtime_provider::{Pass, RequestContext};
 
 use super::Engine;
 use super::hidden::removals;
-use super::report::has_documents;
-use crate::audit::{Analyzed, Audit};
-use crate::file::{Document, Sha256};
+use crate::audit::{Audit, Replay, Source};
+use crate::file::Document;
+
+/// What [`Engine::analyze`] produced: the [`Audit`], and beside it
+/// the enrichment the pass extracted.
+///
+/// Apart because they are governed apart. An audit is references
+/// and decisions, safe to hand around, log and export. The
+/// [`Artifacts`] are content: an OCR layout or a transcript *is* the
+/// source text. Keeping them off the audit means serializing one
+/// never leaks the document; a caller that wants them persists them
+/// deliberately, to [re-analyze](Engine::re_analyze) without paying
+/// for OCR or speech-to-text twice.
+pub struct Analyzed {
+    /// What detection found, and what the policies would do about
+    /// it: the reviewable half.
+    pub audit: Audit,
+    /// The enrichment the pass extracted: an image's OCR layout, an
+    /// audio clip's transcript. Empty for a document that needs none
+    /// (text, tabular). Govern it as the document itself.
+    pub artifacts: Artifacts,
+}
 
 impl Engine {
     /// Analyze one document into an [`Audit`] and the enrichment
@@ -23,8 +42,8 @@ impl Engine {
     ///
     /// Decodes `document`, drives [`Orchestrator::analyze`], and
     /// returns an [`Analyzed`]: the audit over the report it
-    /// produced — every document *and* every part nested in one
-    /// (DOCX embedded images, archive members, ...) — with the
+    /// produced — the document's own content *and* every part nested
+    /// in it (DOCX embedded images, archive members, ...) — with the
     /// request settings anonymize replays, plus the
     /// [`Artifacts`] the pass extracted. The artifacts stay off
     /// the audit because they carry document content; see
@@ -52,9 +71,13 @@ impl Engine {
     /// # Errors
     ///
     /// Returns [`Configuration`](ErrorKind::Configuration) for a
-    /// policy that cannot compile, and
+    /// policy that cannot compile,
     /// [`MalformedInput`](ErrorKind::MalformedInput) for a document
-    /// the codec cannot decode.
+    /// the codec cannot decode,
+    /// [`CapabilityUnavailable`](ErrorKind::CapabilityUnavailable)
+    /// for one no pipeline can read, and
+    /// [`Processing`](ErrorKind::Processing) when the operating
+    /// system gives no randomness for its [`Source`]'s salt.
     ///
     /// [`LabelInScope`]: elide_runtime_governance::policy::Predicate::LabelInScope
     /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope
@@ -68,8 +91,7 @@ impl Engine {
         // A first pass is a re-run seeded with nothing: every group
         // enriches from scratch. Sharing the driver keeps the two
         // entry points from drifting.
-        self.drive(document, policies, request, &Artifacts::new())
-            .await
+        self.drive(document, policies, request, None).await
     }
 
     /// Re-detect over `document`, seeding recognition with the
@@ -83,13 +105,15 @@ impl Engine {
     /// keeps entity offsets meaningful, since a second transcript
     /// need not agree with the first.
     ///
-    /// `prior` must be the artifacts this same document produced.
-    /// Seeding one document's enrichment into another's analysis
-    /// yields entity offsets into content that is not there.
+    /// `prior` must be the artifacts this same document produced:
+    /// seeding one document's enrichment into another's analysis
+    /// would yield entity offsets into content that is not there.
     ///
     /// # Errors
     ///
-    /// As [`analyze`](Self::analyze).
+    /// As [`analyze`](Self::analyze), and
+    /// [`MalformedInput`](ErrorKind::MalformedInput) when `prior` was
+    /// produced from another document.
     pub async fn re_analyze(
         &self,
         document: Document,
@@ -97,46 +121,48 @@ impl Engine {
         request: &RequestContext,
         prior: &Artifacts,
     ) -> Result<Analyzed> {
-        self.drive(document, policies, request, prior).await
+        self.drive(document, policies, request, Some(prior)).await
     }
 
     /// The shared driver behind [`analyze`](Self::analyze) and
     /// [`re_analyze`](Self::re_analyze): decode, detect seeded with
-    /// `prior` (empty on a first pass), then record each entity's
+    /// `prior` (none on a first pass), then record each entity's
     /// policy pick.
     async fn drive(
         &self,
         document: Document,
         policies: &[Policy],
         request: &RequestContext,
-        prior: &Artifacts,
+        prior: Option<&Artifacts>,
     ) -> Result<Analyzed> {
-        let correlation_id = document.correlation_id;
-        let extension = document.extension.clone();
-        let source = Sha256::of(&document.bytes);
+        let source = Source::of(&document.bytes)?;
         let pass = Pass::new(
             policies,
             &request.context,
             &request.recognition,
-            correlation_id,
+            document.correlation_id,
         )?;
-        let mut handle = self.decode(document, request.codec).await?;
+        let mut handle = self.decode(&document, request.codec).await?;
         let orchestrator = self
             .provider()
             .analyze_orchestrator(&pass, &request.selection)?;
         let AnalyzedDocument {
             mut report,
             artifacts,
-        } = orchestrator.re_analyze(&mut handle, prior).await?;
+        } = match prior {
+            None => orchestrator.analyze(&mut handle).await?,
+            Some(prior) => orchestrator.re_analyze(&mut handle, prior).await?,
+        };
         // A document whose codec resolved to a modality with no
         // registered pipeline produces no part at all, and nothing
         // downstream can act on it.
-        if !has_documents(&report) {
+        if report.parts().ids().next().is_none() {
             return Err(Error::new(
                 ErrorKind::CapabilityUnavailable,
                 format!(
-                    "codec resolved {extension:?} to a modality the orchestrator \
-                     has no pipeline for"
+                    "codec resolved {:?} to a modality the orchestrator \
+                     has no pipeline for",
+                    document.resolved_extension(),
                 ),
             ));
         }
@@ -162,9 +188,7 @@ impl Engine {
             audit: Audit {
                 report,
                 source,
-                context: request.context.clone(),
-                recognition: request.recognition.clone(),
-                codec: request.codec,
+                replay: Replay::from(request),
             },
             artifacts,
         })

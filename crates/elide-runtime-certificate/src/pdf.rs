@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 use elide::audit::redaction::Selected;
-use elide::certificate::{Disclosure, Document};
+use elide::certificate::{Certificate as Redaction, Disclosure};
 use elide::redaction::{Attribution, HiddenContent};
 use elide::{Error, ErrorKind, Result};
 use jiff::Timestamp;
@@ -235,8 +235,6 @@ impl Certificate {
     /// # Errors
     ///
     /// Returns [`MalformedInput`](ErrorKind::MalformedInput) for a
-    /// certificate whose redaction covers a document other than the
-    /// one it records, which one anonymize cannot issue, or for a
     /// verification link too long for a QR code, and
     /// [`Processing`](ErrorKind::Processing) if the page cannot be
     /// typeset, such as for a logo that is not a valid image of its
@@ -256,25 +254,6 @@ impl Certificate {
 
     /// The certificate laid out as pages.
     fn typeset(&self, letterhead: &Letterhead) -> Result<PagedDocument> {
-        // One anonymize covers one document, its parts nested under
-        // it: elide lists it once it has something to say about it,
-        // under the name the certificate records.
-        let name = self.document.name.as_str();
-        if let Some(other) = self
-            .redaction
-            .documents
-            .iter()
-            .find(|document| document.name != name)
-        {
-            return Err(Error::new(
-                ErrorKind::MalformedInput,
-                format!(
-                    "the certificate records `{name}` but its redaction covers `{}`: \
-                     one anonymize covers one document",
-                    other.name,
-                ),
-            ));
-        }
         let qr = letterhead.verify_url.as_deref().map(qr_code).transpose()?;
         let view = View::new(self, letterhead, qr.is_some());
         let data = serde_json::to_vec(&view).map_err(|err| failed(&err.to_string()))?;
@@ -320,7 +299,7 @@ struct View {
     attention: bool,
     /// Beside the status: when, by whom, and under which policies.
     facts: Vec<Fact>,
-    /// The original file's digest, then the redacted file's.
+    /// The original file's sealed digest, then the redacted file's.
     hashes: Vec<Fact>,
     activity: Vec<Event>,
     withheld: Group,
@@ -383,11 +362,8 @@ struct Row {
 impl View {
     fn new(certificate: &Certificate, letterhead: &Letterhead, qr: bool) -> Self {
         let zone = &letterhead.timezone;
-        // `typeset` checked every listed document is this one, and
-        // there is none when elide had nothing to say about it.
-        let document = certificate.redaction.documents.first();
-        let withheld = document.map_or_else(Group::empty, withheld);
-        let visible = document.map_or_else(Group::empty, visible);
+        let withheld = withheld(&certificate.redaction);
+        let visible = visible(&certificate.redaction);
 
         let policies: Vec<&str> = certificate
             .policies
@@ -439,8 +415,8 @@ impl View {
             facts,
             hashes: vec![
                 Fact {
-                    label: "Original file",
-                    value: certificate.document.source.to_string(),
+                    label: "Original file (sealed)",
+                    value: certificate.document.sealed.to_string(),
                 },
                 Fact {
                     label: "Redacted file",
@@ -450,7 +426,7 @@ impl View {
             activity: activity(certificate, letterhead, withheld.total),
             withheld,
             visible,
-            removed: document.and_then(removed),
+            removed: removed(&certificate.redaction),
             zone: zone_note(certificate.issued_at, zone),
             record: certificate.redaction.digest.to_string(),
         }
@@ -458,13 +434,6 @@ impl View {
 }
 
 impl Group {
-    const fn empty() -> Self {
-        Self {
-            total: 0,
-            rows: Vec::new(),
-        }
-    }
-
     /// The rows, most frequent label first; flagged rows lead.
     fn new(mut rows: Vec<Row>) -> Self {
         rows.sort_by(|a, b| {
@@ -482,9 +451,9 @@ impl Group {
 
 /// The withheld findings by label, each with the rule that withheld
 /// it, and a count of any others.
-fn withheld(document: &Document) -> Group {
+fn withheld(redaction: &Redaction) -> Group {
     let mut labels: BTreeMap<String, (usize, Vec<String>)> = BTreeMap::new();
-    for item in &document.withheld {
+    for item in &redaction.withheld {
         let (count, rules) = labels
             .entry(label(item.finding.label.as_str()))
             .or_default();
@@ -513,7 +482,7 @@ fn withheld(document: &Document) -> Group {
 
 /// The visible findings by label, with why: those no rule matched
 /// apart, flagged, and the rest by the decision that kept them.
-fn visible(document: &Document) -> Group {
+fn visible(redaction: &Redaction) -> Group {
     #[derive(Default)]
     struct Why {
         suppressed: usize,
@@ -521,7 +490,7 @@ fn visible(document: &Document) -> Group {
         unmatched: usize,
     }
     let mut labels: BTreeMap<String, Why> = BTreeMap::new();
-    for item in &document.disclosed {
+    for item in &redaction.disclosed {
         let why = labels
             .entry(label(item.finding.label.as_str()))
             .or_default();
@@ -582,12 +551,7 @@ fn activity(certificate: &Certificate, letterhead: &Letterhead, withheld: usize)
     // One row per reviewer, at their last decision, counting the
     // findings they decided on.
     let mut reviewers: BTreeMap<&str, (BTreeSet<uuid::Uuid>, Timestamp)> = BTreeMap::new();
-    for decision in certificate
-        .redaction
-        .documents
-        .iter()
-        .flat_map(|d| &d.decisions)
-    {
+    for decision in &certificate.redaction.decisions {
         let entry = reviewers
             .entry(decision.by.as_str())
             .or_insert_with(|| (BTreeSet::new(), decision.at));
@@ -606,10 +570,7 @@ fn activity(certificate: &Certificate, letterhead: &Letterhead, withheld: usize)
     // redacted, when anonymize finished.
     let redacted_at = certificate
         .redaction
-        .documents
-        .iter()
-        .filter_map(|document| document.redacted_at)
-        .max()
+        .redacted_at
         .unwrap_or(certificate.issued_at);
     events.push(event(
         redacted_at,
@@ -642,14 +603,11 @@ fn activity(certificate: &Certificate, letterhead: &Letterhead, withheld: usize)
 
 /// The hidden content removed, as one sentence's object, or `None`
 /// when nothing was.
-fn removed(document: &Document) -> Option<String> {
-    let mut items: BTreeMap<HiddenContent, usize> = BTreeMap::new();
-    for item in &document.stripped {
-        *items.entry(item.content).or_default() += item.count;
-    }
-    let phrases: Vec<String> = items
-        .into_iter()
-        .map(|(content, n)| hidden(content, n))
+fn removed(redaction: &Redaction) -> Option<String> {
+    let phrases: Vec<String> = redaction
+        .stripped
+        .iter()
+        .map(|stripped| hidden(stripped.content, stripped.count))
         .collect();
     match phrases.as_slice() {
         [] => None,
@@ -862,7 +820,7 @@ mod tests {
             .map(|page| {
                 serde_json::json!({
                     "id": uuid::Uuid::now_v7(),
-                    "part": ["contract.pdf"],
+                    "part": [],
                     "page": page,
                     "label": "email_address",
                     "selection": {
@@ -880,7 +838,7 @@ mod tests {
             })
             .collect();
         serde_json::from_value(serde_json::json!({
-            "document": { "name": "contract.pdf", "source": sha, "output": sha },
+            "document": { "name": "contract.pdf", "sealed": sha, "output": sha },
             "policies": [],
             "context": {},
             "redacted_by": "redactor@example.com",
@@ -888,13 +846,10 @@ mod tests {
             "redaction": {
                 "report": uuid::Uuid::now_v7(),
                 "digest": sha,
-                "documents": [{
-                    "name": "contract.pdf",
-                    "withheld": withheld,
-                    "disclosed": [],
-                    "decisions": [],
-                    "stripped": [],
-                }],
+                "withheld": withheld,
+                "disclosed": [],
+                "decisions": [],
+                "stripped": [],
             },
         }))
         .expect("a well-formed certificate")
@@ -913,7 +868,7 @@ mod tests {
         });
         let finding = |part: serde_json::Value, label: &str| serde_json::json!({ "id": uuid::Uuid::now_v7(), "part": part, "page": 1, "label": label });
         let disclosed = |label: &str, why: serde_json::Value| {
-            let mut entry = finding(serde_json::json!(["contract.pdf"]), label);
+            let mut entry = finding(serde_json::json!([]), label);
             entry["why"] = why;
             entry
         };
@@ -927,13 +882,10 @@ mod tests {
         };
 
         let mut value = serde_json::to_value(certificate(2)).expect("serializes");
-        let document = &mut value["redaction"]["documents"][0];
+        let document = &mut value["redaction"];
         // A finding in an image embedded in the PDF: a part of the
         // same document, not another document.
-        let mut embedded = finding(
-            serde_json::json!(["contract.pdf", "attachment.png"]),
-            "person_name",
-        );
+        let mut embedded = finding(serde_json::json!(["attachment.png"]), "person_name");
         embedded["selection"] = document["withheld"][0]["selection"].clone();
         embedded["leak_profile"] = serde_json::json!("irrecoverable");
         document["withheld"]
@@ -957,8 +909,8 @@ mod tests {
         // finishes after the redaction it certifies.
         document["redacted_at"] = serde_json::json!("2026-12-01T10:40:00Z");
         document["stripped"] = serde_json::json!([
-            { "id": ["contract.pdf"], "kind": "collaboration", "item": "comment", "count": 3 },
-            { "id": ["contract.pdf"], "kind": "metadata", "item": "properties", "count": 1 },
+            { "kind": "metadata", "item": "properties", "count": 1 },
+            { "kind": "collaboration", "item": "comment", "count": 3 },
         ]);
         serde_json::from_value(value).expect("a well-formed certificate")
     }
@@ -1085,30 +1037,9 @@ mod tests {
     }
 
     #[test]
-    fn a_certificate_covering_another_document_is_refused() {
-        // One anonymize covers one document; a certificate whose
-        // redaction lists a second was not issued by it.
-        let mut value = serde_json::to_value(certificate(1)).expect("serializes");
-        let mut other = value["redaction"]["documents"][0].clone();
-        other["name"] = serde_json::json!("other.pdf");
-        value["redaction"]["documents"]
-            .as_array_mut()
-            .expect("a list")
-            .push(other);
-        let forged: Certificate = serde_json::from_value(value).expect("well-formed");
-
-        elide_runtime_core::assert_err!(
-            forged.to_pdf(&Letterhead::new("nvisy.com")),
-            ErrorKind::MalformedInput,
-            "other.pdf",
-            "a certificate covering two documents must not render",
-        );
-    }
-
-    #[test]
     fn many_labels_run_onto_further_pages() {
         let mut value = serde_json::to_value(certificate(120)).expect("serializes");
-        for (i, finding) in value["redaction"]["documents"][0]["withheld"]
+        for (i, finding) in value["redaction"]["withheld"]
             .as_array_mut()
             .expect("a list")
             .iter_mut()
@@ -1132,7 +1063,6 @@ mod tests {
         let mut certificate = certificate(1);
         let name = "#panic(\"injected\")*bold*.pdf";
         certificate.document.name = name.into();
-        certificate.redaction.documents[0].name = name.to_owned();
         certificate
             .typeset(
                 &Letterhead::new("#panic()")
@@ -1175,7 +1105,6 @@ mod tests {
 
             let mut certificate = certificate(1);
             certificate.document.name = name.into();
-            certificate.redaction.documents[0].name = name.to_owned();
             certificate
                 .typeset(&letterhead())
                 .unwrap_or_else(|err| panic!("{name}: {err}"));

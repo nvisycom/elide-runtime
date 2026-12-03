@@ -23,6 +23,8 @@ use elide::{Error, ErrorKind};
 mod csv;
 #[cfg(feature = "audit-json")]
 mod json;
+#[cfg(feature = "audit-csv")]
+mod tables;
 
 #[cfg(feature = "audit-csv")]
 pub(crate) use self::csv::write_rows;

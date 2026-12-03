@@ -118,6 +118,8 @@
   row-gutter: 7.5pt,
   ..d.hashes.map(h => (text(fill: muted, h.label), align(right, mono(h.value)))).flatten(),
 )
+#v(10pt)
+#text(small, fill: muted)[The original's digest is sealed with a salt its issuer keeps, and checks only with that salt.]
 
 // The activity: a date column showing each day once, the time, and
 // one rail joining the events' dots.

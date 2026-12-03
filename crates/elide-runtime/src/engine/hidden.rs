@@ -41,7 +41,7 @@ impl Engine {
     /// Returns [`Configuration`](elide::ErrorKind::Configuration) if
     /// `policies` cannot compile a catalog, as analyze would.
     pub fn hidden_content(&self, audit: &Audit, policies: &[Policy]) -> Result<Vec<HiddenItem>> {
-        let catalog = compile_catalog(policies, &audit.recognition)?;
+        let catalog = compile_catalog(policies, &audit.replay.recognition)?;
         Ok(HiddenContentPlan::new(&audit.report, &catalog).into_items())
     }
 }

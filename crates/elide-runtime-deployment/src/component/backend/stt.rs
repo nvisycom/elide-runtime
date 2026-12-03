@@ -116,7 +116,7 @@ pub enum SttBackend {
     Mock,
 }
 
-/// Hand-written so [`Deepgram`](Self::Deepgram)'s API key never reaches
+/// Hand-written so the Deepgram backend's API key never reaches
 /// a log. Everything else prints as the derive would.
 impl fmt::Debug for SttBackend {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

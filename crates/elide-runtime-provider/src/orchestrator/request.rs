@@ -66,12 +66,8 @@ pub struct RequestContext {
     /// component the engine's availability withholds, and asking
     /// for one is refused rather than ignored.
     ///
-    /// Recorded onto the audit for the same reason [`codec`] is.
-    /// Anonymize compiles its own analyzers, and a lineup narrower
-    /// than the one analyze detected with would leave an entity
-    /// found and then silently not redacted.
-    ///
-    /// [`codec`]: RequestContext::codec
+    /// Analyze's alone: anonymize runs no recognizer, so the audit
+    /// does not record it.
     pub selection: ComponentSelection,
     /// Vocabularies this request introduces beyond the shipped
     /// set: labels, and how to find them.

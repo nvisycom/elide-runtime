@@ -5,18 +5,17 @@
 
 mod support;
 
+use elide::audit::AuditHash;
 use elide::modality::image::Image;
 use elide::report::Report;
 use elide::schema::Schema;
 use elide::{ErrorKind, PartId};
-use elide_runtime::file::{Document, Sha256};
-use elide_runtime::provider::{
-    CodecParams, Deployment, DocumentContext, OcrBackend, Provider, RequestContext,
-};
-use elide_runtime::{AnonymizeRequest, Audit, Engine};
+use elide_runtime::file::Document;
+use elide_runtime::provider::{Deployment, OcrBackend, Provider, RequestContext};
+use elide_runtime::{AnonymizeRequest, Audit, Engine, Replay, Source};
 use elide_runtime_governance::policy::{Policy, Predicate};
 use support::{
-    REDACTOR, SoleDocument, analyze, analyze_with, anonymize, assert_err, doc, expect_err, remove,
+    REDACTOR, RootPart, analyze, analyze_with, anonymize, assert_err, doc, expect_err, remove,
     removing, rule, scoped, zip_entry,
 };
 
@@ -62,7 +61,7 @@ async fn analyze_captures_text_body_and_image_part() {
         "fixture should carry at least one body entity",
     );
 
-    let part_id = PartId::leaf(DOCUMENT).child(IMAGE_PART_ID);
+    let part_id = PartId::leaf(IMAGE_PART_ID);
     assert!(
         analyzed.report.parts().get::<Image>(&part_id).is_ok(),
         "expected part `{IMAGE_PART_ID}` to carry Image entities; got parts: {:?}",
@@ -116,15 +115,15 @@ async fn audit_context_mirrors_spec_scope_and_carries_correlation_id() {
     let audit = analyze_with(&engine(), raw_docx(), &[detect_only()], &spec).await;
 
     assert_eq!(
-        audit.context.metadata.tags, spec.context.metadata.tags,
+        audit.replay.context.metadata.tags, spec.context.metadata.tags,
         "the audit must carry back the caller-asserted scope tags",
     );
     assert_eq!(
-        audit.context.metadata.purpose, spec.context.metadata.purpose,
+        audit.replay.context.metadata.purpose, spec.context.metadata.purpose,
         "the audit must carry back the caller-asserted scope purpose",
     );
     assert_eq!(
-        audit.context.metadata.audience, spec.context.metadata.audience,
+        audit.replay.context.metadata.audience, spec.context.metadata.audience,
         "the audit must carry back the caller-asserted scope audience",
     );
 }
@@ -152,24 +151,30 @@ async fn audit_rejects_a_missing_round_trip_field_on_deserialize() {
     let serialized = serde_json::to_value(&analyzed).expect("serialize");
 
     // Each is always serialized, and each pins something anonymize
-    // must not re-derive: which file the entities sit in, the
-    // recognition vocabulary, and how the document decodes. A
-    // payload missing one is malformed, not empty — defaulting
-    // `codec` would silently re-decode a PDF differently than
-    // analyze did, landing entity offsets on different content.
-    for field in ["source", "context", "codec"] {
+    // must not re-derive: which file the entities sit in, the salt
+    // its certificate is sealed with, what the caller asserted, and
+    // how the document decodes. A payload missing one is malformed,
+    // not empty: defaulting `codec` would re-decode a PDF
+    // differently than analyze did, landing entity offsets on
+    // different content.
+    for (group, field) in [
+        ("source", "sha256"),
+        ("source", "salt"),
+        ("replay", "context"),
+        ("replay", "codec"),
+    ] {
         let mut value = serialized.clone();
-        value
+        value[group]
             .as_object_mut()
             .expect("object")
             .remove(field)
-            .unwrap_or_else(|| panic!("`{field}` was serialized"));
+            .unwrap_or_else(|| panic!("`{group}.{field}` was serialized"));
 
         let json = serde_json::to_string(&value).expect("re-serialize");
         let mut de = serde_json::Deserializer::from_str(&json);
         let err = expect_err!(
             Schema::builtin().read::<Audit, _>(&analyzed.digest(), &mut de),
-            "deserializing without `{field}` must fail"
+            "deserializing without `{group}.{field}` must fail"
         );
         assert!(
             err.to_string().contains(field),
@@ -214,11 +219,9 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
     // is refused instead.
     let engine = engine();
     let audit = Audit {
-        recognition: Vec::new(),
-        report: Report::new(),
-        source: Sha256::of(SAMPLE_DOCX),
-        context: DocumentContext::default(),
-        codec: CodecParams::default(),
+        report: Report::new(AuditHash::of_fields([SAMPLE_DOCX])),
+        source: Source::of(SAMPLE_DOCX).expect("a source"),
+        replay: Replay::default(),
     };
 
     assert_err!(

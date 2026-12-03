@@ -20,12 +20,12 @@ use crate::file::Document;
 /// the enrichment the pass extracted.
 ///
 /// Apart because they are governed apart. An audit is references
-/// and decisions, safe to hand around, log and export. The
+/// and decisions, and the issuer's to keep (see [`Audit`]). The
 /// [`Artifacts`] are content: an OCR layout or a transcript *is* the
 /// source text. Keeping them off the audit means serializing one
-/// never leaks the document; a caller that wants them persists them
-/// deliberately, to [re-analyze](Engine::re_analyze) without paying
-/// for OCR or speech-to-text twice.
+/// never writes out the document; a caller that wants them persists
+/// them deliberately, to [re-analyze](Engine::re_analyze) without
+/// paying for OCR or speech-to-text twice.
 pub struct Analyzed {
     /// What detection found, and what the policies would do about
     /// it: the reviewable half.

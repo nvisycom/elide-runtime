@@ -6,6 +6,10 @@ use serde::{Deserialize, Serialize};
 use crate::file::{Salt, Sha256};
 
 /// The file an audit's detections were read from.
+///
+/// Both fields let whoever holds the redacted file test a guess at a
+/// withheld value, which is why the certificate carries neither: keep
+/// them with the issuer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Source {

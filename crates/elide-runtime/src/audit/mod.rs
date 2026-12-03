@@ -8,6 +8,13 @@
 //! enrichment a re-analysis reuses (an OCR layout, a transcript)
 //! travels beside it in [`Analyzed`](crate::Analyzed).
 //!
+//! It is the issuer's, never the certificate recipient's: its
+//! [`Source`] holds the original's plain digest and the salt that
+//! seals the certificate's, and either lets whoever holds the
+//! redacted file test a guess at a withheld value. Keep it as
+//! private as the original, and out of logs and exports that leave
+//! the issuer.
+//!
 //! A host persists it however it likes: serialize it, keep its
 //! [`digest`](Audit::digest) where the audit's carrier cannot change
 //! it, and read it back against that digest with

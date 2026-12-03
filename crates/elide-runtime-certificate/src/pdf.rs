@@ -19,11 +19,12 @@
 //! id for the certificate, and the host's name and logo, arrives on a
 //! [`Letterhead`].
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::LazyLock;
 
 use elide::audit::redaction::Selected;
 use elide::certificate::{Certificate as Redaction, Disclosure};
+use elide::entity::LabelRef;
 use elide::redaction::{Attribution, HiddenContent};
 use elide::{Error, ErrorKind, Result};
 use jiff::Timestamp;
@@ -104,6 +105,11 @@ pub struct Letterhead {
     pub history: Vec<HistoryEvent>,
     /// The zone every time on the page is shown in.
     pub timezone: TimeZone,
+    /// Display names, by the account id the certificate and the
+    /// history name people by: who redacted the file, each reviewer,
+    /// and each event's actor. An id with no name here prints as it
+    /// is.
+    pub names: HashMap<String, String>,
 }
 
 impl Letterhead {
@@ -118,6 +124,7 @@ impl Letterhead {
             verify_url: None,
             history: Vec::new(),
             timezone: TimeZone::UTC,
+            names: HashMap::new(),
         }
     }
 
@@ -163,6 +170,23 @@ impl Letterhead {
         self.timezone = timezone;
         self
     }
+
+    /// The letterhead printing each account id in `names` as the
+    /// display name it maps to.
+    #[must_use]
+    pub fn with_names(
+        mut self,
+        names: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>,
+    ) -> Self {
+        self.names
+            .extend(names.into_iter().map(|(id, name)| (id.into(), name.into())));
+        self
+    }
+
+    /// The name `id` prints as: its display name, or the id itself.
+    fn name<'a>(&'a self, id: &'a str) -> &'a str {
+        self.names.get(id).map_or(id, String::as_str)
+    }
 }
 
 /// An issuer's logo, as image bytes.
@@ -206,8 +230,9 @@ impl Logo {
 pub struct HistoryEvent {
     /// When it happened.
     pub at: Timestamp,
-    /// Who did it, named as the review names its reviewers, such as by
-    /// email address.
+    /// Who did it: an account id, as the review names its
+    /// reviewers, printed as the [letterhead's
+    /// name](Letterhead::names) for it.
     pub by: String,
     /// What they did, worded to follow their name: "uploaded the
     /// file".
@@ -362,7 +387,7 @@ struct Row {
 impl View {
     fn new(certificate: &Certificate, letterhead: &Letterhead, qr: bool) -> Self {
         let zone = &letterhead.timezone;
-        let withheld = withheld(&certificate.redaction);
+        let withheld = withheld(certificate);
         let visible = visible(&certificate.redaction);
 
         let policies: Vec<&str> = certificate
@@ -381,7 +406,7 @@ impl View {
             },
             Fact {
                 label: "Redacted by",
-                value: certificate.redacted_by.clone(),
+                value: letterhead.name(&certificate.redacted_by).to_owned(),
             },
             Fact {
                 label: if policies.len() > 1 {
@@ -451,25 +476,26 @@ impl Group {
 
 /// The withheld findings by label, each with the rule that withheld
 /// it, and a count of any others.
-fn withheld(redaction: &Redaction) -> Group {
-    let mut labels: BTreeMap<String, (usize, Vec<String>)> = BTreeMap::new();
-    for item in &redaction.withheld {
-        let (count, rules) = labels
-            .entry(label(item.finding.label.as_str()))
-            .or_default();
-        *count += 1;
+///
+/// Counted by [`Certificate::withheld_by_label`], so the page and a
+/// host's own count agree.
+fn withheld(certificate: &Certificate) -> Group {
+    let mut rules: BTreeMap<&LabelRef, Vec<String>> = BTreeMap::new();
+    for item in &certificate.redaction.withheld {
+        let rules = rules.entry(&item.finding.label).or_default();
         let rule = rule(&item.selection);
         if !rule.is_empty() && !rules.contains(&rule) {
             rules.push(rule);
         }
     }
     Group::new(
-        labels
+        certificate
+            .withheld_by_label()
             .into_iter()
-            .map(|(label, (count, rules))| Row {
-                label,
+            .map(|(name, count)| Row {
+                label: label(name.as_str()),
                 count,
-                note: match rules.as_slice() {
+                note: match rules.get(name).map_or(&[][..], Vec::as_slice) {
                     [] => String::new(),
                     [rule] => rule.clone(),
                     [rule, others @ ..] => format!("{rule} + {} more", others.len()),
@@ -538,7 +564,7 @@ fn activity(certificate: &Certificate, letterhead: &Letterhead, withheld: usize)
         at,
         day: String::new(),
         time: zoned(at, zone, "%H:%M"),
-        who: who.to_owned(),
+        who: letterhead.name(who).to_owned(),
         what,
     };
 
@@ -1004,6 +1030,60 @@ mod tests {
         assert_eq!(
             view.verify.as_ref().map(|link| link.text.as_str()),
             Some("nvisy.com/verify/CERT-01A2318A"),
+        );
+    }
+
+    #[test]
+    fn the_page_counts_as_the_certificate_does() {
+        let full = every_section();
+        let view = View::new(&full, &letterhead(), false);
+        let page = |group: &Group| -> BTreeMap<String, usize> {
+            let mut counts = BTreeMap::new();
+            for row in &group.rows {
+                *counts.entry(row.label.clone()).or_default() += row.count;
+            }
+            counts
+        };
+        let spelled = |counts: BTreeMap<&LabelRef, usize>| -> BTreeMap<String, usize> {
+            counts
+                .into_iter()
+                .map(|(name, count)| (label(name.as_str()), count))
+                .collect()
+        };
+        assert_eq!(page(&view.withheld), spelled(full.withheld_by_label()));
+        assert_eq!(page(&view.visible), spelled(full.disclosed_by_label()));
+        let (employee, person) = (LabelRef::from("employee_id"), LabelRef::from("person_name"));
+        assert_eq!(
+            full.disclosed_by_label(),
+            BTreeMap::from([(&employee, 1), (&person, 2)]),
+        );
+    }
+
+    #[test]
+    fn account_ids_print_as_the_letterhead_names_them() {
+        let names = HashMap::from([
+            ("ada@example.com", "Ada Lovelace"),
+            ("redactor@example.com", "Records Office"),
+        ]);
+        let letterhead = letterhead().with_names(names);
+        let view = View::new(&every_section(), &letterhead, false);
+
+        let who: Vec<&str> = view.activity.iter().map(|e| e.who.as_str()).collect();
+        assert_eq!(
+            who,
+            [
+                "Ada Lovelace",
+                "Ada Lovelace",
+                "grace@example.com",
+                "Records Office",
+            ],
+            "the host's event, a reviewer, and the redactor by name; an \
+             id with no name as it is",
+        );
+        let redacted_by = view.facts.iter().find(|f| f.label == "Redacted by");
+        assert_eq!(
+            redacted_by.map(|f| f.value.as_str()),
+            Some("Records Office")
         );
     }
 

@@ -1,6 +1,9 @@
 //! [`Certificate`] and the records it names: the document and the
 //! policies.
 
+use std::collections::BTreeMap;
+
+use elide::entity::LabelRef;
 use elide_runtime_core::{DocumentContext, Sha256};
 use elide_runtime_governance::policy::{Policy, TemplateOrigin};
 use hipstr::HipStr;
@@ -36,7 +39,8 @@ pub struct Certificate {
     /// purpose, audience, and tags.
     pub context: DocumentContext,
     /// Who ran the redaction, as the caller named them when they
-    /// asked for it.
+    /// asked for it: an account id, which the PDF's letterhead can
+    /// print as a display name.
     pub redacted_by: String,
     /// When the certificate was issued: when anonymize finished.
     #[schemars(with = "String")]
@@ -45,6 +49,46 @@ pub struct Certificate {
     /// certificate, naming the applied report it was read from by id
     /// and digest.
     pub redaction: elide::certificate::Certificate,
+}
+
+impl Certificate {
+    /// How many findings the redacted file withholds, by label.
+    ///
+    /// The counts the PDF's withheld table shows.
+    #[must_use]
+    pub fn withheld_by_label(&self) -> BTreeMap<&LabelRef, usize> {
+        by_label(
+            self.redaction
+                .withheld
+                .iter()
+                .map(|item| &item.finding.label),
+        )
+    }
+
+    /// How many findings the redacted file leaves visible, by label,
+    /// whatever the reason: those no rule matched, those a reviewer
+    /// suppressed, and those a policy kept.
+    ///
+    /// Per label, the sum of the rows the PDF's visible table shows
+    /// for it.
+    #[must_use]
+    pub fn disclosed_by_label(&self) -> BTreeMap<&LabelRef, usize> {
+        by_label(
+            self.redaction
+                .disclosed
+                .iter()
+                .map(|item| &item.finding.label),
+        )
+    }
+}
+
+/// How many times each label occurs in `labels`.
+fn by_label<'a>(labels: impl Iterator<Item = &'a LabelRef>) -> BTreeMap<&'a LabelRef, usize> {
+    let mut counts = BTreeMap::new();
+    for label in labels {
+        *counts.entry(label).or_default() += 1;
+    }
+    counts
 }
 
 /// The file a certificate vouches for: the one anonymize read, and

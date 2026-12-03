@@ -2,50 +2,76 @@
 
 [![Build](https://img.shields.io/github/actions/workflow/status/nvisycom/elide-runtime/build.yml?branch=main&label=build%20%26%20test&style=flat-square)](https://github.com/nvisycom/elide-runtime/actions/workflows/build.yml)
 
-Stateless multimodal redaction engine over elide.
+The stateless redaction engine over elide: analyze a document, review what it found, anonymize it.
 
 ## Overview
 
-The engine bundles Elide's codec, detection, recognition, redaction,
-and orchestration layers into a single per-request pipeline. A caller
-builds a Provider from a Deployment, wraps it with Engine::new,
-then drives documents through analyze and anonymize. Every call is
-self-contained: no persistence, no HTTP layer, no long-running
-background tasks. Hosts (a SaaS backend, a Tauri app, a CLI, an SDK)
-own their own workflow and storage on top.
+The engine bundles elide's codec, detection, recognition, redaction, and
+orchestration layers into one pipeline per request. A host builds a
+`Provider` from a `Deployment`, wraps it with `Engine::new`, and drives
+documents through two verbs:
 
-Owns the two verbs and the document model between them: analyze
-returns an audit a host holds and edits however it sees fit, and
-anonymize applies it, returning the redacted file with a certificate
-of what it withheld, from which file, under which policies. Building
-the orchestrators those verbs run on belongs to elide-runtime-provider, which
-turns a deployment's configuration into Elide runtime values; this
-crate holds an Engine over one and knows nothing about where that
-configuration came from.
+- `analyze` reads a document and returns an `Audit`: what was found,
+  with each detection's provenance, which the host holds and has
+  reviewed however it sees fit.
+- `anonymize` applies that audit and returns the redacted file with a
+  `Certificate` of what it withheld, from which file, under which
+  policies.
 
-This crate is the umbrella entry point: everything a caller needs is
-surfaced here, including the deployment and provider vocabulary, the
-document a call takes, the governance vocabulary, review, templates,
-and certificates. The Elide toolkit is
-re-exported whole as `elide`, at the version the runtime was built
-with, rather than mirrored type by type, so a host names elide's own
-types through it and they always match the engine's. A host depends
-on this crate alone, turning on `certificate-pdf` to render
-certificates as PDFs.
+Every call is self-contained: no persistence, no HTTP layer, no
+background tasks. A host (a SaaS backend, a desktop app, a CLI, an SDK)
+owns its own workflow and storage on top.
+
+## The audit
+
+An audit is elide's report, amended by review, beside what anonymize
+needs that elide does not model: the file it was read from, by digest,
+and the request context anonymize runs under again. It holds
+references and decisions, not the document's content. A host persists
+it however it likes, keeps its digest where the audit's carrier cannot
+change it, and reads it back against that digest.
+
+An audit is the issuer's alone. It holds the original file's plain
+digest and the salt that seals the certificate's, and either lets
+whoever holds the redacted file test a guess at a withheld value. Keep
+it as private as the original document, and out of logs.
+
+## One dependency
+
+This crate is the umbrella entry point. It re-exports the deployment,
+provider, governance, review, template, and certificate vocabulary, and
+elide itself, whole, as `elide`, at the version the engine was built
+with, so a host names elide's types through it and they always match.
+A host depends on this crate alone.
+
+Building orchestrators from configuration belongs to
+`elide-runtime-provider`; the engine holds one and knows nothing about
+where its configuration came from.
+
+## Features
+
+- **Codecs.** `all-modalities`, on by default, turns on every codec
+  through `tabular`, `image`, `audio`, and `document`, each also
+  available alone as `codec-*`. `codec-mp3` (patent licensing),
+  `codec-pdf-render` (a native renderer), and `codec-sniff` (detecting
+  an undeclared format) stay opt-in.
+- **Audit export.** `audit-json` writes an audit as one document;
+  `audit-csv` as flat tables that join on an entity id; `audit-zip`
+  bundles those tables into one archive.
+- **Certificates.** `certificate-pdf` renders a certificate as a
+  PDF/A-2b document; `certificate-noto` adds Noto Sans, so names in
+  non-Latin scripts print legibly.
+- **Hosted backends.** `deepgram`, `pioneer`, and `google-document-ai`
+  each enable a third-party backend. All are off by default, because
+  each sends document content outside the deployment.
+- **Testing.** `mocks` enables the `mock` backend kind in every lineup,
+  so tests run without a model. Never enable it in production.
 
 ## Project
 
 - **Changelog**: [CHANGELOG.md](../../CHANGELOG.md) for release notes and version history
 - **Contributing**: [CONTRIBUTING.md](../../CONTRIBUTING.md) for setup, local CI targets, and the pull-request process
 - **License**: Apache 2.0, see [LICENSE](../../LICENSE)
-
-## Changelog
-
-See [CHANGELOG.md](../../CHANGELOG.md) for release notes and version history.
-
-## License
-
-Apache 2.0 License, see [LICENSE](../../LICENSE)
 
 ## Support
 

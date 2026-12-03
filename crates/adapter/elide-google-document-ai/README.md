@@ -2,84 +2,77 @@
 
 [![Build](https://img.shields.io/github/actions/workflow/status/nvisycom/elide-runtime/build.yml?branch=main&label=build%20%26%20test&style=flat-square)](https://github.com/nvisycom/elide-runtime/actions/workflows/build.yml)
 
-Google Cloud Document AI-backed OCR backend for elide.
+An OCR backend over Google Cloud Document AI, the hosted alternative to reach for first.
 
 ## Overview
 
 A `Backend` over [Document AI](https://cloud.google.com/document-ai)'s
-Enterprise Document OCR processor. A sibling to
-[`elide-bentoml`](../elide-bentoml), not a part of it: both implement the
+Enterprise Document OCR processor. It is a sibling to
+[`elide-bentoml`](../elide-bentoml), not part of it: both implement the
 same trait, so a deployment picks one without either knowing about the
 other. The self-hosted alternative is
 [`elide-ocr`](../../../packages/elide-ocr).
 
 Transport is Google's official
 [`google-cloud-documentai-v1`](https://crates.io/crates/google-cloud-documentai-v1)
-crate, re-exported as `elide_google_document_ai::document_ai` so
+crate, re-exported as `elide_google_document_ai::document_ai`, so
 configuring a client needs no second dependency. `DocumentAiOcr::new`
-takes the client and the full processor resource name,
+takes the client and the full processor name,
 `projects/{p}/locations/{l}/processors/{id}`.
 
-`process_document` is synchronous — one call returns the document, which
-matches the `Backend` contract's single `await`. Use it rather than
-`batch_process_documents`: Google documents the online path as processed
-in memory and *"not persisted to disk"*, which the batch path does not
-promise.
+## Choices
 
-Regions are emitted at **token** level, Document AI's word equivalent and
-the finest granularity it reports. Blocks, paragraphs and lines are
-discarded: elide's `Layout` is a flat list, and tokens are where a
-redaction pipeline wants its spans.
+**Online, not batch.** `process_document` returns the document from one
+call, matching the `Backend` contract's single `await`. Google
+documents the online path as processed in memory and not persisted to
+disk, which `batch_process_documents` does not promise.
 
-Geometry comes from the response's pixel `vertices` rather than its
-`normalized_vertices`, so no page dimensions are needed to convert.
-Confidence arrives already in `0.0..=1.0`. A layout with no pixel
-vertices is dropped rather than placed at the origin, which would redact
-the wrong part of the image.
+**Tokens, not lines.** Regions are emitted at token level, Document
+AI's word and the finest granularity it reports. Blocks, paragraphs,
+and lines are discarded: elide's `Layout` is a flat list, and words are
+where redaction wants its spans.
 
-Text is carried once on the document and addressed by **byte** offset, so
-a span is sliced out of it. An anchor that runs past the text, inverts, or
-lands inside a multi-byte character is skipped rather than clamped — a
-mis-sliced span redacts the wrong bytes, and the crate handles non-ASCII
-documents.
+**Pixel geometry.** Boxes come from the response's pixel `vertices`
+rather than its `normalized_vertices`, so no page size is needed. A
+layout without pixel vertices is dropped rather than placed at the
+origin, which would redact the wrong part of the image. Confidence
+already arrives in `0.0..=1.0`.
 
-## Before pointing this at production documents
+**Byte offsets, checked.** Text is carried once on the document and
+addressed by byte offset, so each span is sliced out of it. An anchor
+that runs past the text, is inverted, or lands inside a multi-byte
+character is skipped rather than clamped: a mis-sliced span redacts the
+wrong bytes.
+
+## Before production
 
 **This sends document images to a third party**, which for a redaction
-pipeline is the un-redacted original. `elide-ocr` runs locally with no
+pipeline is the unredacted original. `elide-ocr` runs locally with no
 egress.
 
-Google's terms are the best-documented of the hosted OCR providers, and
-they are why this is the one to reach for first where either fits
+Google's terms are the best documented of the hosted OCR providers, and
+the reason this is the one to reach for first where either fits
 ([`elide-aws-textract`](../elide-aws-textract) is the other):
 
-- online processing is *"processed in memory ... not persisted to disk"*
-- *"we never use customer data to train our Document AI models"*
-- Document AI is covered by the HIPAA BAA
+- online processing is "processed in memory ... not persisted to disk";
+- "we never use customer data to train our Document AI models";
+- Document AI is covered by the HIPAA BAA.
 
-Two things still need setting deliberately:
+Two settings still need choosing deliberately:
 
 - **Use the online path.** `batch_process_documents` writes to Cloud
   Storage and carries none of the in-memory guarantee.
-- **Set the regional endpoint explicitly.** The global default gives no
+- **Set a regional endpoint.** The global default gives no
   data-residency guarantee.
 
-Confirm the terms directly rather than from this README, which was written
-in September 2026 and will age.
+This section was written in September 2026. Confirm the terms with
+Google rather than from it.
 
 ## Project
 
 - **Changelog**: [CHANGELOG.md](../../../CHANGELOG.md) for release notes and version history
 - **Contributing**: [CONTRIBUTING.md](../../../CONTRIBUTING.md) for setup, local CI targets, and the pull-request process
 - **License**: Apache 2.0, see [LICENSE](../../../LICENSE)
-
-## Changelog
-
-See [CHANGELOG.md](../../../CHANGELOG.md) for release notes and version history.
-
-## License
-
-Apache 2.0 License, see [LICENSE](../../../LICENSE)
 
 ## Support
 

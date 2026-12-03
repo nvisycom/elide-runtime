@@ -2,56 +2,53 @@
 
 [![Build](https://img.shields.io/github/actions/workflow/status/nvisycom/elide-runtime/build.yml?branch=main&label=build%20%26%20test&style=flat-square)](https://github.com/nvisycom/elide-runtime/actions/workflows/build.yml)
 
-Shared BentoML HTTP client wrapper for elide backends.
+The client for this repository's inference services: NER, OCR, and speech-to-text over one HTTP contract.
 
 ## Overview
 
-Per-modality backends (NER, OCR, STT) implement the traits elide
-defines for each — `elide-ner`, `elide-image::ocr`, `elide-audio::stt` —
-behind a feature apiece, over a common HTTP client, params validation
-and error translation. The Python services
-this client talks to live under [`packages/`](../../../packages) in the
-same repository.
+Each backend implements the trait elide defines for its modality
+(`elide-ner`, `elide-image::ocr`, `elide-audio::stt`) behind a feature
+apiece (`ner`, `ocr`, `stt`), over a shared HTTP client, parameter
+validation, and error translation. The services it speaks to live
+under [`packages/`](../../../packages).
+
+It speaks the wire contract, not BentoML or the model behind it, so
+any service reproducing the contract is a drop-in replacement; see
+[`elide-core`](../../../packages/elide-core). The wire types are
+generated from the Python models and committed; the conversions into
+elide's domain types are written by hand, since they carry what a
+schema cannot (character offsets to byte ranges, a page hierarchy to
+flat regions, milliseconds to time spans).
 
 ## End-to-end tests
 
-The Rust adapters can be tested over real HTTP against the production Python
-BentoML applications. Only the model libraries are replaced by deterministic
-fakes; request validation, adaptive dispatch, image/audio decoding, backend
-projection, and Rust domain conversion all run normally. No model weights or
-GPU are needed.
+The adapters can be tested over real HTTP against the production Python
+services, with only the model libraries replaced by deterministic
+fakes. Request validation, adaptive dispatch, image and audio decoding,
+backend projection, and the Rust domain conversion all run as they do
+in production, with no weights and no GPU.
 
 ```sh
 cargo test --locked -p elide-bentoml --test ner --test ocr --test stt -- --ignored
 ```
 
-A running Docker daemon is required. Testcontainers builds a shared test image
-from the `e2e` dependency group of the root tooling project's lock, then starts one isolated container
-per service. It manages ports, readiness, logs, and cleanup. A local Python
-environment is not needed. Docker caches dependency layers across runs; the
-image is rebuilt from the current checkout for each test run.
+They need a running Docker daemon. Testcontainers builds one test image
+from the `e2e` dependency group of the root tooling project's lock and
+starts an isolated container per service, managing ports, readiness,
+logs, and cleanup. No local Python environment is needed.
 
-These tests are explicitly enabled because ordinary Rust tests do not require
-Docker. The wire-contract workflow runs them in CI.
-
-Coverage includes canonical/localized NER labels and Unicode offsets, batch
-ordering, OCR confidence filtering and pixel geometry, STT millisecond timings
-and word data, and service validation errors. Existing real-model Python tests
-remain separate; these E2E tests verify integration rather than model accuracy.
+The tests are opt-in because ordinary Rust tests do not require Docker;
+the wire-contract workflow runs them in CI. They cover canonical and
+localized NER labels and Unicode offsets, batch ordering, OCR
+confidence filtering and pixel geometry, STT millisecond timings and
+words, and the services' validation errors. They verify integration,
+not model accuracy, which the services' own `real`-marked tests cover.
 
 ## Project
 
 - **Changelog**: [CHANGELOG.md](../../../CHANGELOG.md) for release notes and version history
 - **Contributing**: [CONTRIBUTING.md](../../../CONTRIBUTING.md) for setup, local CI targets, and the pull-request process
 - **License**: Apache 2.0, see [LICENSE](../../../LICENSE)
-
-## Changelog
-
-See [CHANGELOG.md](../../../CHANGELOG.md) for release notes and version history.
-
-## License
-
-Apache 2.0 License, see [LICENSE](../../../LICENSE)
 
 ## Support
 

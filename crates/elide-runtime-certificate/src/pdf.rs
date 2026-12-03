@@ -171,15 +171,25 @@ impl Letterhead {
         self
     }
 
-    /// The letterhead printing each account id in `names` as the
-    /// display name it maps to.
+    /// The letterhead printing `account` as `name`.
+    #[must_use]
+    pub fn with_name(mut self, account: impl Into<String>, name: impl Into<String>) -> Self {
+        self.names.insert(account.into(), name.into());
+        self
+    }
+
+    /// The letterhead printing each account in `names` as its name:
+    /// each pair as [`with_name`](Self::with_name) takes them.
     #[must_use]
     pub fn with_names(
         mut self,
         names: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>,
     ) -> Self {
-        self.names
-            .extend(names.into_iter().map(|(id, name)| (id.into(), name.into())));
+        self.names.extend(
+            names
+                .into_iter()
+                .map(|(account, name)| (account.into(), name.into())),
+        );
         self
     }
 
@@ -1061,11 +1071,9 @@ mod tests {
 
     #[test]
     fn account_ids_print_as_the_letterhead_names_them() {
-        let names = HashMap::from([
-            ("ada@example.com", "Ada Lovelace"),
-            ("redactor@example.com", "Records Office"),
-        ]);
-        let letterhead = letterhead().with_names(names);
+        let letterhead = letterhead()
+            .with_names([("ada@example.com", "Ada Lovelace")])
+            .with_name("redactor@example.com", "Records Office");
         let view = View::new(&every_section(), &letterhead, false);
 
         let who: Vec<&str> = view.activity.iter().map(|e| e.who.as_str()).collect();

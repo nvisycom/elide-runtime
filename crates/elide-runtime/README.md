@@ -15,7 +15,7 @@ documents through two verbs:
   with each detection's provenance, which the host holds and has
   reviewed however it sees fit.
 - `anonymize` applies that audit and returns the redacted file with a
-  `Certificate` of what it withheld, from which file, under which
+  `DocumentCertificate` of what it withheld, from which file, under which
   policies.
 
 Every call is self-contained: no persistence, no HTTP layer, no

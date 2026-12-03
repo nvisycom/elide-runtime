@@ -84,7 +84,7 @@ audit-csv = ["dep:csv"]
 audit-zip = ["audit-csv", "dep:zip"]
 
 ## Render the certificate anonymize issues as a PDF/A-2b document,
-## via `certificate::Certificate::to_pdf`. Off by default: it pulls
+## via `certificate::DocumentCertificate::to_pdf`. Off by default: it pulls
 ## in Typst, and the engine itself only issues certificates.
 certificate-pdf = ["elide-runtime-certificate/pdf"]
 ## Bundle Noto Sans fallbacks for a certificate's PDF, so a name in a

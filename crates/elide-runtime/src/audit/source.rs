@@ -19,7 +19,7 @@ pub struct Source {
     /// other file: the report's entities sit at offsets into these
     /// bytes, and in others they would land on different content.
     pub sha256: Sha256,
-    /// The salt the [certificate](crate::Certificate) seals the
+    /// The salt the [certificate](crate::DocumentCertificate) seals the
     /// file's digest with, drawn fresh by each analyze.
     ///
     /// The certificate's recipient could confirm a guessed withheld

@@ -9,7 +9,7 @@ use bytes::Bytes;
 use elide::ErrorKind;
 use elide_runtime::file::{Salt, Sha256};
 use elide_runtime::provider::RequestContext;
-use elide_runtime::{AnonymizeRequest, Anonymized, Certificate};
+use elide_runtime::{AnonymizeRequest, Anonymized, DocumentCertificate};
 use elide_runtime_certificate::{HistoryEvent, Letterhead, Logo, PolicyRecord};
 use elide_runtime_governance::policy::Policy;
 use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
@@ -108,7 +108,7 @@ async fn a_certificate_reads_back_from_json() {
     let json = serde_json::to_string_pretty(&anonymized.certificate).expect("serializes");
     write_artefact("sample", "certificate.json", json.as_bytes());
 
-    let read: Certificate = serde_json::from_str(&json).expect("reads back");
+    let read: DocumentCertificate = serde_json::from_str(&json).expect("reads back");
     assert_eq!(
         serde_json::to_string_pretty(&read).expect("serializes"),
         json,

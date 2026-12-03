@@ -10,7 +10,7 @@ use bytes::Bytes;
 use elide::codec::Document as CodecDocument;
 use elide::report::{AppliedReport, Report};
 use elide::{Error, ErrorKind, Result};
-use elide_runtime_certificate::{Certificate, DocumentRecord, PolicyRecord};
+use elide_runtime_certificate::{DocumentCertificate, DocumentRecord, PolicyRecord};
 use elide_runtime_governance::policy::Policy;
 use elide_runtime_provider::{KeyConfig, Pass};
 use jiff::Timestamp;
@@ -36,7 +36,7 @@ pub struct Anonymized {
     /// What was withheld and why, the files read and written, and
     /// the policies it ran under. It holds none of what it withheld
     /// but what a reviewer's reason quotes.
-    pub certificate: Certificate,
+    pub certificate: DocumentCertificate,
 }
 
 /// What a caller asks of one [`Engine::anonymize`]: the policies to
@@ -71,7 +71,7 @@ pub struct AnonymizeRequest<'a> {
     /// account, an email, a service.
     ///
     /// Recorded as the certificate's
-    /// [`redacted_by`](Certificate::redacted_by), the way a
+    /// [`redacted_by`](DocumentCertificate::redacted_by), the way a
     /// reviewer is recorded on each decision they make. It must not
     /// be blank: a certificate that names no one cannot say who
     /// answers for the redaction. A service running unattended
@@ -112,9 +112,9 @@ impl Engine {
     /// as the same format: the report's entities sit at offsets into
     /// it, so it is checked against the audit's
     /// [`source`](Audit::source) and the format its report was
-    /// walked as. The [`Certificate`] then names that file, sealed,
-    /// the one written, every policy applied by digest, and who ran
-    /// it.
+    /// walked as. The [`DocumentCertificate`] then names that file,
+    /// sealed, the one written, every policy applied by digest, and
+    /// who ran it.
     ///
     /// The request's policies are compiled afresh, so governance
     /// stays live between the two passes; what must not drift (the
@@ -198,7 +198,7 @@ impl Engine {
             .await?;
         let bytes = encode_redacted(&decoded)?;
 
-        let certificate = Certificate {
+        let certificate = DocumentCertificate {
             document: DocumentRecord {
                 name: document.name.clone(),
                 content_type: document.content_type.clone(),

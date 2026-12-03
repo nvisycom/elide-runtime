@@ -24,9 +24,9 @@ rustdoc-args = ["--cfg", "docsrs"]
 default = ["pdf"]
 
 ## Render a certificate as a PDF/A-2b document via
-## [`Certificate::to_pdf`], typeset with Typst. On by default: it is
-## what a host takes this crate for. The engine turns it off, since
-## it only issues certificates.
+## [`DocumentCertificate::to_pdf`], typeset with Typst. On by
+## default: it is what a host takes this crate for. The engine turns
+## it off, since it only issues certificates.
 pdf = ["dep:bytes", "dep:typst", "dep:typst-layout", "dep:typst-pdf", "dep:qrcode"]
 
 ## Bundle Noto Sans fallbacks, so a name in Chinese, Japanese, Korean,

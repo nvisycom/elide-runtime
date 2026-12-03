@@ -2,7 +2,7 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![doc = include_str!("../README.md")]
 
-//! [`Certificate`]: what anonymize withheld from a document, with
+//! [`DocumentCertificate`]: what anonymize withheld from a document, with
 //! what only the runtime knows about the run around it.
 //!
 //! elide's own certificate, [`elide::certificate::Certificate`], is read from
@@ -27,4 +27,4 @@ mod record;
 #[cfg(feature = "pdf")]
 #[cfg_attr(docsrs, doc(cfg(feature = "pdf")))]
 pub use self::pdf::{HistoryEvent, Letterhead, Logo};
-pub use self::record::{Certificate, DocumentRecord, PolicyRecord};
+pub use self::record::{DocumentCertificate, DocumentRecord, PolicyRecord};

@@ -36,7 +36,7 @@
 //!   in, and the [`DocumentContext`](provider::DocumentContext)
 //!   the caller asserted.
 //! - [`Anonymized`] is what anonymize returns: the redacted file,
-//!   elide's applied report, and the [`Certificate`] to hand over
+//!   elide's applied report, and the [`DocumentCertificate`] to hand over
 //!   with the file.
 //!
 //! Ready-to-run policy sets for common regulatory postures
@@ -77,7 +77,7 @@ pub use elide;
 /// non-Latin scripts).
 #[doc(inline)]
 pub use elide_runtime_certificate as certificate;
-pub use elide_runtime_certificate::Certificate;
+pub use elide_runtime_certificate::DocumentCertificate;
 /// Governance: what happens to sensitive data, and the vocabulary
 /// a request introduces.
 ///

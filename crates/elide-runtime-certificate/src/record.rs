@@ -1,4 +1,4 @@
-//! [`Certificate`] and the records it names: the document and the
+//! [`DocumentCertificate`] and the records it names: the document and the
 //! policies.
 
 use std::collections::BTreeMap;
@@ -30,7 +30,7 @@ use uuid::Uuid;
 ///
 /// [`AppliedReport`]: elide::report::AppliedReport
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct Certificate {
+pub struct DocumentCertificate {
     /// The file anonymize read, and the file it wrote.
     pub document: DocumentRecord,
     /// Every policy anonymize ran under, in the order it was given
@@ -53,7 +53,7 @@ pub struct Certificate {
     pub redaction: elide::certificate::Certificate,
 }
 
-impl Certificate {
+impl DocumentCertificate {
     /// How many findings the redacted file withholds, by label.
     ///
     /// The counts the PDF's withheld table shows.

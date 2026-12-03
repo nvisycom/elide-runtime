@@ -1,4 +1,4 @@
-//! A [`Certificate`] rendered as a PDF/A-2b document, typeset with
+//! A [`DocumentCertificate`] rendered as a PDF/A-2b document, typeset with
 //! Typst.
 //!
 //! The layout is `certificate.typ`, compiled in with the fonts it
@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::LazyLock;
 
 use elide::audit::redaction::Selected;
-use elide::certificate::{Certificate as Redaction, Disclosure};
+use elide::certificate::{Certificate, Disclosure};
 use elide::entity::LabelRef;
 use elide::redaction::{Attribution, HiddenContent};
 use elide::{Error, ErrorKind, Result};
@@ -41,7 +41,7 @@ use typst::{Library, LibraryExt, World};
 use typst_layout::PagedDocument;
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards};
 
-use crate::Certificate;
+use crate::DocumentCertificate;
 
 /// The template, compiled in.
 const TEMPLATE: &str = include_str!("certificate.typ");
@@ -260,7 +260,7 @@ impl HistoryEvent {
     }
 }
 
-impl Certificate {
+impl DocumentCertificate {
     /// The certificate as a PDF/A-2b document, on `letterhead`.
     ///
     /// The same certificate on the same letterhead renders the same
@@ -395,7 +395,7 @@ struct Row {
 }
 
 impl View {
-    fn new(certificate: &Certificate, letterhead: &Letterhead, qr: bool) -> Self {
+    fn new(certificate: &DocumentCertificate, letterhead: &Letterhead, qr: bool) -> Self {
         let zone = &letterhead.timezone;
         let withheld = withheld(certificate);
         let visible = visible(&certificate.redaction);
@@ -487,9 +487,9 @@ impl Group {
 /// The withheld findings by label, each with the rule that withheld
 /// it, and a count of any others.
 ///
-/// Counted by [`Certificate::withheld_by_label`], so the page and a
-/// host's own count agree.
-fn withheld(certificate: &Certificate) -> Group {
+/// Counted by [`DocumentCertificate::withheld_by_label`], so the
+/// page and a host's own count agree.
+fn withheld(certificate: &DocumentCertificate) -> Group {
     let mut rules: BTreeMap<&LabelRef, Vec<String>> = BTreeMap::new();
     for item in &certificate.redaction.withheld {
         let rules = rules.entry(&item.finding.label).or_default();
@@ -518,7 +518,7 @@ fn withheld(certificate: &Certificate) -> Group {
 
 /// The visible findings by label, with why: those no rule matched
 /// apart, flagged, and the rest by the decision that kept them.
-fn visible(redaction: &Redaction) -> Group {
+fn visible(redaction: &Certificate) -> Group {
     #[derive(Default)]
     struct Why {
         suppressed: usize,
@@ -568,7 +568,11 @@ fn visible(redaction: &Redaction) -> Group {
 /// The host's events, each reviewer's decisions, and the redaction
 /// itself, in the order they happened, each day's date on its first
 /// event.
-fn activity(certificate: &Certificate, letterhead: &Letterhead, withheld: usize) -> Vec<Event> {
+fn activity(
+    certificate: &DocumentCertificate,
+    letterhead: &Letterhead,
+    withheld: usize,
+) -> Vec<Event> {
     let zone = &letterhead.timezone;
     let event = |at: Timestamp, who: &str, what: String| Event {
         at,
@@ -639,7 +643,7 @@ fn activity(certificate: &Certificate, letterhead: &Letterhead, withheld: usize)
 
 /// The hidden content removed, as one sentence's object, or `None`
 /// when nothing was.
-fn removed(redaction: &Redaction) -> Option<String> {
+fn removed(redaction: &Certificate) -> Option<String> {
     let phrases: Vec<String> = redaction
         .stripped
         .iter()
@@ -850,7 +854,7 @@ mod tests {
 
     /// A certificate withholding `findings` email addresses, one per
     /// page of a paged document, under a cited rule.
-    fn certificate(findings: u32) -> Certificate {
+    fn certificate(findings: u32) -> DocumentCertificate {
         let sha = "0".repeat(64);
         let withheld: Vec<_> = (1..=findings)
             .map(|page| {
@@ -895,7 +899,7 @@ mod tests {
     /// document with a finding in an embedded part, findings withheld
     /// and left visible for each reason, two reviewers, and hidden
     /// content removed.
-    fn every_section() -> Certificate {
+    fn every_section() -> DocumentCertificate {
         let selection = serde_json::json!({
             "operator": { "name": "keep", "version": "1.0.0" },
             "leak_profile": "exposed",
@@ -1135,7 +1139,7 @@ mod tests {
         {
             finding["label"] = serde_json::json!(format!("label_{i}"));
         }
-        let long: Certificate = serde_json::from_value(value).expect("well-formed");
+        let long: DocumentCertificate = serde_json::from_value(value).expect("well-formed");
 
         let letterhead = letterhead();
         let short = certificate(3).typeset(&letterhead).expect("typesets");

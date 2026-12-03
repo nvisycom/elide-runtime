@@ -16,9 +16,11 @@ use uuid::Uuid;
 /// What one anonymize withheld from a document, the files it read
 /// and wrote, and the policies it ran under.
 ///
-/// Issued by the engine's anonymize. It holds none of the values
-/// withheld, so it can be handed to whoever receives the redacted
-/// file: a court, a records requester, a regulator.
+/// Issued by the engine's anonymize, to be handed to whoever
+/// receives the redacted file: a court, a records requester, a
+/// regulator. Nothing it is built from holds a value withheld but
+/// the reasons reviewers gave: free text, carried as written, so
+/// read them before handing it over.
 ///
 /// Each part can be checked against what it describes: the
 /// [document](Self::document)'s digests against the files, each

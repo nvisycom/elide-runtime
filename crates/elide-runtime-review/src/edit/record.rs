@@ -81,8 +81,8 @@ pub struct Add<M: RedactableModality> {
     pub label: LabelRef,
     /// Where it sits, in the coordinates of the part it joins.
     ///
-    /// Each medium addresses its own way: text a character range
-    /// over the decoded stream, images a bounding box, audio a time
+    /// Each medium addresses its own way: text a span of UTF-8 byte
+    /// offsets into the decoded stream, images a bounding box, audio a time
     /// span, tabular a row and column. A DOCX's
     /// `word/document.xml` text belongs to the document part
     /// itself, not to a nested one.

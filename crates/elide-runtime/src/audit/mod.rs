@@ -17,12 +17,20 @@
 //!
 //! A host persists it however it likes: serialize it, keep its
 //! [`digest`](Audit::digest) where the audit's carrier cannot change
-//! it, and read it back against that digest with
-//! [`Schema::read`](elide::schema::Schema::read), as it would a
-//! report.
+//! it, and read it back against that digest with [`Schema::read`],
+//! as it would a report.
+//!
+//! An audit is [`Serialize`] but not `Deserialize`: reading one back
+//! goes through [`Schema::read`], which checks it against the digest
+//! it had when written and reads its report's modalities under the
+//! host's registry. [`Schema::json_schema`] describes it under that
+//! registry, its own `JsonSchema` under [`Schema::builtin`].
 //!
 //! [`Engine::analyze`]: crate::Engine::analyze
 //! [`Engine::anonymize`]: crate::Engine::anonymize
+//! [`Schema::read`]: elide::schema::Schema::read
+//! [`Schema::json_schema`]: elide::schema::Schema::json_schema
+//! [`Schema::builtin`]: elide::schema::Schema::builtin
 
 mod replay;
 mod source;
@@ -38,17 +46,8 @@ pub use self::replay::Replay;
 pub use self::source::Source;
 pub use self::unhandled::Unhandled;
 
-/// What analyze found in one document, as amended by review.
-///
-/// [`Serialize`] but not `Deserialize`: one is read back through
-/// [`Schema::read`], which checks it against the digest it had when
-/// written and reads its report's modalities under the host's
-/// registry. [`Schema::json_schema`] describes it under that
-/// registry, its own `JsonSchema` under [`Schema::builtin`].
-///
-/// [`Schema::read`]: elide::schema::Schema::read
-/// [`Schema::json_schema`]: elide::schema::Schema::json_schema
-/// [`Schema::builtin`]: elide::schema::Schema::builtin
+/// What analyze found in one document, and every review decision
+/// recorded on it since: none, until a review is applied.
 #[derive(Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Audit {

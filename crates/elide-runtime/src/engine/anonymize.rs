@@ -34,7 +34,8 @@ pub struct Anonymized {
     /// [`Schema::read`](elide::schema::Schema::read).
     pub report: AppliedReport,
     /// What was withheld and why, the files read and written, and
-    /// the policies it ran under, holding none of what it withheld.
+    /// the policies it ran under. It holds none of what it withheld
+    /// but what a reviewer's reason quotes.
     pub certificate: Certificate,
 }
 

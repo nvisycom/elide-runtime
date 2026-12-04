@@ -27,6 +27,7 @@ dependencies = [
  "cipher",
  "cpubits",
  "cpufeatures 0.3.1",
+ "zeroize",
 ]
 
 [[package]]
@@ -41,6 +42,7 @@ dependencies = [
  "ctr",
  "ctutils",
  "ghash",
+ "zeroize",
 ]
 
 [[package]]
@@ -813,6 +815,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -1056,6 +1059,17 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "rand_core 0.10.1",
+]
+
+[[package]]
+name = "chardetng"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13de944a44b5064ee5d3a5ceccc49a41bfec50f2580e66f82e87703acdb88b53"
+dependencies = [
+ "cfg-if",
+ "encoding_rs",
+ "memchr",
 ]
 
 [[package]]
@@ -1750,6 +1764,7 @@ dependencies = [
  "const-oid",
  "crypto-common 0.2.2",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]
@@ -1813,7 +1828,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 [[package]]
 name = "elide"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "elide-audio",
  "elide-backend",
@@ -1837,7 +1852,7 @@ dependencies = [
 [[package]]
 name = "elide-audio"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "bytes",
  "elide-codec",
@@ -1864,7 +1879,7 @@ dependencies = [
 [[package]]
 name = "elide-backend"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "elide-core",
  "gloo-timers",
@@ -1895,18 +1910,22 @@ dependencies = [
 [[package]]
 name = "elide-codec"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "bytes",
+ "chardetng",
  "elide-core",
+ "encoding_rs",
  "futures",
  "hipstr",
+ "schemars 1.2.3",
+ "serde",
 ]
 
 [[package]]
 name = "elide-core"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "blake3",
  "celes",
@@ -1934,7 +1953,7 @@ dependencies = [
 [[package]]
 name = "elide-detection"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "elide-core",
  "futures",
@@ -1947,7 +1966,7 @@ dependencies = [
 [[package]]
 name = "elide-engine"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "bytes",
  "elide-audio",
@@ -1970,7 +1989,7 @@ dependencies = [
 [[package]]
 name = "elide-fake"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "elide-core",
  "fake",
@@ -1981,7 +2000,7 @@ dependencies = [
 [[package]]
 name = "elide-format"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "elide-audio",
  "elide-codec",
@@ -2007,7 +2026,7 @@ dependencies = [
 [[package]]
 name = "elide-image"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "bytes",
  "elide-codec",
@@ -2024,7 +2043,7 @@ dependencies = [
 [[package]]
 name = "elide-lingua"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "elide-core",
  "lingua",
@@ -2034,7 +2053,7 @@ dependencies = [
 [[package]]
 name = "elide-llm"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "base64 0.23.1",
  "elide-core",
@@ -2052,12 +2071,13 @@ dependencies = [
  "tracing",
  "unicode-normalization",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]
 name = "elide-macros"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -2068,7 +2088,7 @@ dependencies = [
 [[package]]
 name = "elide-markup"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "elide-codec",
  "elide-core",
@@ -2078,7 +2098,7 @@ dependencies = [
 [[package]]
 name = "elide-ner"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "elide-core",
  "hipstr",
@@ -2089,7 +2109,7 @@ dependencies = [
 [[package]]
 name = "elide-office"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "bytes",
  "elide-codec",
@@ -2103,7 +2123,7 @@ dependencies = [
 [[package]]
 name = "elide-pattern"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "aho-corasick",
  "bs58",
@@ -2123,7 +2143,7 @@ dependencies = [
 [[package]]
 name = "elide-pdf"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "bytes",
  "elide-codec",
@@ -2156,7 +2176,7 @@ dependencies = [
 [[package]]
 name = "elide-plain"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "anstream",
  "bytes",
@@ -2168,7 +2188,7 @@ dependencies = [
 [[package]]
 name = "elide-redaction"
 version = "0.1.0"
-source = "git+https://github.com/nvisycom/elide?branch=main#39e6ab56fa4108d14263be3ddda51980fe55473e"
+source = "git+https://github.com/nvisycom/elide?branch=main#0bafb45094fc6290d34dadd876d553cd82fd4e5f"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
@@ -2796,6 +2816,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
 dependencies = [
  "polyval",
+ "zeroize",
 ]
 
 [[package]]
@@ -5270,6 +5291,7 @@ dependencies = [
  "cpubits",
  "cpufeatures 0.3.1",
  "universal-hash",
+ "zeroize",
 ]
 
 [[package]]
@@ -8885,6 +8907,7 @@ version = "1.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
 dependencies = [
+ "serde",
  "zeroize_derive",
 ]
 

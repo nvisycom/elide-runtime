@@ -60,6 +60,9 @@
 #let warning = icon(svg(
   "<circle cx='8' cy='8' r='7' fill='#d9822b'/><path d='M8 4.5v4' stroke='#fff' stroke-width='1.6' stroke-linecap='round'/><circle cx='8' cy='11.2' r='0.9' fill='#fff'/>",
 ))
+#let superseded = icon(svg(
+  "<circle cx='8' cy='8' r='7' fill='#a3a6ad'/><path d='M4.8 8h6.2M8.8 5.6L11.2 8l-2.4 2.4' fill='none' stroke='#fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>",
+))
 #let line-icon(path) = icon(svg(
   "<g fill='none' stroke='#6b6f76' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'>" + path + "</g>",
 ))
@@ -105,7 +108,9 @@
 #grid(
   columns: (1fr, 1.1fr, 1.4fr, 1.2fr),
   column-gutter: 12pt,
-  fact("Status", text(weight: "medium", if d.attention [#warning #h(1pt) Needs attention] else [#complete #h(1pt) Complete])),
+  fact("Status", text(weight: "medium", if d.status == "superseded" [
+    #superseded #h(1pt) Superseded by a later approved redaction
+  ] else if d.status == "needs_review" [#warning #h(1pt) Needs review] else [#complete #h(1pt) Complete])),
   ..d.facts.map(f => fact(f.label, f.value)),
 )
 

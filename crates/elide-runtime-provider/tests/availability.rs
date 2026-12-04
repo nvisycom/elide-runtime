@@ -9,10 +9,11 @@
 use elide::ErrorKind;
 use elide::entity::LabelRef;
 use elide_runtime_governance::policy::{LabelScope, Policy};
-use elide_runtime_provider::{
-    Availability, Component, ComponentKeys, ComponentSelection, Deployment, Enrichers, OcrBackend,
-    Pass, Provider, Recognizers,
+use elide_runtime_provider::deployment::Deployment;
+use elide_runtime_provider::deployment::component::{
+    Availability, Component, ComponentKeys, ComponentSelection, Enrichers, OcrBackend, Recognizers,
 };
+use elide_runtime_provider::{Pass, Provider};
 
 fn ocr(name: &str, tags: &[&str]) -> Component<OcrBackend> {
     Component::new(name, OcrBackend::Mock).with_tags(tags.iter().copied())

@@ -8,10 +8,9 @@ use elide::ErrorKind;
 use elide::entity::LabelRef;
 use elide::primitive::LanguageTag;
 use elide_runtime_governance::policy::{LabelScope, Policy};
-use elide_runtime_provider::deployment::Lingua;
-use elide_runtime_provider::{
-    Availability, Deployment, DocumentContext, Enrichers, Pass, Provider, Recognizers,
-};
+use elide_runtime_provider::deployment::component::{Availability, Enrichers, Recognizers};
+use elide_runtime_provider::deployment::{Deployment, Lingua};
+use elide_runtime_provider::{DocumentContext, Pass, Provider};
 
 /// A policy naming one label, so compilation gets past the
 /// "nothing to detect" check and reaches the enricher wiring.

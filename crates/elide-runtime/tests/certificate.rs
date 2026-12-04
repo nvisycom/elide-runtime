@@ -9,8 +9,10 @@ use bytes::Bytes;
 use elide::ErrorKind;
 use elide_runtime::file::{Salt, Sha256};
 use elide_runtime::provider::RequestContext;
-use elide_runtime::{AnonymizeRequest, Anonymized, DocumentCertificate};
-use elide_runtime_certificate::{HistoryEvent, Letterhead, Logo, PolicyRecord};
+use elide_runtime::{AnonymizeRequest, Anonymized};
+use elide_runtime_certificate::{
+    DocumentCertificate, HistoryEvent, Letterhead, Logo, PolicyRecord,
+};
 use elide_runtime_governance::policy::Policy;
 use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
 

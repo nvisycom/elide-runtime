@@ -6,9 +6,11 @@
 //! that seam: a config round-trips as data and builds a provider,
 //! while a key stays with the request that supplied it.
 
-use elide_runtime_provider::{
-    Availability, Component, Deployment, Enrichers, KeyConfig, OcrBackend, Provider, Recognizers,
+use elide_runtime_provider::deployment::Deployment;
+use elide_runtime_provider::deployment::component::{
+    Availability, Component, Enrichers, OcrBackend, Recognizers,
 };
+use elide_runtime_provider::{KeyConfig, Provider};
 use zeroize::Zeroizing;
 
 const KEY: &[u8] = b"deployment-wide-key-32-bytes-ok!";

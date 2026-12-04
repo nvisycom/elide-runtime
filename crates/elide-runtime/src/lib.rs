@@ -51,6 +51,7 @@
 //! [`Policy::scopes`]: elide_runtime_governance::policy::Policy::scopes
 //!
 //! [`elide`]: elide
+//! [`DocumentCertificate`]: certificate::DocumentCertificate
 
 mod audit;
 mod engine;
@@ -77,7 +78,6 @@ pub use elide;
 /// non-Latin scripts).
 #[doc(inline)]
 pub use elide_runtime_certificate as certificate;
-pub use elide_runtime_certificate::DocumentCertificate;
 /// Governance: what happens to sensitive data, and the vocabulary
 /// a request introduces.
 ///

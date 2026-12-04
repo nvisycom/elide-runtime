@@ -15,7 +15,7 @@ mod enrichers;
 mod recognizers;
 
 /// The hosted backends a deployment can name, one module per kind.
-pub mod backend {
+mod backend {
     mod llm;
     mod ner;
     mod ocr;

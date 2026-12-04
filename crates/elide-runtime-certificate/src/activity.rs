@@ -5,8 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use schemars::JsonSchema;
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use uuid::Uuid;
 
 use crate::DocumentCertificate;
@@ -48,10 +47,6 @@ impl<A> HistoryEvent<A> {
 /// It reads flat, its [kind](CertificateActivityKind) beside who and when:
 /// `{ "at", "by", "kind": "reviewed", "findings": 2 }`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(bound(
-    serialize = "A: Clone + Serialize",
-    deserialize = "A: DeserializeOwned"
-))]
 pub struct CertificateActivity<A = String> {
     /// When it happened.
     #[schemars(with = "String")]
@@ -70,15 +65,9 @@ pub struct CertificateActivity<A = String> {
 /// whose serde form is a string (`Uploaded` as `"uploaded"`) is the
 /// kind. Name no action `reviewed` or `redacted`: read back, the
 /// runtime's own kinds are tried first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(
-    from = "Kind<A>",
-    into = "Kind<A>",
-    bound(
-        serialize = "A: Clone + Serialize",
-        deserialize = "A: DeserializeOwned"
-    )
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(from = "Kind<A>")]
+#[schemars(with = "Kind<A>")]
 pub enum CertificateActivityKind<A = String> {
     /// An event the host saw, as its history gave it.
     Host {
@@ -146,19 +135,27 @@ impl<A> From<Kind<A>> for CertificateActivityKind<A> {
     }
 }
 
-impl<A> From<CertificateActivityKind<A>> for Kind<A> {
-    fn from(kind: CertificateActivityKind<A>) -> Self {
+impl<'a, A> From<&'a CertificateActivityKind<A>> for Kind<&'a A> {
+    fn from(kind: &'a CertificateActivityKind<A>) -> Self {
         match kind {
             CertificateActivityKind::Reviewed { findings } => Self::Reviewed {
                 kind: Reviewed::Reviewed,
-                findings,
+                findings: *findings,
             },
             CertificateActivityKind::Redacted { findings } => Self::Redacted {
                 kind: Redacted::Redacted,
-                findings,
+                findings: *findings,
             },
             CertificateActivityKind::Host { action } => Self::Host { kind: action },
         }
+    }
+}
+
+/// Written through `Kind`, borrowing the action, so an action need
+/// not be `Clone` to serialize.
+impl<A: Serialize> Serialize for CertificateActivityKind<A> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Kind::from(self).serialize(serializer)
     }
 }
 
@@ -332,6 +329,36 @@ mod tests {
         let back: Vec<CertificateActivity<Host>> =
             serde_json::from_value(json).expect("reads back");
         assert_eq!(back, activity);
+    }
+
+    #[test]
+    fn an_action_need_not_be_clone_or_owned() {
+        /// An action a host never clones.
+        #[derive(Serialize)]
+        #[serde(rename_all = "snake_case")]
+        enum Signed {
+            Signed,
+        }
+        let entry = CertificateActivityKind::Host {
+            action: Signed::Signed,
+        };
+        assert_eq!(
+            serde_json::to_value(&entry).expect("serializes"),
+            serde_json::json!({ "kind": "signed" }),
+        );
+
+        let json = r#"[{"at":"2026-11-30T16:20:00Z","by":"ada@example.com","kind":"uploaded"},
+                       {"at":"2026-12-01T09:05:00Z","by":"ada@example.com","kind":"reviewed","findings":2}]"#;
+        let read: Vec<CertificateActivity<&str>> =
+            serde_json::from_str(json).expect("reads borrowed");
+        assert_eq!(
+            read[0].kind,
+            CertificateActivityKind::Host { action: "uploaded" }
+        );
+        assert_eq!(
+            read[1].kind,
+            CertificateActivityKind::Reviewed { findings: 2 }
+        );
     }
 
     #[test]

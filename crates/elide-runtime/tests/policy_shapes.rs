@@ -15,7 +15,8 @@ use elide::primitive::{Confidence, LanguageTag};
 use elide::redaction::Attribution;
 use elide::report::AppliedReport;
 use elide::schema::Schema;
-use elide_runtime::provider::{Recognition, RequestContext};
+use elide_runtime::governance::recognition::Recognition;
+use elide_runtime::provider::RequestContext;
 use elide_runtime::{AnonymizeRequest, Audit};
 use elide_runtime_governance::policy::{
     LabelEntry, LabelScope, Policy, PolicyRule, Predicate, RuleDispatch,

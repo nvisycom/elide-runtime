@@ -2,7 +2,7 @@
 //! component's name, tags and backend kind, and none of its
 //! connection details or credentials.
 
-use elide_runtime_provider::{Backend, Component};
+use elide_runtime_provider::deployment::component::{Backend, Component};
 use hipstr::HipStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

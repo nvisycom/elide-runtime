@@ -11,7 +11,9 @@ use elide::report::Report;
 use elide::schema::Schema;
 use elide::{ErrorKind, PartId};
 use elide_runtime::file::Document;
-use elide_runtime::provider::{Deployment, OcrBackend, Provider, RequestContext};
+use elide_runtime::provider::deployment::Deployment;
+use elide_runtime::provider::deployment::component::OcrBackend;
+use elide_runtime::provider::{Provider, RequestContext};
 use elide_runtime::{AnonymizeRequest, Audit, Engine, Replay, Source};
 use elide_runtime_governance::policy::{Policy, Predicate};
 use support::{

@@ -15,16 +15,20 @@
 //! for and the policies it ran under.
 //!
 //! With the `pdf` feature, on by default, a certificate renders as a
-//! PDF/A-2b summary, usually one page, on a host's [`Letterhead`].
+//! PDF/A-2b summary, usually one page, on a host's letterhead.
 //! The types alone depend on nothing heavier than elide; the engine
 //! takes them with the feature off, so a host that never hands out a
 //! PDF never compiles a typesetter.
 
+mod activity;
+#[cfg(test)]
+mod fixture;
 #[cfg(feature = "pdf")]
 mod pdf;
 mod record;
 
+pub use self::activity::{Activity, ActivityKind, HistoryEvent};
 #[cfg(feature = "pdf")]
 #[cfg_attr(docsrs, doc(cfg(feature = "pdf")))]
-pub use self::pdf::{HistoryEvent, Letterhead, Logo};
+pub use self::pdf::{Letterhead, Logo};
 pub use self::record::{DocumentCertificate, DocumentRecord, PolicyRecord};

@@ -19,7 +19,8 @@
 //! id for the certificate, and the host's name and logo, arrives on a
 //! [`Letterhead`].
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
+use std::fmt::Display;
 use std::sync::LazyLock;
 
 use elide::audit::redaction::Selected;
@@ -41,7 +42,7 @@ use typst::{Library, LibraryExt, World};
 use typst_layout::PagedDocument;
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards};
 
-use crate::DocumentCertificate;
+use crate::{ActivityKind, DocumentCertificate, HistoryEvent};
 
 /// The template, compiled in.
 const TEMPLATE: &str = include_str!("certificate.typ");
@@ -99,30 +100,24 @@ pub struct Letterhead {
     /// drawn as a QR code beside the file name and linked above the
     /// findings.
     pub verify_url: Option<String>,
-    /// What happened to the document outside anonymize, such as its
-    /// upload. Each reviewer's decisions and the redaction itself are
-    /// added from the certificate.
-    pub history: Vec<HistoryEvent>,
     /// The zone every time on the page is shown in.
     pub timezone: TimeZone,
     /// Display names, by the account id the certificate and the
     /// history name people by: who redacted the file, each reviewer,
-    /// and each event's actor. An id with no name here prints as it
+    /// and each host event's actor. An id with no name here prints as it
     /// is.
     pub names: HashMap<String, String>,
 }
 
 impl Letterhead {
     /// A letterhead for `issuer`, with the elide mark, no reference,
-    /// no verification link, no events of the host's own, and times
-    /// in UTC.
+    /// no verification link, no display names, and times in UTC.
     pub fn new(issuer: impl Into<String>) -> Self {
         Self {
             issuer: issuer.into(),
             logo: Some(Logo::elide()),
             reference: None,
             verify_url: None,
-            history: Vec::new(),
             timezone: TimeZone::UTC,
             names: HashMap::new(),
         }
@@ -154,13 +149,6 @@ impl Letterhead {
     #[must_use]
     pub fn with_verify_url(mut self, url: impl Into<String>) -> Self {
         self.verify_url = Some(url.into());
-        self
-    }
-
-    /// The letterhead with `event` in its history.
-    #[must_use]
-    pub fn with_event(mut self, event: HistoryEvent) -> Self {
-        self.history.push(event);
         self
     }
 
@@ -234,38 +222,15 @@ impl Logo {
     }
 }
 
-/// One event in a document's history, as the page reads it: "`by`
-/// `action`".
-#[derive(Debug, Clone)]
-pub struct HistoryEvent {
-    /// When it happened.
-    pub at: Timestamp,
-    /// Who did it: an account id, as the review names its
-    /// reviewers, printed as the [letterhead's
-    /// name](Letterhead::names) for it.
-    pub by: String,
-    /// What they did, worded to follow their name: "uploaded the
-    /// file".
-    pub action: String,
-}
-
-impl HistoryEvent {
-    /// `by` did `action` at `at`.
-    pub fn new(at: Timestamp, by: impl Into<String>, action: impl Into<String>) -> Self {
-        Self {
-            at,
-            by: by.into(),
-            action: action.into(),
-        }
-    }
-}
-
 impl DocumentCertificate {
-    /// The certificate as a PDF/A-2b document, on `letterhead`.
+    /// The certificate as a PDF/A-2b document, on `letterhead`, its
+    /// [activity](Self::activity) including the host's `history`, each
+    /// action printed by its [`Display`] after its actor's name:
+    /// "uploaded the file".
     ///
-    /// The same certificate on the same letterhead renders the same
-    /// bytes: the PDF is dated when the certificate was issued, not
-    /// when it was rendered.
+    /// The same certificate on the same letterhead, with the same
+    /// history, renders the same bytes: the PDF is dated when the
+    /// certificate was issued, not when it was rendered.
     ///
     /// # Errors
     ///
@@ -274,8 +239,12 @@ impl DocumentCertificate {
     /// [`Processing`](ErrorKind::Processing) if the page cannot be
     /// typeset, such as for a logo that is not a valid image of its
     /// kind.
-    pub fn to_pdf(&self, letterhead: &Letterhead) -> Result<Vec<u8>> {
-        let document = self.typeset(letterhead)?;
+    pub fn to_pdf<A: Clone + Display>(
+        &self,
+        letterhead: &Letterhead,
+        history: &[HistoryEvent<A>],
+    ) -> Result<Vec<u8>> {
+        let document = self.typeset(letterhead, history)?;
         let options = PdfOptions {
             ident: Smart::Custom(self.redaction.report.to_string()),
             creator: Smart::Custom(Some(format!("elide-runtime {}", env!("CARGO_PKG_VERSION")))),
@@ -288,9 +257,13 @@ impl DocumentCertificate {
     }
 
     /// The certificate laid out as pages.
-    fn typeset(&self, letterhead: &Letterhead) -> Result<PagedDocument> {
+    fn typeset<A: Clone + Display>(
+        &self,
+        letterhead: &Letterhead,
+        history: &[HistoryEvent<A>],
+    ) -> Result<PagedDocument> {
         let qr = letterhead.verify_url.as_deref().map(qr_code).transpose()?;
-        let view = View::new(self, letterhead, qr.is_some());
+        let view = View::new(self, letterhead, history, qr.is_some());
         let data = serde_json::to_vec(&view).map_err(|err| failed(&err.to_string()))?;
         let world = Page::new(data, letterhead.logo.as_ref(), qr);
         typst::compile(&world)
@@ -395,7 +368,12 @@ struct Row {
 }
 
 impl View {
-    fn new(certificate: &DocumentCertificate, letterhead: &Letterhead, qr: bool) -> Self {
+    fn new<A: Clone + Display>(
+        certificate: &DocumentCertificate,
+        letterhead: &Letterhead,
+        history: &[HistoryEvent<A>],
+        qr: bool,
+    ) -> Self {
         let zone = &letterhead.timezone;
         let withheld = withheld(certificate);
         let visible = visible(&certificate.redaction);
@@ -458,7 +436,7 @@ impl View {
                     value: certificate.document.output.to_string(),
                 },
             ],
-            activity: activity(certificate, letterhead, withheld.total),
+            activity: activity(certificate, letterhead, history),
             withheld,
             visible,
             removed: removed(&certificate.redaction),
@@ -565,63 +543,35 @@ fn visible(redaction: &Certificate) -> Group {
     Group::new(rows)
 }
 
-/// The host's events, each reviewer's decisions, and the redaction
-/// itself, in the order they happened, each day's date on its first
-/// event.
-fn activity(
+/// The certificate's [activity](DocumentCertificate::activity), in
+/// words, each account by its letterhead name and each day's date on
+/// its first event.
+fn activity<A: Clone + Display>(
     certificate: &DocumentCertificate,
     letterhead: &Letterhead,
-    withheld: usize,
+    history: &[HistoryEvent<A>],
 ) -> Vec<Event> {
     let zone = &letterhead.timezone;
-    let event = |at: Timestamp, who: &str, what: String| Event {
-        at,
-        day: String::new(),
-        time: zoned(at, zone, "%H:%M"),
-        who: letterhead.name(who).to_owned(),
-        what,
-    };
-
-    let mut events: Vec<Event> = letterhead
-        .history
-        .iter()
-        .map(|e| event(e.at, &e.by, e.action.clone()))
+    let mut events: Vec<Event> = certificate
+        .activity(history)
+        .into_iter()
+        .map(|entry| Event {
+            at: entry.at,
+            day: String::new(),
+            time: zoned(entry.at, zone, "%H:%M"),
+            who: letterhead.name(&entry.by).to_owned(),
+            what: match entry.kind {
+                ActivityKind::Host { action } => action.to_string(),
+                ActivityKind::Reviewed { findings } => {
+                    format!("reviewed {}", count(findings, "finding"))
+                }
+                ActivityKind::Redacted { findings: 0 } => "redacted the file".to_owned(),
+                ActivityKind::Redacted { findings } => {
+                    format!("redacted {}", count(findings, "finding"))
+                }
+            },
+        })
         .collect();
-
-    // One row per reviewer, at their last decision, counting the
-    // findings they decided on.
-    let mut reviewers: BTreeMap<&str, (BTreeSet<uuid::Uuid>, Timestamp)> = BTreeMap::new();
-    for decision in &certificate.redaction.decisions {
-        let entry = reviewers
-            .entry(decision.by.as_str())
-            .or_insert_with(|| (BTreeSet::new(), decision.at));
-        entry.0.insert(decision.id);
-        entry.1 = entry.1.max(decision.at);
-    }
-    events.extend(reviewers.into_iter().map(|(by, (findings, last))| {
-        event(
-            last,
-            by,
-            format!("reviewed {}", count(findings.len(), "finding")),
-        )
-    }));
-
-    // When the redaction ran, as elide recorded it; when nothing was
-    // redacted, when anonymize finished.
-    let redacted_at = certificate
-        .redaction
-        .redacted_at
-        .unwrap_or(certificate.issued_at);
-    events.push(event(
-        redacted_at,
-        &certificate.redacted_by,
-        if withheld == 0 {
-            "redacted the file".to_owned()
-        } else {
-            format!("redacted {}", count(withheld, "finding"))
-        },
-    ));
-    events.sort_by_key(|event| event.at);
 
     // The year only where it is not the year the certificate was
     // issued, which its header gives.
@@ -851,129 +801,35 @@ impl World for Page {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixture::{certificate, every_section};
 
-    /// A certificate withholding `findings` email addresses, one per
-    /// page of a paged document, under a cited rule.
-    fn certificate(findings: u32) -> DocumentCertificate {
-        let sha = "0".repeat(64);
-        let withheld: Vec<_> = (1..=findings)
-            .map(|page| {
-                serde_json::json!({
-                    "id": uuid::Uuid::now_v7(),
-                    "part": [],
-                    "page": page,
-                    "label": "email_address",
-                    "selection": {
-                        "operator": { "name": "remove", "version": "1.0.0" },
-                        "leak_profile": "irrecoverable",
-                        "matched_by": "predicate",
-                        "attribution": {
-                            "kind": "cited",
-                            "authority": "45 CFR",
-                            "citation": "§164.514(b)(2)(i)(F)",
-                        },
-                    },
-                    "leak_profile": "irrecoverable",
-                })
-            })
-            .collect();
-        serde_json::from_value(serde_json::json!({
-            "document": { "name": "contract.pdf", "sealed": sha, "output": sha },
-            "policies": [],
-            "context": {},
-            "redacted_by": "redactor@example.com",
-            "issued_at": "2026-12-01T10:56:00Z",
-            "redaction": {
-                "report": uuid::Uuid::now_v7(),
-                "digest": sha,
-                "withheld": withheld,
-                "disclosed": [],
-                "decisions": [],
-                "stripped": [],
-            },
-        }))
-        .expect("a well-formed certificate")
-    }
-
-    /// A certificate exercising every part of the page: one paged
-    /// document with a finding in an embedded part, findings withheld
-    /// and left visible for each reason, two reviewers, and hidden
-    /// content removed.
-    fn every_section() -> DocumentCertificate {
-        let selection = serde_json::json!({
-            "operator": { "name": "keep", "version": "1.0.0" },
-            "leak_profile": "exposed",
-            "matched_by": "fallback",
-            "attribution": { "kind": "freeform", "name": "public-figures" },
-        });
-        let finding = |part: serde_json::Value, label: &str| serde_json::json!({ "id": uuid::Uuid::now_v7(), "part": part, "page": 1, "label": label });
-        let disclosed = |label: &str, why: serde_json::Value| {
-            let mut entry = finding(serde_json::json!([]), label);
-            entry["why"] = why;
-            entry
-        };
-        let decision = |by: &str, at: &str| {
-            serde_json::json!({
-                "id": uuid::Uuid::now_v7(),
-                "by": by,
-                "action": { "kind": "suppress" },
-                "at": at,
-            })
-        };
-
-        let mut value = serde_json::to_value(certificate(2)).expect("serializes");
-        let document = &mut value["redaction"];
-        // A finding in an image embedded in the PDF: a part of the
-        // same document, not another document.
-        let mut embedded = finding(serde_json::json!(["attachment.png"]), "person_name");
-        embedded["selection"] = document["withheld"][0]["selection"].clone();
-        embedded["leak_profile"] = serde_json::json!("irrecoverable");
-        document["withheld"]
-            .as_array_mut()
-            .expect("a list")
-            .push(embedded);
-        document["disclosed"] = serde_json::json!([
-            disclosed("person_name", serde_json::json!({ "kind": "suppressed" })),
-            disclosed(
-                "person_name",
-                serde_json::json!({ "kind": "kept", "selection": selection })
-            ),
-            disclosed("employee_id", serde_json::json!({ "kind": "unmatched" })),
-        ]);
-        document["decisions"] = serde_json::json!([
-            decision("ada@example.com", "2026-12-01T09:00:00Z"),
-            decision("ada@example.com", "2026-12-01T09:05:00Z"),
-            decision("grace@example.com", "2026-12-01T09:30:00Z"),
-        ]);
-        // Redacted before the certificate was issued, as anonymize
-        // finishes after the redaction it certifies.
-        document["redacted_at"] = serde_json::json!("2026-12-01T10:40:00Z");
-        document["stripped"] = serde_json::json!([
-            { "kind": "metadata", "item": "properties", "count": 1 },
-            { "kind": "collaboration", "item": "comment", "count": 3 },
-        ]);
-        serde_json::from_value(value).expect("a well-formed certificate")
-    }
+    /// No host history.
+    const NONE: &[HistoryEvent] = &[];
 
     /// The letterhead a host would add: its name, the certificate's
-    /// id and where to verify it, and an upload it saw the day before.
+    /// id and where to verify it.
     fn letterhead() -> Letterhead {
         Letterhead::new("nvisy.com")
             .with_reference("CERT-01A2318A")
             .with_verify_url("https://nvisy.com/verify/CERT-01A2318A")
-            .with_event(HistoryEvent::new(
-                "2026-11-30T16:20:00Z".parse().unwrap(),
-                "ada@example.com",
-                "uploaded the file",
-            ))
+    }
+
+    /// An upload the host saw the day before.
+    fn history() -> [HistoryEvent; 1] {
+        [HistoryEvent::new(
+            "2026-11-30T16:20:00Z".parse().unwrap(),
+            "ada@example.com",
+            "uploaded the file".to_owned(),
+        )]
     }
 
     #[test]
     fn every_section_typesets() {
         let full = every_section();
-        full.typeset(&letterhead()).expect("every section typesets");
+        full.typeset(&letterhead(), &history())
+            .expect("every section typesets");
 
-        let view = View::new(&full, &letterhead(), true);
+        let view = View::new(&full, &letterhead(), &history(), true);
         let activity: Vec<(&str, &str, &str, &str)> = view
             .activity
             .iter()
@@ -1050,7 +906,7 @@ mod tests {
     #[test]
     fn the_page_counts_as_the_certificate_does() {
         let full = every_section();
-        let view = View::new(&full, &letterhead(), false);
+        let view = View::new(&full, &letterhead(), &history(), false);
         let page = |group: &Group| -> BTreeMap<String, usize> {
             let mut counts = BTreeMap::new();
             for row in &group.rows {
@@ -1078,7 +934,7 @@ mod tests {
         let letterhead = letterhead()
             .with_names([("ada@example.com", "Ada Lovelace")])
             .with_name("redactor@example.com", "Records Office");
-        let view = View::new(&every_section(), &letterhead, false);
+        let view = View::new(&every_section(), &letterhead, &history(), false);
 
         let who: Vec<&str> = view.activity.iter().map(|e| e.who.as_str()).collect();
         assert_eq!(
@@ -1101,7 +957,7 @@ mod tests {
 
     #[test]
     fn everything_withheld_is_complete() {
-        let view = View::new(&certificate(3), &Letterhead::new("nvisy.com"), false);
+        let view = View::new(&certificate(3), &Letterhead::new("nvisy.com"), NONE, false);
         assert!(!view.attention);
         assert!(view.visible.rows.is_empty());
     }
@@ -1109,21 +965,26 @@ mod tests {
     #[test]
     fn a_page_needs_no_verify_link() {
         certificate(1)
-            .typeset(&Letterhead::new("nvisy.com"))
+            .typeset(&Letterhead::new("nvisy.com"), NONE)
             .expect("typesets without a reference, a link, or a QR code");
         certificate(1)
-            .typeset(&Letterhead::new("nvisy.com").without_logo())
+            .typeset(&Letterhead::new("nvisy.com").without_logo(), NONE)
             .expect("typesets without a logo, the issuer's name alone");
     }
 
     #[test]
     fn an_event_in_another_year_shows_its_year() {
-        let letterhead = Letterhead::new("nvisy.com").with_event(HistoryEvent::new(
+        let history = [HistoryEvent::new(
             "2025-12-30T16:20:00Z".parse().unwrap(),
             "ada@example.com",
-            "uploaded the file",
-        ));
-        let view = View::new(&certificate(1), &letterhead, false);
+            "uploaded the file".to_owned(),
+        )];
+        let view = View::new(
+            &certificate(1),
+            &Letterhead::new("nvisy.com"),
+            &history,
+            false,
+        );
         let days: Vec<&str> = view.activity.iter().map(|e| e.day.as_str()).collect();
         assert_eq!(days, ["30 Dec 2025", "1 Dec"]);
     }
@@ -1142,8 +1003,8 @@ mod tests {
         let long: DocumentCertificate = serde_json::from_value(value).expect("well-formed");
 
         let letterhead = letterhead();
-        let short = certificate(3).typeset(&letterhead).expect("typesets");
-        let long = long.typeset(&letterhead).expect("typesets");
+        let short = certificate(3).typeset(&letterhead, NONE).expect("typesets");
+        let long = long.typeset(&letterhead, NONE).expect("typesets");
         assert_eq!(short.pages().len(), 1);
         assert!(long.pages().len() > 1, "{} pages", long.pages().len());
     }
@@ -1160,6 +1021,11 @@ mod tests {
                 &Letterhead::new("#panic()")
                     .with_reference("*CERT*")
                     .with_verify_url("https://nvisy.com/#panic()"),
+                &[HistoryEvent::new(
+                    "2026-11-30T16:20:00Z".parse().unwrap(),
+                    "#panic()",
+                    "#panic(\"action\")".to_owned(),
+                )],
             )
             .expect("every value prints as written");
     }
@@ -1198,7 +1064,7 @@ mod tests {
             let mut certificate = certificate(1);
             certificate.document.name = name.into();
             certificate
-                .typeset(&letterhead())
+                .typeset(&letterhead(), NONE)
                 .unwrap_or_else(|err| panic!("{name}: {err}"));
         }
     }

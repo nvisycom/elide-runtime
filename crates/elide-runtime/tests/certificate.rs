@@ -185,18 +185,22 @@ async fn anonymize_refuses_a_request_naming_no_one() {
 }
 
 /// The letterhead a host would add: its name, the certificate's id
-/// and where to verify it, an upload it saw, and the zone its users
-/// read times in. The logo is the default, the elide mark.
+/// and where to verify it, and the zone its users read times in. The
+/// logo is the default, the elide mark.
 fn letterhead() -> Letterhead {
     Letterhead::new("nvisy.com")
         .with_reference("CERT-01A23177")
         .with_verify_url("https://nvisy.com/verify/CERT-01A23177")
         .with_timezone(jiff::tz::TimeZone::get("Asia/Karachi").expect("a known zone"))
-        .with_event(HistoryEvent::new(
-            "2026-11-30T23:41:00Z".parse().expect("a timestamp"),
-            "ada@example.com",
-            "uploaded the file",
-        ))
+}
+
+/// What the host saw of the document: an upload.
+fn history() -> [HistoryEvent; 1] {
+    [HistoryEvent::new(
+        "2026-11-30T23:41:00Z".parse().expect("a timestamp"),
+        "ada@example.com",
+        "uploaded the file".to_owned(),
+    )]
 }
 
 #[tokio::test]
@@ -204,7 +208,7 @@ async fn a_certificate_renders_as_an_archival_pdf() {
     let anonymized = anonymize(&policy()).await;
     let pdf = anonymized
         .certificate
-        .to_pdf(&letterhead())
+        .to_pdf(&letterhead(), &history())
         .expect("the certificate renders");
     write_artefact("sample", "certificate.pdf", &pdf);
 
@@ -216,7 +220,7 @@ async fn a_certificate_renders_as_an_archival_pdf() {
     assert_eq!(
         anonymized
             .certificate
-            .to_pdf(&letterhead())
+            .to_pdf(&letterhead(), &history())
             .expect("renders"),
         pdf,
         "the same certificate renders the same bytes",
@@ -229,6 +233,7 @@ async fn a_logo_that_is_not_its_format_is_refused() {
     let err = expect_err!(
         anonymized.certificate.to_pdf(
             &Letterhead::new("nvisy.com").with_logo(Logo::Png(Bytes::from_static(b"not a png"))),
+            &history(),
         ),
         "a broken logo must not render"
     );

@@ -36,6 +36,17 @@ and the file can check it:
 { printf %s "$SALT" | xxd -r -p; cat original.pdf; } | sha256sum
 ```
 
+## Activity
+
+`DocumentCertificate::activity` gives the document's timeline as data:
+the host's own events (`HistoryEvent`s, such as an upload), one entry
+per reviewer at their last decision counting the findings they decided
+on, and one for the redaction counting what it withheld, in time
+order. Each entry names its actor by account id. The host's events
+carry its own action type, so a host serving the timeline as JSON can
+give an enum its clients translate, and keep one history for both the
+JSON and the PDF, which prints the same list.
+
 ## The PDF
 
 With the `pdf` feature, on by default, a certificate renders as a
@@ -44,10 +55,12 @@ activity, and its findings counted by label, with any finding no rule
 matched flagged.
 
 The host supplies a `Letterhead`: its name and logo, the certificate's
-reference, a verification link drawn as a QR code, events only it saw
-(such as an upload), display names for the account ids the certificate
-records, and the time zone its readers use. The same certificate on the
-same letterhead always renders the same bytes.
+reference, a verification link drawn as a QR code, display names for
+the account ids the certificate records, and the time zone its readers
+use. It passes its history alongside, the same slice `activity` takes,
+and the page prints each host action by its `Display`. The same
+certificate on the same letterhead, with the same history, always
+renders the same bytes.
 
 The page is set in Inter and JetBrains Mono, which cover Latin, Greek,
 Cyrillic, and Vietnamese. The `noto` feature adds Noto Sans fallbacks

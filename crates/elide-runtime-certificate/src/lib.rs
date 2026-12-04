@@ -26,9 +26,11 @@ mod fixture;
 #[cfg(feature = "pdf")]
 mod pdf;
 mod record;
+mod status;
 
 pub use self::activity::{Activity, ActivityKind, HistoryEvent};
 #[cfg(feature = "pdf")]
 #[cfg_attr(docsrs, doc(cfg(feature = "pdf")))]
 pub use self::pdf::{Letterhead, Logo};
 pub use self::record::{DocumentCertificate, DocumentRecord, PolicyRecord};
+pub use self::status::{Approval, Status};

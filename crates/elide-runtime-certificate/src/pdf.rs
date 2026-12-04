@@ -42,7 +42,7 @@ use typst::{Library, LibraryExt, World};
 use typst_layout::PagedDocument;
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards};
 
-use crate::{ActivityKind, DocumentCertificate, HistoryEvent};
+use crate::{ActivityKind, Approval, DocumentCertificate, HistoryEvent, Status};
 
 /// The template, compiled in.
 const TEMPLATE: &str = include_str!("certificate.typ");
@@ -107,11 +107,15 @@ pub struct Letterhead {
     /// and each host event's actor. An id with no name here prints as it
     /// is.
     pub names: HashMap<String, String>,
+    /// Where the release stands in the host's review, which the
+    /// page's [status](DocumentCertificate::status) follows.
+    pub approval: Approval,
 }
 
 impl Letterhead {
     /// A letterhead for `issuer`, with the elide mark, no reference,
-    /// no verification link, no display names, and times in UTC.
+    /// no verification link, no display names, times in UTC, and no
+    /// review of the host's.
     pub fn new(issuer: impl Into<String>) -> Self {
         Self {
             issuer: issuer.into(),
@@ -120,6 +124,7 @@ impl Letterhead {
             verify_url: None,
             timezone: TimeZone::UTC,
             names: HashMap::new(),
+            approval: Approval::default(),
         }
     }
 
@@ -149,6 +154,14 @@ impl Letterhead {
     #[must_use]
     pub fn with_verify_url(mut self, url: impl Into<String>) -> Self {
         self.verify_url = Some(url.into());
+        self
+    }
+
+    /// The letterhead for a release standing at `approval` in the
+    /// host's review.
+    #[must_use]
+    pub fn with_approval(mut self, approval: Approval) -> Self {
+        self.approval = approval;
         self
     }
 
@@ -302,9 +315,8 @@ struct View {
     /// Whether a QR code is drawn beside the heading.
     qr: bool,
     verify: Option<Link>,
-    /// Whether something needs a reader's attention: a finding left
-    /// visible because no rule matched it.
-    attention: bool,
+    /// The certificate's status under the letterhead's approval.
+    status: Status,
     /// Beside the status: when, by whom, and under which policies.
     facts: Vec<Fact>,
     /// The original file's sealed digest, then the redacted file's.
@@ -424,7 +436,7 @@ impl View {
                     .trim_start_matches("http://")
                     .to_owned(),
             }),
-            attention: visible.rows.iter().any(|row| row.flag),
+            status: certificate.status(letterhead.approval),
             facts,
             hashes: vec![
                 Fact {
@@ -853,8 +865,9 @@ mod tests {
             "the host's events, each reviewer once, and the redaction when it \
              ran, in order, each day dated once",
         );
-        assert!(
-            view.attention,
+        assert_eq!(
+            view.status,
+            Status::NeedsReview,
             "a finding no rule matched is still visible, so the status flags it",
         );
 
@@ -956,9 +969,31 @@ mod tests {
     }
 
     #[test]
+    fn the_status_follows_the_host_s_approval() {
+        let full = every_section();
+        for (approval, status) in [
+            (Approval::Superseded, Status::Superseded),
+            (Approval::Approved, Status::Complete),
+            (Approval::Pending, Status::NeedsReview),
+            (Approval::Untracked, Status::NeedsReview),
+        ] {
+            let letterhead = letterhead().with_approval(approval);
+            full.typeset(&letterhead, NONE)
+                .unwrap_or_else(|err| panic!("{approval:?} typesets: {err}"));
+
+            let view = View::new(&full, &letterhead, NONE, false);
+            assert_eq!(view.status, status, "{approval:?}");
+            assert!(
+                view.visible.rows.iter().any(|row| row.flag),
+                "{approval:?}: the unmatched finding stays flagged in the table",
+            );
+        }
+    }
+
+    #[test]
     fn everything_withheld_is_complete() {
         let view = View::new(&certificate(3), &Letterhead::new("nvisy.com"), NONE, false);
-        assert!(!view.attention);
+        assert_eq!(view.status, Status::Complete);
         assert!(view.visible.rows.is_empty());
     }
 

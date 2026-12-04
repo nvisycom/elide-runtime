@@ -36,8 +36,9 @@ pub enum Table {
     /// One row per detected entity: what was found, where, and how
     /// confidently.
     Entities,
-    /// One row per audit event, across every entity's provenance
-    /// chain: how each detection came to exist and what happened to
+    /// One row per audit event, across every entity's provenance chain.
+    ///
+    /// It shows how each detection came to exist and what happened to
     /// it.
     Provenance,
     /// One row per reviewer decision: which entities a human
@@ -110,7 +111,7 @@ pub trait ExportCsv {
     /// writing all of them would want.
     const TABLES: &'static [Table];
 
-    /// Write `table` into `writer`, header first.
+    /// Write `table`, one this value offers, into `writer` as CSV, header first.
     ///
     /// The header is always written, so a table with no rows is an
     /// empty table rather than an empty file.
@@ -160,7 +161,7 @@ pub trait ExportCsv {
         Ok(())
     }
 
-    /// Every table as a zip archive in memory.
+    /// Every table as a zip archive in memory, one CSV entry per table.
     ///
     /// Convenience over [`write_zip`](Self::write_zip) for a caller
     /// serving the bytes directly, such as an HTTP response body.

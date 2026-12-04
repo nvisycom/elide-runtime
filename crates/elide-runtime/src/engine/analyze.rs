@@ -30,9 +30,10 @@ pub struct Analyzed {
     /// What detection found, and what the policies would do about
     /// it: the reviewable half.
     pub audit: Audit,
-    /// The enrichment the pass extracted: an image's OCR layout, an
-    /// audio clip's transcript. Empty for a document that needs none
-    /// (text, tabular). Govern it as the document itself.
+    /// The enrichment the pass extracted, such as an OCR layout or transcript.
+    ///
+    /// Empty for a document that needs none (text, tabular).
+    /// Govern it as the document itself.
     pub artifacts: Artifacts,
 }
 
@@ -94,9 +95,10 @@ impl Engine {
         self.drive(document, policies, request, None).await
     }
 
-    /// Re-detect over `document`, seeding recognition with the
-    /// enrichment from a previous pass so the OCR/transcript is
-    /// reused instead of recomputed.
+    /// Re-detect over `document`, reusing a previous pass's enrichment.
+    ///
+    /// Recognition is seeded with that enrichment, so the
+    /// OCR/transcript is reused instead of recomputed.
     ///
     /// The re-run counterpart to [`analyze`](Self::analyze), for
     /// detection separated in time from a first pass: after a

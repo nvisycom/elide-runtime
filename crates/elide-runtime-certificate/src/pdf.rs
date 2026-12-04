@@ -42,7 +42,10 @@ use typst::{Library, LibraryExt, World};
 use typst_layout::PagedDocument;
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards};
 
-use crate::{ActivityKind, Approval, DocumentCertificate, HistoryEvent, Status};
+use crate::{
+    CertificateActivityKind, CertificateApproval, CertificateStatus, DocumentCertificate,
+    HistoryEvent,
+};
 
 /// The template, compiled in.
 const TEMPLATE: &str = include_str!("certificate.typ");
@@ -82,40 +85,47 @@ const ELIDE_MARK: &[u8] = include_bytes!("../assets/logo.svg");
 /// The ink of the QR code: the page's text colour.
 const QR_INK: &str = "#282a30";
 
-/// What the host adds to a certificate's page: its own name and
-/// logo, the certificate's id and where to verify it, and the events
-/// only it saw.
+/// What the host adds to a certificate's page, beside what elide recorded.
+///
+/// The host gives its own name and logo, the certificate's id, and
+/// where to verify it.
 #[derive(Debug, Clone)]
 pub struct Letterhead {
-    /// Who issues the certificate, such as `nvisy.com`: named at the
-    /// top of the page, in its footer, and in its PDF metadata.
+    /// Who issues the certificate, such as `nvisy.com`.
+    ///
+    /// It is named at the top of the page, in its footer, and in its
+    /// PDF metadata.
     pub issuer: String,
-    /// The issuer's logo, drawn beside its name: the elide mark unless
-    /// the host gives its own, and none when set to `None`.
+    /// The issuer's logo, drawn beside its name.
+    ///
+    /// It is the elide mark unless the host gives its own, and none
+    /// when set to `None`.
     pub logo: Option<Logo>,
     /// The certificate's id in the issuer's records, such as
     /// `CERT-01A2318A`.
     pub reference: Option<String>,
-    /// Where a reader checks the certificate and sees each finding:
-    /// drawn as a QR code beside the file name and linked above the
-    /// findings.
+    /// Where a reader checks the certificate and sees each finding.
+    ///
+    /// It is drawn as a QR code beside the file name and linked above
+    /// the findings.
     pub verify_url: Option<String>,
     /// The zone every time on the page is shown in.
     pub timezone: TimeZone,
-    /// Display names, by the account id the certificate and the
-    /// history name people by: who redacted the file, each reviewer,
-    /// and each host event's actor. An id with no name here prints as it
-    /// is.
+    /// Display names, by the account id the certificate and history use.
+    ///
+    /// They name who redacted the file, each reviewer, and each host
+    /// event's actor. An id with no name here prints as it is.
     pub names: HashMap<String, String>,
     /// Where the release stands in the host's review, which the
     /// page's [status](DocumentCertificate::status) follows.
-    pub approval: Approval,
+    pub approval: CertificateApproval,
 }
 
 impl Letterhead {
-    /// A letterhead for `issuer`, with the elide mark, no reference,
-    /// no verification link, no display names, times in UTC, and no
-    /// review of the host's.
+    /// A letterhead for `issuer`, with the elide mark and nothing else set.
+    ///
+    /// It has no reference, no verification link, no display names,
+    /// times in UTC, and no review of the host's.
     pub fn new(issuer: impl Into<String>) -> Self {
         Self {
             issuer: issuer.into(),
@@ -124,7 +134,7 @@ impl Letterhead {
             verify_url: None,
             timezone: TimeZone::UTC,
             names: HashMap::new(),
-            approval: Approval::default(),
+            approval: CertificateApproval::default(),
         }
     }
 
@@ -160,7 +170,7 @@ impl Letterhead {
     /// The letterhead for a release standing at `approval` in the
     /// host's review.
     #[must_use]
-    pub fn with_approval(mut self, approval: Approval) -> Self {
+    pub fn with_approval(mut self, approval: CertificateApproval) -> Self {
         self.approval = approval;
         self
     }
@@ -200,7 +210,7 @@ impl Letterhead {
     }
 }
 
-/// An issuer's logo, as image bytes.
+/// An issuer's logo for the certificate's page, as SVG or PNG image bytes.
 ///
 /// The bytes are shared, not copied, into each render, so one logo
 /// can back every certificate a host issues.
@@ -213,7 +223,7 @@ pub enum Logo {
 }
 
 impl Logo {
-    /// The elide mark.
+    /// The elide mark, the logo a letterhead carries by default.
     #[must_use]
     pub fn elide() -> Self {
         Self::Svg(bytes::Bytes::from_static(ELIDE_MARK))
@@ -236,9 +246,10 @@ impl Logo {
 }
 
 impl DocumentCertificate {
-    /// The certificate as a PDF/A-2b document, on `letterhead`, its
-    /// [activity](Self::activity) including the host's `history`, each
-    /// action printed by its [`Display`] after its actor's name:
+    /// The certificate as a PDF/A-2b document, on `letterhead`.
+    ///
+    /// Its [activity](Self::activity) includes the host's `history`,
+    /// each action printed by its [`Display`] after its actor's name:
     /// "uploaded the file".
     ///
     /// The same certificate on the same letterhead, with the same
@@ -316,7 +327,7 @@ struct View {
     qr: bool,
     verify: Option<Link>,
     /// The certificate's status under the letterhead's approval.
-    status: Status,
+    status: CertificateStatus,
     /// Beside the status: when, by whom, and under which policies.
     facts: Vec<Fact>,
     /// The original file's sealed digest, then the redacted file's.
@@ -573,12 +584,12 @@ fn activity<A: Clone + Display>(
             time: zoned(entry.at, zone, "%H:%M"),
             who: letterhead.name(&entry.by).to_owned(),
             what: match entry.kind {
-                ActivityKind::Host { action } => action.to_string(),
-                ActivityKind::Reviewed { findings } => {
+                CertificateActivityKind::Host { action } => action.to_string(),
+                CertificateActivityKind::Reviewed { findings } => {
                     format!("reviewed {}", count(findings, "finding"))
                 }
-                ActivityKind::Redacted { findings: 0 } => "redacted the file".to_owned(),
-                ActivityKind::Redacted { findings } => {
+                CertificateActivityKind::Redacted { findings: 0 } => "redacted the file".to_owned(),
+                CertificateActivityKind::Redacted { findings } => {
                     format!("redacted {}", count(findings, "finding"))
                 }
             },
@@ -867,7 +878,7 @@ mod tests {
         );
         assert_eq!(
             view.status,
-            Status::NeedsReview,
+            CertificateStatus::NeedsReview,
             "a finding no rule matched is still visible, so the status flags it",
         );
 
@@ -968,18 +979,52 @@ mod tests {
         );
     }
 
+    /// Every character `document` draws, in order, without the
+    /// whitespace between runs.
+    fn drawn(document: &PagedDocument) -> String {
+        fn walk(frame: &typst::layout::Frame, out: &mut String) {
+            for (_, item) in frame.items() {
+                match item {
+                    typst::layout::FrameItem::Group(group) => walk(&group.frame, out),
+                    typst::layout::FrameItem::Text(text) => {
+                        out.extend(text.text.chars().filter(|c| !c.is_whitespace()));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let mut out = String::new();
+        for page in document.pages() {
+            walk(&page.frame, &mut out);
+        }
+        out
+    }
+
     #[test]
     fn the_status_follows_the_host_s_approval() {
         let full = every_section();
         for (approval, status) in [
-            (Approval::Superseded, Status::Superseded),
-            (Approval::Approved, Status::Complete),
-            (Approval::Pending, Status::NeedsReview),
-            (Approval::Untracked, Status::NeedsReview),
+            (
+                CertificateApproval::Superseded,
+                CertificateStatus::Superseded,
+            ),
+            (CertificateApproval::Approved, CertificateStatus::Complete),
+            (CertificateApproval::Pending, CertificateStatus::NeedsReview),
+            (
+                CertificateApproval::Untracked,
+                CertificateStatus::NeedsReview,
+            ),
         ] {
             let letterhead = letterhead().with_approval(approval);
-            full.typeset(&letterhead, NONE)
+
+            let document = full
+                .typeset(&letterhead, NONE)
                 .unwrap_or_else(|err| panic!("{approval:?} typesets: {err}"));
+            assert_eq!(
+                drawn(&document).contains("Alaterapprovedredactionofthisdocumentreplacesthisone."),
+                status == CertificateStatus::Superseded,
+                "{approval:?}: only a superseded release says what replaced it",
+            );
 
             let view = View::new(&full, &letterhead, NONE, false);
             assert_eq!(view.status, status, "{approval:?}");
@@ -993,7 +1038,7 @@ mod tests {
     #[test]
     fn everything_withheld_is_complete() {
         let view = View::new(&certificate(3), &Letterhead::new("nvisy.com"), NONE, false);
-        assert_eq!(view.status, Status::Complete);
+        assert_eq!(view.status, CertificateStatus::Complete);
         assert!(view.visible.rows.is_empty());
     }
 

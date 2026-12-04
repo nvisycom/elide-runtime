@@ -12,10 +12,11 @@ use std::sync::Arc;
 use elide::Result;
 use elide::recognition::pattern::PatternRecognizer;
 use elide_runtime_deployment::Lingua;
-use elide_runtime_deployment::component::{ComponentSelection, Resolver};
+use elide_runtime_deployment::component::{
+    Component, ComponentSelection, LlmBackend, NerBackend, OcrBackend, Resolver, SttBackend,
+};
 use elide_runtime_governance::recognition::Recognition;
 
-use super::{Component, LlmBackend, NerBackend, OcrBackend, SttBackend};
 use crate::detect::compile_custom;
 #[cfg(feature = "google-document-ai")]
 use crate::orchestrator::Clients;

@@ -28,9 +28,9 @@ mod pdf;
 mod record;
 mod status;
 
-pub use self::activity::{Activity, ActivityKind, HistoryEvent};
+pub use self::activity::{CertificateActivity, CertificateActivityKind, HistoryEvent};
 #[cfg(feature = "pdf")]
 #[cfg_attr(docsrs, doc(cfg(feature = "pdf")))]
 pub use self::pdf::{Letterhead, Logo};
 pub use self::record::{DocumentCertificate, DocumentRecord, PolicyRecord};
-pub use self::status::{Approval, Status};
+pub use self::status::{CertificateApproval, CertificateStatus};

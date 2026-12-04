@@ -87,7 +87,7 @@ impl Engine {
         Self { provider }
     }
 
-    /// The configuration this engine runs on.
+    /// The configuration this engine runs on: its codecs and lineups.
     #[must_use]
     pub fn provider(&self) -> &Provider {
         &self.provider

@@ -29,7 +29,7 @@ pub struct TextractOcr {
 }
 
 impl TextractOcr {
-    /// Build from a configured [`Client`].
+    /// Build a Textract OCR backend from a configured [`Client`].
     ///
     /// The client carries the region, credentials and retry policy. The
     /// SDK is re-exported as [`textract`], so a caller configuring one

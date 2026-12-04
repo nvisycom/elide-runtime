@@ -27,7 +27,8 @@ use hipstr::HipStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// A named set of labels a [`Policy`] detects.
+/// A named set of labels a [`Policy`] detects and its rules can target
+/// by name.
 ///
 /// Scopes live on the policy that declares them and are visible
 /// only to that policy's own rules. Two policies that both declare
@@ -98,7 +99,8 @@ impl LabelScope {
         self
     }
 
-    /// Attach a reviewer-facing description.
+    /// Attach a reviewer-facing description to this scope, beside its
+    /// name.
     #[must_use]
     pub fn with_description(mut self, description: impl Into<HipStr<'static>>) -> Self {
         self.description = Some(description.into());

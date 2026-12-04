@@ -54,7 +54,7 @@ pub enum LlmSource {
     Gemini(AuthenticatedProvider),
     /// Ollama (local) provider.
     Ollama(UnauthenticatedProvider),
-    /// No-op source; emits no entities. Test-only.
+    /// A no-op source that emits no entities, for tests only.
     #[cfg(feature = "mocks")]
     #[cfg_attr(docsrs, doc(cfg(feature = "mocks")))]
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]

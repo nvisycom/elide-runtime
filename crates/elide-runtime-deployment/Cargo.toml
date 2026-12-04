@@ -60,6 +60,9 @@ toml = { workspace = true, features = ["std", "serde", "parse"] }
 # Primitive datatypes
 hipstr = { workspace = true, features = ["serde"] }
 
+# Secrets
+zeroize = { workspace = true, features = ["serde"] }
+
 [dev-dependencies]
 # Wire round-trip assertions for the serde derives above.
 serde_json = { workspace = true }

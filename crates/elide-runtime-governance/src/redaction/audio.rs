@@ -29,22 +29,23 @@ pub enum AudioRedaction {
     /// Pass the interval through unchanged.
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Keep,
-    /// Silence the matched interval in place, preserving the clip
-    /// length and the timing of everything after it.
+    /// Silence the matched interval in place, preserving clip length
+    /// and later timing.
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Cover,
     /// Overlay a tone over the matched interval (the broadcast
     /// "bleep"); preserves duration.
     Beep {
-        /// Tone frequency in Hertz. Default 1 kHz, the broadcast
+        /// Tone frequency in Hertz, by default 1 kHz, the broadcast
         /// convention.
         #[serde(default = "default_beep_hz")]
         hz: f32,
-        /// Peak amplitude in `0.0..=1.0` of full scale. Default 0.5:
-        /// audible but not painful, and never clips.
+        /// Peak amplitude in `0.0..=1.0` of full scale, by default 0.5.
+        ///
+        /// The default is audible but not painful, and never clips.
         #[serde(default = "default_beep_amplitude")]
         amplitude: f32,
-        /// Tone shape. Default sine.
+        /// Tone shape, by default sine.
         #[serde(default = "default_beep_waveform")]
         waveform: Waveform,
     },

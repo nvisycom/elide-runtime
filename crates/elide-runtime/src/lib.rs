@@ -51,6 +51,7 @@
 //! [`Policy::scopes`]: elide_runtime_governance::policy::Policy::scopes
 //!
 //! [`elide`]: elide
+//! [`DocumentCertificate`]: certificate::DocumentCertificate
 
 mod audit;
 mod engine;
@@ -77,7 +78,6 @@ pub use elide;
 /// non-Latin scripts).
 #[doc(inline)]
 pub use elide_runtime_certificate as certificate;
-pub use elide_runtime_certificate::DocumentCertificate;
 /// Governance: what happens to sensitive data, and the vocabulary
 /// a request introduces.
 ///
@@ -98,8 +98,10 @@ pub use elide_runtime_governance as governance;
 /// import list here to drift out of step with it.
 #[doc(inline)]
 pub use elide_runtime_provider as provider;
-/// Review: a reviewer's edits over an audit's detections — add,
-/// retag, suppress, and the choices over hidden content.
+/// Review: a reviewer's edits over an audit's detections and hidden content.
+///
+/// A reviewer adds, retags, and suppresses detections, and makes the
+/// choices over hidden content.
 ///
 /// Re-exported whole, like [`provider`]: elide reports what was
 /// detected, and this is the layer it does not model.

@@ -38,25 +38,33 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GdprSensitiveScope {
-    /// The nine Article 9(1) special categories only. The default
-    /// posture for callers whose workflow only touches Article 9
-    /// data.
+    /// The nine Article 9(1) special categories only, the default.
+    ///
+    /// It is the posture for callers whose workflow only touches
+    /// Article 9 data.
     #[default]
     Article9,
-    /// Article 9 plus the quasi-identifier set, so pseudonymized
-    /// output is harder to re-identify via joins against public
-    /// datasets. A product-defined tier rather than a complete
-    /// Recital 26 posture: see the type docstring.
+    /// Article 9 plus the quasi-identifier set, to harden against
+    /// re-identification.
+    ///
+    /// Covering those makes pseudonymized output harder to
+    /// re-identify via joins against public datasets. A
+    /// product-defined tier rather than a complete Recital 26
+    /// posture: see the type docstring.
     Article9WithReidHardening,
-    /// Article 9 + Recital 26 hardening + Article 10
-    /// criminal-justice labels (`criminal_record`,
-    /// `criminal_charge`, `judicial_narrative`).
+    /// Article 9 + Recital 26 hardening + Article 10 criminal-justice
+    /// labels.
+    ///
+    /// Those labels are `criminal_record`, `criminal_charge`, and
+    /// `judicial_narrative`.
     Article9And10,
 }
 
 impl GdprSensitiveScope {
-    /// Every shipped scope, narrowest first. The tiers strictly
-    /// widen, so this order is also coverage order.
+    /// Every shipped scope, narrowest first, which is also coverage
+    /// order.
+    ///
+    /// The two orders agree because the tiers strictly widen.
     pub const ALL: &[Self] = &[
         Self::Article9,
         Self::Article9WithReidHardening,

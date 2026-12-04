@@ -44,9 +44,10 @@ use crate::component::Backend;
 // deployment believing it asked for something it did not.
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SttBackend {
-    /// BentoML-hosted STT service. Engine wires the shared
-    /// `elide-bentoml` client; per-enricher URL + model come from
-    /// this variant.
+    /// A BentoML-hosted STT service, through the shared `elide-bentoml` client.
+    ///
+    /// The engine wires that client; each enricher's URL and model
+    /// come from this variant.
     Bento {
         /// Base URL of the BentoML service.
         base_url: String,
@@ -72,8 +73,8 @@ pub enum SttBackend {
     #[cfg(feature = "deepgram")]
     #[cfg_attr(docsrs, doc(cfg(feature = "deepgram")))]
     Deepgram {
-        /// Deepgram API key. Held in the deployment's own config,
-        /// never on the request wire.
+        /// Deepgram API key, held in the deployment's own config, never
+        /// on the request wire.
         ///
         /// Read from configuration but never written back: the
         /// config type is `Serialize`, and a host that dumps its
@@ -82,8 +83,12 @@ pub enum SttBackend {
         /// wherever that lands. Serializing a config therefore
         /// yields one that cannot be loaded as-is, which is the
         /// intended trade: a secret is supplied, not round-tripped.
+        ///
+        /// Wiped when the config drops. The backend built from it
+        /// keeps its own copy.
         #[serde(skip_serializing)]
-        api_key: String,
+        #[schemars(with = "String")]
+        api_key: zeroize::Zeroizing<String>,
         /// Base URL of the Deepgram API, overriding the SDK's
         /// default (`https://api.deepgram.com`).
         ///
@@ -109,7 +114,7 @@ pub enum SttBackend {
         #[serde(default)]
         diarize: bool,
     },
-    /// No-op backend; emits no segments. Test-only.
+    /// A no-op backend that emits no segments, for tests only.
     #[cfg(feature = "mocks")]
     #[cfg_attr(docsrs, doc(cfg(feature = "mocks")))]
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
@@ -158,6 +163,8 @@ impl Backend for SttBackend {
 
 #[cfg(all(test, feature = "deepgram"))]
 mod tests {
+    use zeroize::Zeroizing;
+
     use super::SttBackend;
 
     /// A deployment names this backend on the wire as
@@ -208,7 +215,7 @@ mod tests {
     fn the_deepgram_api_key_never_escapes() {
         const SECRET: &str = "sk-super-secret-value";
         let backend = SttBackend::Deepgram {
-            api_key: SECRET.to_owned(),
+            api_key: Zeroizing::new(SECRET.to_owned()),
             base_url: Some("https://api.eu.deepgram.com".to_owned()),
             diarize: false,
         };

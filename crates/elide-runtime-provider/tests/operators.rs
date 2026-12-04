@@ -5,7 +5,8 @@
 use elide::entity::LabelRef;
 use elide_runtime_governance::policy::{LabelScope, Policy};
 use elide_runtime_governance::redaction::{AudioRedaction, ImageRedaction, ModalityRedactions};
-use elide_runtime_provider::{Deployment, DocumentContext, Pass, Provider};
+use elide_runtime_provider::deployment::Deployment;
+use elide_runtime_provider::{DocumentContext, Pass, Provider};
 use uuid::Uuid;
 
 /// A policy redacting every face it scopes with `redactions`.

@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use super::Audit;
 
-/// One detection no policy acted on. See [`Audit::unhandled`].
+/// One detection no policy acted on, as [`Audit::unhandled`] lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unhandled {
     /// The entity that survived.

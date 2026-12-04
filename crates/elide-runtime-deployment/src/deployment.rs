@@ -116,7 +116,7 @@ impl Deployment {
         Ok(deployment)
     }
 
-    /// Which components find entities.
+    /// Which components find entities: the NER and LLM recognizer lineups.
     #[must_use]
     pub fn recognizers(&self) -> &Recognizers {
         &self.recognizers
@@ -145,7 +145,8 @@ impl Deployment {
         (self.recognizers, self.enrichers, self.availability)
     }
 
-    /// Build a deployment in code.
+    /// Start building a deployment in code with a
+    /// [`DeploymentBuilder`](crate::DeploymentBuilder).
     ///
     /// The counterpart to deserializing one. Both produce the same
     /// value, so a host can start from a file and override in code,
@@ -155,12 +156,12 @@ impl Deployment {
         crate::DeploymentBuilder::new()
     }
 
-    /// Read a deployment from a TOML document, expanding `${VAR}`
-    /// references in its string values against the process
-    /// environment.
+    /// Read a deployment from a TOML document, expanding its `${VAR}`
+    /// references.
     ///
-    /// The usual loader. A deployment file names its secrets
-    /// instead of holding them, so the file itself can live
+    /// The usual loader. References in its string values expand
+    /// against the process environment: a deployment file names its
+    /// secrets instead of holding them, so the file itself can live
     /// wherever the configuration does while the credentials come
     /// from the environment.
     ///
@@ -182,11 +183,11 @@ impl Deployment {
     }
 
     /// Read a deployment from a TOML document, resolving `${VAR}`
-    /// through `lookup` instead of the environment.
+    /// through `lookup`.
     ///
-    /// For a host whose secrets do not live in environment
-    /// variables, and for testing a file without mutating the
-    /// process environment.
+    /// The process environment is not consulted. For a host whose
+    /// secrets do not live in environment variables, and for testing
+    /// a file without mutating the process environment.
     ///
     /// # Errors
     ///

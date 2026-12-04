@@ -59,13 +59,14 @@ impl HiddenItems {
         self.by_id.get(&id).map(|&index| &self.items[index])
     }
 
-    /// Whether `id` names a hidden-content item.
+    /// Whether `id` names a hidden-content item, rather than a
+    /// detection or nothing.
     #[must_use]
     pub fn contains(&self, id: Uuid) -> bool {
         self.by_id.contains_key(&id)
     }
 
-    /// Every item, in part order.
+    /// Iterate every hidden-content item on the report, in part order.
     pub fn iter(&self) -> impl Iterator<Item = &HiddenRef> {
         self.items.iter()
     }

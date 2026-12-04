@@ -16,9 +16,10 @@ const SECRET: &str = "sk-super-secret-value-9c3f";
 #[test]
 fn the_pioneer_api_key_never_escapes() {
     use elide_runtime_deployment::component::NerBackend;
+    use zeroize::Zeroizing;
 
     let backend = NerBackend::Pioneer {
-        api_key: SECRET.to_owned(),
+        api_key: Zeroizing::new(SECRET.to_owned()),
         base_url: Some(format!("https://{SECRET}.example.com")),
         threshold: Some(0.7),
         zero_retention: true,
@@ -68,9 +69,10 @@ fn an_unconfigured_deployment_serializes_no_credential_fields() {
 #[test]
 fn a_serialized_pioneer_config_cannot_be_reloaded_silently() {
     use elide_runtime_deployment::component::NerBackend;
+    use zeroize::Zeroizing;
 
     let backend = NerBackend::Pioneer {
-        api_key: SECRET.to_owned(),
+        api_key: Zeroizing::new(SECRET.to_owned()),
         base_url: None,
         threshold: None,
         zero_retention: false,

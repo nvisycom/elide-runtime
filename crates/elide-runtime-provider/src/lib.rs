@@ -38,6 +38,7 @@
 //! it. One provider then serves many callers, each with its own.
 //!
 //! [`Orchestrator`]: elide::Orchestrator
+//! [`Deployment`]: deployment::Deployment
 
 mod compile;
 mod detect;
@@ -58,19 +59,6 @@ pub use elide_runtime_core::DocumentContext;
 /// [`Deployment`]: deployment::Deployment
 #[doc(inline)]
 pub use elide_runtime_deployment as deployment;
-#[doc(inline)]
-pub use elide_runtime_deployment::Deployment;
-pub use elide_runtime_deployment::component::{
-    AttachTo, Availability, Backend, Component, ComponentKeys, ComponentSelection, Enrichers,
-    LlmBackend, LlmSource, NerBackend, OcrBackend, Recognizers, SttBackend,
-};
-/// The vocabulary a request introduces, carried on
-/// [`RequestContext`], with the matcher types it is built from.
-///
-/// Re-exported together: a `Recognition` is a list of matchers, so
-/// naming one without being able to name the other leaves the type
-/// unusable from this facade alone.
-pub use elide_runtime_governance::recognition::{CustomMatcher, MatchOn, Recognition};
 
 pub use self::orchestrator::{CodecParams, KeyConfig, Pass, Provider, RequestContext};
 pub use self::redact::hidden_content_policy;

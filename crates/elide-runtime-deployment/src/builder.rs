@@ -10,7 +10,7 @@ use crate::component::{
 };
 use crate::feature::{Lingua, RateLimit};
 
-/// Builds a [`Deployment`] in code.
+/// Builds a [`Deployment`] in code, the counterpart to loading one from a file.
 ///
 /// Lowers into exactly the value a configuration file deserializes
 /// into, so the two paths cannot drift. Lineups a deployment does
@@ -36,7 +36,8 @@ impl DeploymentBuilder {
         Self::default()
     }
 
-    /// Add a NER recognizer called `name`.
+    /// Add a NER recognizer called `name`, returning a [`ComponentEntry`]
+    /// for its settings.
     #[must_use]
     pub fn ner(
         self,
@@ -46,7 +47,8 @@ impl DeploymentBuilder {
         ComponentEntry::new(self, name, backend)
     }
 
-    /// Add an LLM recognizer called `name`.
+    /// Add an LLM recognizer called `name`, returning a [`ComponentEntry`]
+    /// for its settings.
     #[must_use]
     pub fn llm(
         self,
@@ -56,7 +58,8 @@ impl DeploymentBuilder {
         ComponentEntry::new(self, name, backend)
     }
 
-    /// Add an OCR enricher called `name`.
+    /// Add an OCR enricher called `name`, returning a [`ComponentEntry`]
+    /// for its settings.
     #[must_use]
     pub fn ocr(
         self,
@@ -66,7 +69,8 @@ impl DeploymentBuilder {
         ComponentEntry::new(self, name, backend)
     }
 
-    /// Add an STT enricher called `name`.
+    /// Add an STT enricher called `name`, returning a [`ComponentEntry`]
+    /// for its settings.
     #[must_use]
     pub fn stt(
         self,
@@ -95,7 +99,7 @@ impl DeploymentBuilder {
         self
     }
 
-    /// The deployment this builder describes.
+    /// Finish the builder, returning the validated deployment it describes.
     ///
     /// Fallible because a `Deployment` is validated by
     /// construction: a rate limit that would never admit a call, or
@@ -160,9 +164,10 @@ impl<B> ComponentEntry<B> {
         self
     }
 
-    /// Place this component in the given deployment-defined
-    /// families, which an [`Availability`] or a request's selection
-    /// can then name instead of listing components one by one.
+    /// Place this component in the given deployment-defined families.
+    ///
+    /// An [`Availability`] or a request's selection can then name a
+    /// family instead of listing components one by one.
     ///
     /// Delegates to [`Component::with_tags`], as
     /// [`rate_limit`](Self::rate_limit) does.

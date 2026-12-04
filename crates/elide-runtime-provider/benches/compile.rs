@@ -17,7 +17,9 @@ use std::hint::black_box;
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use elide_runtime_governance::policy::Policy;
 use elide_runtime_governance::recognition::Recognition;
-use elide_runtime_provider::{ComponentSelection, Deployment, DocumentContext, Pass, Provider};
+use elide_runtime_provider::deployment::Deployment;
+use elide_runtime_provider::deployment::component::ComponentSelection;
+use elide_runtime_provider::{DocumentContext, Pass, Provider};
 use elide_runtime_template::{
     GdprArticle9Treatment, GdprSensitiveScope, HipaaAccountNumbers, HipaaDeidMethod, PciDssPart,
     PolicyTemplate,

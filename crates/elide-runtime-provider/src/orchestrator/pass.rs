@@ -9,8 +9,10 @@ use elide_runtime_governance::policy::Policy;
 use elide_runtime_governance::recognition::Recognition;
 use uuid::Uuid;
 
-/// One pass over one document: the policies it applies, what the
-/// caller asserted about the document, and the label catalog those
+/// One pass over one document: its policies, context, and label catalog.
+///
+/// The policies are what it applies, the context what the caller
+/// asserted about the document, and the catalog the labels those
 /// compile to.
 ///
 /// What every per-request [`Provider`](super::Provider) method
@@ -33,8 +35,10 @@ pub struct Pass<'a> {
 
 impl<'a> Pass<'a> {
     /// A pass applying `policies` to a document the caller describes
-    /// by `context`, detecting the labels `recognition` introduces as
-    /// well as elide's own, traced under `correlation_id`.
+    /// by `context`.
+    ///
+    /// It detects the labels `recognition` introduces as well as
+    /// elide's own, and is traced under `correlation_id`.
     ///
     /// # Errors
     ///
@@ -56,7 +60,7 @@ impl<'a> Pass<'a> {
         })
     }
 
-    /// The policies this pass applies.
+    /// The policies this pass applies, in the order the caller gave them.
     #[must_use]
     pub fn policies(&self) -> &'a [Policy] {
         self.policies
@@ -81,8 +85,10 @@ impl<'a> Pass<'a> {
         self.correlation_id
     }
 
-    /// The label catalog this pass detects and selects against: every
-    /// policy's scopes and every vocabulary's labels.
+    /// The label catalog this pass detects and selects against.
+    ///
+    /// It holds every policy's scopes and every vocabulary's labels,
+    /// compiled once when the pass was made.
     #[must_use]
     pub fn catalog(&self) -> &LabelCatalog {
         &self.catalog

@@ -24,8 +24,10 @@ use elide::primitive::ConfidenceThreshold;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Predicate over a recognised entity. The wire format uses an
-/// internally tagged enum so authors write
+/// A predicate over a recognised entity, which decides whether a rule
+/// fires.
+///
+/// The wire format uses an internally tagged enum so authors write
 /// `{ "kind": "confidence", "min": 0.7 }` etc.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]

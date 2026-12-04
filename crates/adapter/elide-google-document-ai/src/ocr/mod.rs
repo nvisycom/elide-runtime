@@ -20,8 +20,10 @@ pub struct DocumentAiOcr {
 }
 
 impl DocumentAiOcr {
-    /// Build from a client and the full resource name of the processor to
-    /// call, `projects/{p}/locations/{l}/processors/{id}`.
+    /// Build from a client and the full resource name of the processor.
+    ///
+    /// The name is the processor to call, in the form
+    /// `projects/{p}/locations/{l}/processors/{id}`.
     #[must_use]
     pub fn new(client: DocumentProcessorService, processor: impl Into<String>) -> Self {
         Self {

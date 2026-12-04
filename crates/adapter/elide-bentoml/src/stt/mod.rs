@@ -38,7 +38,7 @@ use crate::error::BentoError;
 
 const ROUTE: &str = "transcribe";
 
-/// BentoML STT backend.
+/// BentoML STT backend: transcription over an `elide-stt` service.
 ///
 /// Owns a cached [`Endpoint`] pointing at the `elide-stt`
 /// `/transcribe` route, plus the per-deployment model id (named

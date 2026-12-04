@@ -29,10 +29,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum HipaaAccountNumbers {
-    /// `bank_account`, `iban`, `payment_card`. The core §(J) set.
+    /// The core §(J) set: `bank_account`, `iban`, and `payment_card`.
     #[default]
     Standard,
-    /// Standard plus `crypto_address`. Pulls wallet addresses in
+    /// Standard plus `crypto_address`, pulling in wallet addresses
     /// under the §(R) catch-all reading.
     Extended,
 }

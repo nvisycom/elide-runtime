@@ -43,7 +43,7 @@ use crate::error::BentoError;
 
 const ROUTE: &str = "recognize";
 
-/// BentoML OCR backend.
+/// BentoML OCR backend: text recognition over an `elide-ocr` service.
 ///
 /// Owns a cached [`Endpoint`] pointing at the `elide-ocr`
 /// `/recognize` route, plus the per-deployment model id (named
@@ -68,10 +68,11 @@ pub struct BentoOcr {
 }
 
 impl BentoOcr {
-    /// Build from a service URL + the deployment's model id.
-    /// Default per-word confidence threshold is `0.0` (no
-    /// filtering, matches the service's own default); use
-    /// [`with_default_threshold`] to override.
+    /// Build from a service URL and the deployment's model id.
+    ///
+    /// The default per-word confidence threshold is `0.0`, which
+    /// filters nothing and matches the service's own default; use
+    /// [`with_default_threshold`] to override it.
     ///
     /// [`with_default_threshold`]: Self::with_default_threshold
     pub fn new(base_url: impl Into<String>, model_id: impl Into<HipStr<'static>>) -> Result<Self> {

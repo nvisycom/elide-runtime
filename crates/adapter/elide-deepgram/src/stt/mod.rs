@@ -92,7 +92,7 @@ impl DeepgramStt {
         self
     }
 
-    /// Request speaker labels.
+    /// Request speaker labels, so each transcript segment names its speaker.
     ///
     /// Deepgram detects the speaker count itself; there is nothing to bound.
     #[must_use]

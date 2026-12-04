@@ -13,7 +13,7 @@ use elide::primitive::LanguageTag;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// How language detection runs.
+/// How language detection runs: which languages it may choose between.
 ///
 /// Language detection is always wired — a recognizer that filters
 /// by language needs it — so this narrows rather than enables.
@@ -42,7 +42,7 @@ impl Lingua {
     }
 }
 
-/// How often a backend may be called.
+/// How often a backend may be called, and how many calls may run at once.
 ///
 /// Applies per configured component, wrapping its backend the way
 /// usage accounting does. A deployment sharing one hosted model

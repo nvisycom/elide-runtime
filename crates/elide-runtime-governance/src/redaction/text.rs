@@ -93,8 +93,10 @@ use serde::{Deserialize, Serialize};
 pub enum ClampBucket {
     /// Plain English-only string.
     Plain(String),
-    /// Format template: the engine substitutes `{n}` for the
-    /// threshold. Same rendering in every language.
+    /// Format template whose `{n}` the engine replaces with the
+    /// threshold.
+    ///
+    /// The rendering is the same in every language.
     Format {
         /// The template string. `{n}` is substituted; other text
         /// is literal.
@@ -138,9 +140,11 @@ impl<'de> Deserialize<'de> for ClampBucket {
     }
 }
 
-/// Fallback operator that runs when a declinable primary
-/// ([`TextRedaction::Clamp`], [`TextRedaction::GeneralizeDate`])
-/// doesn't apply to the entity value.
+/// Fallback operator for a value a declinable primary operator doesn't
+/// apply to.
+///
+/// The declinable primaries are [`TextRedaction::Clamp`] and
+/// [`TextRedaction::GeneralizeDate`].
 ///
 /// The four operators that always apply and produce a deterministic
 /// output without needing engine-side infrastructure (no key
@@ -165,7 +169,7 @@ pub enum TerminalFallback {
     Keep,
     /// See [`TextRedaction::Replace`].
     Replace {
-        /// Template string. Default `[{label}]`.
+        /// Template string, by default `[{label}]`.
         #[serde(default = "default_replace_template")]
         template: String,
     },
@@ -194,9 +198,11 @@ pub enum TextRedaction {
     /// Pass the value through unchanged.
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Keep,
-    /// Character-replacement masking. Leaves `keep_prefix` leading
-    /// and `keep_suffix` trailing characters visible; masks the
-    /// rest with `mask_char`.
+    /// Character-replacement masking, keeping some leading and trailing
+    /// characters.
+    ///
+    /// Leaves `keep_prefix` leading and `keep_suffix` trailing
+    /// characters visible; masks the rest with `mask_char`.
     Mask {
         /// The character that replaces masked positions.
         #[serde(default = "default_mask_char")]
@@ -210,10 +216,10 @@ pub enum TextRedaction {
         #[serde(default, skip_serializing_if = "is_zero")]
         keep_suffix: usize,
     },
-    /// Substitute the span with a fixed template. Supports
-    /// `{label}` / `{value}` / `{coref}` placeholders.
+    /// Substitute the span with a fixed template that may use `{label}`
+    /// / `{value}` / `{coref}`.
     Replace {
-        /// Template string. Default `[{label}]`.
+        /// Template string, by default `[{label}]`.
         #[serde(default = "default_replace_template")]
         template: String,
     },
@@ -226,27 +232,32 @@ pub enum TextRedaction {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         salt: Option<String>,
     },
-    /// Swap the matched span for a locale-aware fake value. Picks
-    /// the locale from the entity's BCP-47 `language` tag, falling
-    /// back to `default_language` (English unless overridden) when
-    /// the entity carries none. Coreferent mentions of the same
-    /// real-world entity collapse to the same surrogate within a
-    /// run. Labels outside the built-in PII catalogue fall through
-    /// to [`Replace`] with `fallback_template`.
+    /// Swap the matched span for a locale-aware fake value, consistent
+    /// across a run.
+    ///
+    /// Picks the locale from the entity's BCP-47 `language` tag,
+    /// falling back to `default_language` (English unless overridden)
+    /// when the entity carries none. Coreferent mentions of the same
+    /// real-world entity collapse to the same surrogate within a run.
+    /// Labels outside the built-in PII catalogue fall through to
+    /// [`Replace`] with `fallback_template`.
     ///
     /// [`Replace`]: TextRedaction::Replace
     Fake {
-        /// BCP-47 tag used when the entity carries no language of
-        /// its own. Defaults to English (`"en"`).
+        /// BCP-47 tag for an entity carrying no language of its own, by
+        /// default English (`"en"`).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         default_language: Option<LanguageTag>,
-        /// Seed mixed into per-entity RNG state. Two runs with the
-        /// same seed and the same input entities produce the same
-        /// surrogates. Defaults to `0`.
+        /// Seed mixed into per-entity RNG state, which makes surrogates
+        /// reproducible.
+        ///
+        /// Two runs with the same seed and the same input entities
+        /// produce the same surrogates. Defaults to `0`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seed: Option<u64>,
-        /// Template used for entity labels outside the built-in
-        /// PII catalogue (which `Fake` can't generate for).
+        /// Template for entity labels outside the built-in PII
+        /// catalogue, which `Fake` can't generate.
+        ///
         /// Supports the same `{label}` / `{value}` / `{coref}`
         /// placeholders as [`Replace`]. Defaults to `[{label}]`.
         ///
@@ -254,24 +265,30 @@ pub enum TextRedaction {
         #[serde(default = "default_replace_template")]
         fallback_template: String,
     },
-    /// Vault-backed pseudonym: every mention of the same entity
-    /// reads the same surrogate. The engine wires a per-request
-    /// vault + the default [`RandomToken`] generator.
+    /// Vault-backed pseudonym: every mention of the same entity reads
+    /// the same surrogate.
+    ///
+    /// The engine wires a per-request vault and the default
+    /// [`RandomToken`] generator.
     ///
     /// [`RandomToken`]: https://docs.rs/elide/latest/elide/redaction/generator/struct.RandomToken.html
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Pseudonymize,
-    /// Reversible AES-256-GCM ciphertext. The key is supplied with
-    /// each anonymize call, so raw key material never lives in a
-    /// serialised policy; without one the policy fails to compile.
+    /// Reversible AES-256-GCM ciphertext, under a key supplied with
+    /// each anonymize call.
+    ///
+    /// Raw key material therefore never lives in a serialised policy,
+    /// and without a key the policy fails to compile.
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Encrypt,
-    /// Keyed HMAC-SHA-2 digest. The key stays secret, so an
-    /// attacker who obtains the redacted output cannot enumerate
-    /// a small input space without the key: the PCI DSS v4.0.1
-    /// §3.5.1 "keyed hash" posture. Distinct from [`Hash`], whose
-    /// salt is public. Requires a key supplied with the anonymize
-    /// call; without one the policy fails to compile.
+    /// Keyed HMAC-SHA-2 digest, under a key supplied with the anonymize
+    /// call.
+    ///
+    /// The key stays secret, so an attacker who obtains the redacted
+    /// output cannot enumerate a small input space without the key: the
+    /// PCI DSS v4.0.1 §3.5.1 "keyed hash" posture. Distinct from
+    /// [`Hash`], whose salt is public. Without a key the policy fails
+    /// to compile.
     ///
     /// [`Hash`]: TextRedaction::Hash
     HmacHash {
@@ -279,14 +296,16 @@ pub enum TextRedaction {
         #[serde(default)]
         algorithm: Sha2Algorithm,
     },
-    /// Physically remove the middle of the value, keeping a
-    /// leading and/or trailing run of characters. Unlike [`Mask`]
-    /// this *shortens* the string: the dropped characters leave
-    /// no placeholder. The PCI DSS §3.5.1 truncation posture for
-    /// stored PAN: `Truncate { keep_prefix: 6, keep_suffix: 4 }`
-    /// on `"4111111111111234"` yields `"4111111234"` (10 chars),
-    /// where the analogous [`Mask`] would yield `"411111******1234"`
-    /// (16 chars, length preserved).
+    /// Physically remove the middle of the value, keeping its leading
+    /// and/or trailing run.
+    ///
+    /// Unlike [`Mask`] this *shortens* the string: the dropped
+    /// characters leave no placeholder. The PCI DSS §3.5.1 truncation
+    /// posture for stored PAN:
+    /// `Truncate { keep_prefix: 6, keep_suffix: 4 }` on
+    /// `"4111111111111234"` yields `"4111111234"` (10 chars), where the
+    /// analogous [`Mask`] would yield `"411111******1234"` (16 chars,
+    /// length preserved).
     ///
     /// A configuration whose kept regions cover (or overlap) the
     /// whole value is rejected at apply time; the operator errors
@@ -301,11 +320,13 @@ pub enum TextRedaction {
         #[serde(default, skip_serializing_if = "is_zero")]
         keep_suffix: usize,
     },
-    /// Collapse a numeric value at or above `ceiling` (or at or
-    /// below `floor`) into a bucket label; values in the middle
-    /// pass through unchanged. The HIPAA §164.514(b)(2)(i)(C) age
-    /// posture: everyone ≥90 aggregates into `"90 or older"`,
-    /// while a 73-year-old stays `"73"`.
+    /// Collapse a numeric value beyond a ceiling or floor into a bucket
+    /// label.
+    ///
+    /// A value at or above `ceiling` (or at or below `floor`)
+    /// collapses; values in the middle pass through unchanged. The
+    /// HIPAA §164.514(b)(2)(i)(C) age posture: everyone ≥90 aggregates
+    /// into `"90 or older"`, while a 73-year-old stays `"73"`.
     ///
     /// Values that don't parse as finite numbers are *declined*.
     /// `fallback` names what runs on a declined value; when
@@ -315,30 +336,32 @@ pub enum TextRedaction {
     /// [`Remove`]: TextRedaction::Remove
     Clamp {
         /// Threshold at or above which values collapse to
-        /// `ceiling_bucket`. `None` disables the ceiling.
+        /// `ceiling_bucket`; `None` disables it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ceiling: Option<f64>,
-        /// Bucket label for values at or above `ceiling`. Required
-        /// when `ceiling` is set; ignored otherwise.
+        /// Bucket label for values at or above `ceiling`: required when
+        /// it is set, else ignored.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ceiling_bucket: Option<ClampBucket>,
         /// Threshold at or below which values collapse to
-        /// `floor_bucket`. `None` disables the floor.
+        /// `floor_bucket`; `None` disables it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         floor: Option<f64>,
-        /// Bucket label for values at or below `floor`. Required
-        /// when `floor` is set; ignored otherwise.
+        /// Bucket label for values at or below `floor`: required when
+        /// it is set, else ignored.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         floor_bucket: Option<ClampBucket>,
-        /// Operator that runs when the entity value isn't a
-        /// finite number. `None` removes (elide's default).
+        /// Operator for a value that isn't a finite number; `None`
+        /// removes it, elide's default.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fallback: Option<TerminalFallback>,
     },
-    /// Reduce a date/timestamp to a coarser granularity. The
-    /// HIPAA §164.514(b)(2)(i)(C) date-generalization posture:
-    /// dates directly related to an individual reduced to the
-    /// year, preserving cohort-level analytics.
+    /// Reduce a date or timestamp to a coarser granularity, such as its
+    /// year.
+    ///
+    /// The HIPAA §164.514(b)(2)(i)(C) date-generalization posture:
+    /// dates directly related to an individual reduced to the year,
+    /// preserving cohort-level analytics.
     ///
     /// Values that don't parse as dates are *declined*. `fallback`
     /// names what runs on a declined value; when absent, elide's
@@ -346,14 +369,14 @@ pub enum TextRedaction {
     ///
     /// [`Remove`]: TextRedaction::Remove
     GeneralizeDate {
-        /// Coarseness of the output. Default `Year`.
+        /// Coarseness of the output, by default `Year`.
         #[serde(default)]
         granularity: DateGranularity,
-        /// Which input convention to accept. Default `Iso`.
+        /// Which input convention to accept, by default `Iso`.
         #[serde(default)]
         style: DateStyle,
-        /// Operator that runs when the entity value isn't a
-        /// parseable date. `None` removes (elide's default).
+        /// Operator for a value that isn't a parseable date; `None`
+        /// removes it, elide's default.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fallback: Option<TerminalFallback>,
     },

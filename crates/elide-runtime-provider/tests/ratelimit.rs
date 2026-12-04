@@ -8,11 +8,11 @@
 use elide::ErrorKind;
 use elide::entity::LabelRef;
 use elide_runtime_governance::policy::{LabelScope, Policy};
-use elide_runtime_provider::deployment::RateLimit;
-use elide_runtime_provider::{
-    Availability, Component, ComponentSelection, Deployment, DocumentContext, Enrichers,
-    NerBackend, Pass, Provider, Recognizers,
+use elide_runtime_provider::deployment::component::{
+    Availability, Component, ComponentSelection, Enrichers, NerBackend, Recognizers,
 };
+use elide_runtime_provider::deployment::{Deployment, RateLimit};
+use elide_runtime_provider::{DocumentContext, Pass, Provider};
 
 /// A policy naming one label, so compilation reaches the backend
 /// wiring rather than stopping at "nothing to detect".

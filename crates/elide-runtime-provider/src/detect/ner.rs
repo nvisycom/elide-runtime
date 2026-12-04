@@ -64,8 +64,8 @@ where
             zero_retention,
         } => {
             let mut backend = match base_url {
-                Some(url) => PioneerNer::with_base_url(api_key.clone(), url.clone())?,
-                None => PioneerNer::new(api_key.clone())?,
+                Some(url) => PioneerNer::with_base_url(api_key.as_str(), url.clone())?,
+                None => PioneerNer::new(api_key.as_str())?,
             };
             if let Some(threshold) = threshold {
                 backend = backend.with_threshold(*threshold);

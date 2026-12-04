@@ -98,12 +98,12 @@ impl Provider {
     }
 
     /// Build the provider a [`Deployment`] describes, awaiting any
-    /// backend client that cannot be constructed synchronously.
+    /// backend client built asynchronously.
     ///
-    /// Use this instead of [`new`](Self::new) when the deployment
-    /// may name Google Cloud Document AI, whose client builder is
-    /// `async`. For every other deployment it does the same thing
-    /// and the `await` returns immediately.
+    /// Use this instead of [`new`](Self::new) when the deployment may name
+    /// Google Cloud Document AI, whose client builder is `async`. For
+    /// every other deployment it does the same thing and the `await`
+    /// returns immediately.
     ///
     /// A deployment naming such a backend and built through
     /// [`new`](Self::new) is refused at request compile rather than
@@ -152,13 +152,14 @@ impl Provider {
 }
 
 impl Provider {
-    /// Build an [`Orchestrator`] for the analyze path: compile
-    /// every per-modality analyzer for the components `selection`
-    /// runs, wire empty anonymizers (analyze doesn't run
-    /// redaction), and stamp the pass's [`Scope`].
+    /// Build an [`Orchestrator`] for the analyze path, over the
+    /// components `selection` runs.
     ///
-    /// The pass's [`catalog`](Pass::catalog) drives recognizer
-    /// dispatch and tag-based selector matching.
+    /// It compiles every per-modality analyzer for those components,
+    /// wires empty anonymizers (analyze doesn't run redaction), and
+    /// stamps the pass's [`Scope`]. The pass's
+    /// [`catalog`](Pass::catalog) drives recognizer dispatch and
+    /// tag-based selector matching.
     ///
     /// # Errors
     ///
@@ -180,10 +181,11 @@ impl Provider {
             .with_scope(pass.scope()))
     }
 
-    /// Build an [`Orchestrator`] for the anonymize path: wire the
-    /// pass's policies onto every modality's anonymizer.
+    /// Build an [`Orchestrator`] for the anonymize path, from the pass's
+    /// policies.
     ///
-    /// Only the anonymizer half of each modality is built:
+    /// It wires those policies onto every modality's anonymizer. Only
+    /// the anonymizer half of each modality is built:
     /// recognition already ran at analyze, so [`with_anonymizer`]
     /// defaults the analyzer rather than us constructing four that
     /// never see a document.

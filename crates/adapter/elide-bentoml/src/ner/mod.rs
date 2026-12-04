@@ -33,7 +33,7 @@ use crate::error::BentoError;
 
 const ROUTE: &str = "recognize";
 
-/// BentoML NER backend.
+/// BentoML NER backend: entity recognition over an `elide-ner` service.
 ///
 /// Owns a cached [`Endpoint`] pointing at the `elide-ner`
 /// `/recognize` route, plus the per-deployment model id (named
@@ -58,10 +58,11 @@ pub struct BentoNer {
 }
 
 impl BentoNer {
-    /// Build from a service URL + the deployment's model id. The
-    /// default per-label threshold starts at `0.5` (matches the
-    /// service's own default); use [`with_default_threshold`] to
-    /// override.
+    /// Build from a service URL and the deployment's model id.
+    ///
+    /// The default per-label threshold starts at `0.5`, which matches
+    /// the service's own default; use [`with_default_threshold`] to
+    /// override it.
     ///
     /// [`with_default_threshold`]: Self::with_default_threshold
     pub fn new(base_url: impl Into<String>, model_id: impl Into<HipStr<'static>>) -> Result<Self> {
@@ -98,9 +99,10 @@ impl BentoNer {
         Ok(())
     }
 
-    /// Override the per-request default confidence threshold (the
-    /// service applies it when a schema entity has no per-label
-    /// `threshold` of its own).
+    /// Override the default confidence threshold sent on each request.
+    ///
+    /// The service applies it when a schema entity has no per-label
+    /// `threshold` of its own.
     #[must_use]
     pub fn with_default_threshold(mut self, threshold: f32) -> Self {
         self.default_threshold = threshold;

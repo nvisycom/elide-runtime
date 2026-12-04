@@ -2,7 +2,7 @@
 //! component's name, tags and backend kind, and none of its
 //! connection details or credentials.
 
-use elide_runtime_provider::{Backend, Component};
+use elide_runtime_provider::deployment::component::{Backend, Component};
 use hipstr::HipStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -21,9 +21,10 @@ pub struct RegisteredComponent {
     /// The component's name: what a request's selection names it by.
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
-    /// The groupings the deployment tagged it with: what a request's
-    /// selection and the deployment's availability match on besides
-    /// the name.
+    /// The groupings the deployment tagged it with, to select it by.
+    ///
+    /// They are what a request's selection and the deployment's
+    /// availability match on besides the name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(with = "Vec<String>")]
     pub tags: Vec<HipStr<'static>>,

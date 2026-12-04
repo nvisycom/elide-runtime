@@ -48,8 +48,10 @@ pub struct DocumentContext {
     /// rule can act on a document from one country and not another.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub countries: Vec<CountryCode>,
-    /// Free-form request context: document tags, request purpose,
-    /// output audience. See elide's [`ScopeMetadata`].
+    /// Free-form request context: document tags, request purpose, and
+    /// output audience.
+    ///
+    /// See elide's [`ScopeMetadata`].
     #[serde(skip_serializing_if = "ScopeMetadata::is_empty")]
     pub metadata: ScopeMetadata,
 }

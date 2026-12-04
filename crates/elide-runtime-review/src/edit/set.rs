@@ -44,14 +44,16 @@ pub struct EditSet {
     /// Edits to audio entities.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub audio: Vec<Edit<Audio>>,
-    /// Decisions about hidden content: metadata fields and
-    /// collaboration items, by id, whatever their modality.
+    /// Decisions about hidden content, by id, whatever their modality.
+    ///
+    /// Hidden content is metadata fields and collaboration items.
     #[serde(skip_serializing_if = "HiddenContentEdits::is_empty")]
     pub hidden: HiddenContentEdits,
 }
 
 impl EditSet {
-    /// Record an edit.
+    /// Record an edit, filing it under the modality of the entity it
+    /// names.
     ///
     /// Appends rather than replaces: edits feed independent
     /// channels, so retagging an entity and suppressing it are both
@@ -85,7 +87,8 @@ impl EditSet {
         before - bucket.len()
     }
 
-    /// Whether no modality carries an edit.
+    /// Whether no modality carries an edit and no hidden-content
+    /// decision is recorded.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.text.is_empty()
@@ -219,7 +222,8 @@ pub trait EditBucket: RedactableModality + Sized {
     /// This modality's edits, in the order they were recorded.
     fn bucket(set: &EditSet) -> &Vec<Edit<Self>>;
 
-    /// The same list, for recording one.
+    /// This modality's edits as a mutable list, for recording one onto
+    /// it.
     fn bucket_mut(set: &mut EditSet) -> &mut Vec<Edit<Self>>;
 }
 

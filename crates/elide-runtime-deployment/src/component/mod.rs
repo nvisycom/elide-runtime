@@ -15,7 +15,7 @@ mod enrichers;
 mod recognizers;
 
 /// The hosted backends a deployment can name, one module per kind.
-pub mod backend {
+mod backend {
     mod llm;
     mod ner;
     mod ocr;
@@ -59,10 +59,12 @@ use crate::feature::RateLimit;
 #[serde(bound = "B: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "B: JsonSchema")]
 pub struct Component<B> {
-    /// Component name. Surfaces on the per-entity provenance trail
-    /// so audits can attribute detections to a specific configured
-    /// component, and is what a request's allowlist selects by.
-    /// Must be unique across its lineup.
+    /// Component name, unique across its lineup, that audits and
+    /// selections refer to.
+    ///
+    /// It surfaces on the per-entity provenance trail so audits can
+    /// attribute detections to a specific configured component, and
+    /// is what a request's allowlist selects by.
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
     /// Deployment-defined groupings this component belongs to.

@@ -92,9 +92,9 @@ pub struct RequestContext {
 }
 
 impl RequestContext {
-    /// A context supplying nothing.
+    /// A context supplying nothing, the starting point for the builders
+    /// below.
     ///
-    /// The starting point for the builders below;
     /// `#[non_exhaustive]` means a caller constructs one this way
     /// rather than with a struct literal, so a field added later
     /// does not break them.
@@ -117,7 +117,7 @@ impl RequestContext {
         self
     }
 
-    /// The same context, decoding under `codec`.
+    /// The same context, decoding under `codec` rather than the defaults.
     #[must_use]
     pub fn with_codec(mut self, codec: CodecParams) -> Self {
         self.codec = codec;

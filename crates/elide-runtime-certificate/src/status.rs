@@ -1,5 +1,5 @@
-//! A certificate's [`Status`], from the host's [`Approval`] and what
-//! the certificate left visible.
+//! A certificate's [`CertificateStatus`], from the host's
+//! [`CertificateApproval`] and what the certificate left visible.
 
 use elide::certificate::Disclosure;
 use schemars::JsonSchema;
@@ -18,7 +18,7 @@ use crate::DocumentCertificate;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Approval {
+pub enum CertificateApproval {
     /// The host does not track approval for this release.
     #[default]
     Untracked,
@@ -35,12 +35,14 @@ pub enum Approval {
 /// The one status a certificate shows its reader.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Status {
+pub enum CertificateStatus {
     /// The release is final: approved, or nothing in it is left for a
     /// person to check.
     Complete,
-    /// A sign-off is pending, or, with no review, a finding was left
-    /// visible because no rule matched it.
+    /// A person must still look at the release before it is final.
+    ///
+    /// Either a sign-off is pending, or, with no review, a finding was
+    /// left visible because no rule matched it.
     NeedsReview,
     /// A later approved redaction of the same document replaced this
     /// one.
@@ -57,13 +59,15 @@ impl DocumentCertificate {
     /// because no rule matched it needs review, and anything else is
     /// complete.
     #[must_use]
-    pub fn status(&self, approval: Approval) -> Status {
+    pub fn status(&self, approval: CertificateApproval) -> CertificateStatus {
         match approval {
-            Approval::Superseded => Status::Superseded,
-            Approval::Approved => Status::Complete,
-            Approval::Pending => Status::NeedsReview,
-            Approval::Untracked if self.has_unmatched() => Status::NeedsReview,
-            Approval::Untracked => Status::Complete,
+            CertificateApproval::Superseded => CertificateStatus::Superseded,
+            CertificateApproval::Approved => CertificateStatus::Complete,
+            CertificateApproval::Pending => CertificateStatus::NeedsReview,
+            CertificateApproval::Untracked if self.has_unmatched() => {
+                CertificateStatus::NeedsReview
+            }
+            CertificateApproval::Untracked => CertificateStatus::Complete,
         }
     }
 
@@ -85,16 +89,34 @@ mod tests {
     fn the_host_s_word_comes_first() {
         // `every_section` leaves an unmatched finding visible.
         let unmatched = every_section();
-        assert_eq!(unmatched.status(Approval::Superseded), Status::Superseded);
-        assert_eq!(unmatched.status(Approval::Approved), Status::Complete);
-        assert_eq!(unmatched.status(Approval::Pending), Status::NeedsReview);
-        assert_eq!(unmatched.status(Approval::Untracked), Status::NeedsReview);
+        assert_eq!(
+            unmatched.status(CertificateApproval::Superseded),
+            CertificateStatus::Superseded
+        );
+        assert_eq!(
+            unmatched.status(CertificateApproval::Approved),
+            CertificateStatus::Complete
+        );
+        assert_eq!(
+            unmatched.status(CertificateApproval::Pending),
+            CertificateStatus::NeedsReview
+        );
+        assert_eq!(
+            unmatched.status(CertificateApproval::Untracked),
+            CertificateStatus::NeedsReview
+        );
     }
 
     #[test]
     fn with_no_review_only_an_unmatched_finding_needs_one() {
         let clean = certificate(3);
-        assert_eq!(clean.status(Approval::Untracked), Status::Complete);
-        assert_eq!(clean.status(Approval::Pending), Status::NeedsReview);
+        assert_eq!(
+            clean.status(CertificateApproval::Untracked),
+            CertificateStatus::Complete
+        );
+        assert_eq!(
+            clean.status(CertificateApproval::Pending),
+            CertificateStatus::NeedsReview
+        );
     }
 }

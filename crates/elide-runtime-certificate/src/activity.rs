@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::DocumentCertificate;
@@ -65,15 +65,10 @@ pub struct CertificateActivity<A = String> {
 /// whose serde form is a string (`Uploaded` as `"uploaded"`) is the
 /// kind. Name no action `reviewed` or `redacted`: read back, the
 /// runtime's own kinds are tried first.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
-#[serde(from = "Kind<A>")]
-#[schemars(with = "Kind<A>")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[schemars(transform = one_of)]
 pub enum CertificateActivityKind<A = String> {
-    /// An event the host saw, as its history gave it.
-    Host {
-        /// What they did.
-        action: A,
-    },
     /// A reviewer's decisions, at their last one.
     Reviewed {
         /// How many findings they decided on, each counted once
@@ -85,78 +80,47 @@ pub enum CertificateActivityKind<A = String> {
         /// How many findings the redacted file withholds.
         findings: usize,
     },
-}
-
-/// [`CertificateActivityKind`] as it reads: a flat `kind`, the host's action or
-/// one of the runtime's own, the runtime's tried first.
-#[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(untagged)]
-enum Kind<A> {
-    Reviewed {
-        kind: Reviewed,
-        /// How many findings they decided on, each counted once
-        /// however many decisions they made about it.
-        findings: usize,
-    },
-    Redacted {
-        kind: Redacted,
-        /// How many findings the redacted file withholds.
-        findings: usize,
-    },
+    /// An event the host saw, as its history gave it.
+    ///
+    /// Untagged, and last, so its action is the `kind` itself, read
+    /// only when no kind of the runtime's own matched.
+    #[serde(untagged)]
     Host {
-        /// What the host saw them do.
-        kind: A,
+        /// What they did.
+        #[serde(rename = "kind")]
+        action: A,
     },
 }
 
-/// The `kind` of a review.
-#[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-#[schemars(inline)]
-enum Reviewed {
-    Reviewed,
-}
-
-/// The `kind` of the redaction.
-#[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-#[schemars(inline)]
-enum Redacted {
-    Redacted,
-}
-
-impl<A> From<Kind<A>> for CertificateActivityKind<A> {
-    fn from(kind: Kind<A>) -> Self {
-        match kind {
-            Kind::Reviewed { findings, .. } => Self::Reviewed { findings },
-            Kind::Redacted { findings, .. } => Self::Redacted { findings },
-            Kind::Host { kind } => Self::Host { action: kind },
+/// Describe the kinds as `oneOf`, where schemars gives an enum with
+/// an untagged variant `anyOf`.
+///
+/// Code generators read `anyOf` beside an object's own properties as a
+/// loose union, and `oneOf` as the tagged one it is. For exactly one
+/// kind to match whatever the host's action type, the host's `kind`
+/// excludes the runtime's own, as reading one back does: a `String`
+/// action would otherwise match `"redacted"` too. The host's kind is
+/// the last, as serde requires of an untagged variant.
+fn one_of(schema: &mut schemars::Schema) {
+    let Some(mut kinds) = schema.remove("anyOf") else {
+        return;
+    };
+    if let Some((host, tagged)) = kinds
+        .as_array_mut()
+        .and_then(|kinds| kinds.split_last_mut())
+    {
+        let reserved: Vec<serde_json::Value> = tagged
+            .iter()
+            .filter_map(|kind| kind.pointer("/properties/kind/const").cloned())
+            .collect();
+        if let Some(kind) = host
+            .pointer_mut("/properties/kind")
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            kind.insert("not".to_owned(), serde_json::json!({ "enum": reserved }));
         }
     }
-}
-
-impl<'a, A> From<&'a CertificateActivityKind<A>> for Kind<&'a A> {
-    fn from(kind: &'a CertificateActivityKind<A>) -> Self {
-        match kind {
-            CertificateActivityKind::Reviewed { findings } => Self::Reviewed {
-                kind: Reviewed::Reviewed,
-                findings: *findings,
-            },
-            CertificateActivityKind::Redacted { findings } => Self::Redacted {
-                kind: Redacted::Redacted,
-                findings: *findings,
-            },
-            CertificateActivityKind::Host { action } => Self::Host { kind: action },
-        }
-    }
-}
-
-/// Written through `Kind`, borrowing the action, so an action need
-/// not be `Clone` to serialize.
-impl<A: Serialize> Serialize for CertificateActivityKind<A> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        Kind::from(self).serialize(serializer)
-    }
+    schema.insert("oneOf".to_owned(), kinds);
 }
 
 impl DocumentCertificate {
@@ -383,7 +347,11 @@ mod tests {
     fn the_schema_reads_one_flat_kind() {
         let schema = serde_json::to_value(schemars::schema_for!(CertificateActivity<Host>))
             .expect("a schema");
-        let kinds: Vec<&serde_json::Value> = schema["anyOf"]
+        assert!(
+            schema.get("anyOf").is_none(),
+            "exactly one kind matches: {schema}"
+        );
+        let kinds: Vec<&serde_json::Value> = schema["oneOf"]
             .as_array()
             .expect("one shape per kind")
             .iter()
@@ -392,14 +360,31 @@ mod tests {
         assert_eq!(
             kinds,
             [
-                &serde_json::json!({ "description": "The `kind` of a review.", "type": "string", "enum": ["reviewed"] }),
-                &serde_json::json!({ "description": "The `kind` of the redaction.", "type": "string", "enum": ["redacted"] }),
-                &serde_json::json!({ "description": "What the host saw them do.", "$ref": "#/$defs/Host" }),
+                &serde_json::json!({ "type": "string", "const": "reviewed" }),
+                &serde_json::json!({ "type": "string", "const": "redacted" }),
+                &serde_json::json!({
+                    "description": "What they did.",
+                    "$ref": "#/$defs/Host",
+                    "not": { "enum": ["reviewed", "redacted"] },
+                }),
             ],
         );
         assert_eq!(
             schema["$defs"]["Host"]["enum"],
             serde_json::json!(["uploaded", "detected"])
+        );
+
+        // A `String` action excludes them too, or a redaction would
+        // match its kind and the host's.
+        let schema =
+            serde_json::to_value(schemars::schema_for!(CertificateActivity)).expect("a schema");
+        assert_eq!(
+            schema["oneOf"][2]["properties"]["kind"],
+            serde_json::json!({
+                "description": "What they did.",
+                "type": "string",
+                "not": { "enum": ["reviewed", "redacted"] },
+            }),
         );
     }
 }

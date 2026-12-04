@@ -52,7 +52,8 @@ use uuid::Uuid;
 
 use crate::index::HiddenItems;
 
-/// Why a hidden-content item is removed.
+/// Why a hidden-content item is removed: its label, its value, or a
+/// reviewer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Removal {
@@ -130,13 +131,13 @@ impl HiddenContentPlan {
         &self.items
     }
 
-    /// Consume the plan for its items.
+    /// Consume the plan for its items, kept and removed, in part order.
     #[must_use]
     pub fn into_items(self) -> Vec<HiddenItem> {
         self.items
     }
 
-    /// The flagged items this plan removes. Every other flagged item
+    /// The flagged items this plan removes; every other flagged item
     /// is kept.
     ///
     /// The decision alone: turning it into redaction is the

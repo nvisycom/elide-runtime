@@ -6,8 +6,10 @@ use elide_runtime_provider::{CodecParams, DocumentContext, RequestContext};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// What analyze ran under that anonymize runs under again, so the
-/// caller does not pass it twice and cannot pass it differently.
+/// What analyze ran under that anonymize runs under again, unchanged.
+///
+/// The caller does not pass it twice, so it cannot pass it
+/// differently.
 ///
 /// Each would otherwise leave a detection unredacted: entities sit at
 /// offsets into one decode, and a custom label anonymize does not

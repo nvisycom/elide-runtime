@@ -112,29 +112,36 @@ pub enum PciPanRender {
     /// Truncate stored PAN to the first six (BIN) and last four
     /// digits.
     Truncate,
-    /// Truncate stored PAN to the last four digits only (BIN
-    /// dropped). The conservative posture where a hashed copy of
-    /// the same PAN coexists: §3.5.1 requires controls preventing
-    /// the two representations from being correlated back to the
-    /// original, and dropping the BIN shrinks that surface. Not a
-    /// named requirement: §3.5.1.1 governs hashing, not
-    /// truncation.
+    /// Truncate stored PAN to the last four digits only, dropping the
+    /// BIN.
+    ///
+    /// The conservative posture where a hashed copy of the same PAN
+    /// coexists: §3.5.1 requires controls preventing the two
+    /// representations from being correlated back to the original,
+    /// and dropping the BIN shrinks that surface. Not a named
+    /// requirement: §3.5.1.1 governs hashing, not truncation.
     TruncateLastFour,
-    /// Replace stored PAN with an HMAC-SHA-256 digest, keyed by the
-    /// key supplied with each anonymize call. Satisfies §3.5.1.1 (effective
-    /// 2025-03-31), which requires hashes rendering PAN unreadable
-    /// to be keyed cryptographic hashes of the entire PAN.
+    /// Replace stored PAN with an HMAC-SHA-256 digest under the call's
+    /// key.
+    ///
+    /// The key is the one supplied with each anonymize call. Satisfies
+    /// §3.5.1.1 (effective 2025-03-31), which requires hashes rendering
+    /// PAN unreadable to be keyed cryptographic hashes of the entire
+    /// PAN.
     HmacSha256,
-    /// Replace stored PAN with an HMAC-SHA-512 digest, keyed by the
-    /// key supplied with each anonymize call. Same §3.5.1.1 posture as
-    /// [`HmacSha256`](Self::HmacSha256) with a wider digest; PCI
-    /// DSS's "strong cryptography" definition covers the SHA-2
-    /// family.
+    /// Replace stored PAN with an HMAC-SHA-512 digest under the call's
+    /// key.
+    ///
+    /// The key is the one supplied with each anonymize call. Same
+    /// §3.5.1.1 posture as [`HmacSha256`](Self::HmacSha256) with a
+    /// wider digest; PCI DSS's "strong cryptography" definition covers
+    /// the SHA-2 family.
     HmacSha512,
 }
 
 impl PciPanRender {
-    /// Every shipped §3.5.1 render posture.
+    /// Every shipped §3.5.1 render posture, from truncation to the
+    /// widest HMAC digest.
     pub const ALL: &[Self] = &[
         Self::Truncate,
         Self::TruncateLastFour,

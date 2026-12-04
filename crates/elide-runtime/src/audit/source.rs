@@ -30,7 +30,7 @@ pub struct Source {
 }
 
 impl Source {
-    /// The source of `bytes`, with a fresh salt.
+    /// The source of `bytes`, with a fresh salt, for the audit analyze writes.
     ///
     /// # Errors
     ///

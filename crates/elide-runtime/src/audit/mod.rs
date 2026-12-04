@@ -46,8 +46,9 @@ pub use self::replay::Replay;
 pub use self::source::Source;
 pub use self::unhandled::Unhandled;
 
-/// What analyze found in one document, and every review decision
-/// recorded on it since: none, until a review is applied.
+/// What analyze found in one document, and every review decision since.
+///
+/// It holds no decisions until a review is applied.
 #[derive(Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Audit {
@@ -67,9 +68,10 @@ pub struct Audit {
 }
 
 impl Audit {
-    /// A digest of the whole audit: the report with every entity's
-    /// trail, its source, and what it replays, since anonymize acts
-    /// on each.
+    /// A digest of the whole audit, covering everything anonymize acts on.
+    ///
+    /// It spans the report with every entity's trail, the source, and
+    /// what the audit replays, since anonymize acts on each.
     ///
     /// What [`Schema::read`](elide::schema::Schema::read) checks an
     /// audit against. Keep it where the audit's carrier cannot change

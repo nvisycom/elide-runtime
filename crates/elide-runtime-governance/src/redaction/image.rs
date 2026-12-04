@@ -33,14 +33,16 @@ pub enum ImageRedaction {
     /// Gaussian-blur the region.
     Blur {
         /// Standard deviation of the Gaussian kernel, in pixels.
+        ///
         /// Larger is blurrier (and harder to reverse).
         #[serde(default = "default_blur_sigma")]
         sigma: f32,
     },
     /// Mosaic-pixelate the region.
     Pixelate {
-        /// Side length of each mosaic block, in pixels. Larger
-        /// blocks are coarser (and harder to reverse).
+        /// Side length of each mosaic block, in pixels.
+        ///
+        /// Larger blocks are coarser (and harder to reverse).
         #[serde(default = "default_pixelate_block")]
         block_size: u32,
     },

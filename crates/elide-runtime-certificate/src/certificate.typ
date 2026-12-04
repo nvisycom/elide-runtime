@@ -109,10 +109,15 @@
   columns: (1fr, 1.1fr, 1.4fr, 1.2fr),
   column-gutter: 12pt,
   fact("Status", text(weight: "medium", if d.status == "superseded" [
-    #superseded #h(1pt) Superseded by a later approved redaction
+    #superseded #h(1pt) Superseded
   ] else if d.status == "needs_review" [#warning #h(1pt) Needs review] else [#complete #h(1pt) Complete])),
   ..d.facts.map(f => fact(f.label, f.value)),
 )
+// Nothing else on the page says why a release was superseded.
+#if d.status == "superseded" {
+  v(10pt)
+  text(small, fill: muted)[A later approved redaction of this document replaces this one.]
+}
 
 // The files, by digest.
 #v(15pt)

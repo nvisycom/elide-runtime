@@ -64,18 +64,21 @@ pub(super) const EFFECTIVE_DATE: Date = Date::constant(2018, 5, 25);
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GdprArticle9Treatment {
-    /// Erase every match. The default posture when no Article
-    /// 9(2) carve-out applies.
+    /// Erase every match, the default posture when no Article 9(2)
+    /// carve-out applies.
     #[default]
     Erase,
-    /// Pseudonymize every match (identity-preserving surrogate).
-    /// Requires an Article 9(2) lawful-basis carve-out
-    /// established out-of-band.
+    /// Pseudonymize every match with an identity-preserving
+    /// surrogate.
+    ///
+    /// Requires an Article 9(2) lawful-basis carve-out established
+    /// out-of-band.
     Pseudonymize,
 }
 
 impl GdprArticle9Treatment {
-    /// Every shipped treatment.
+    /// Every shipped treatment, so a test or caller can cover each
+    /// posture in turn.
     ///
     /// Exhaustive by construction: adding a variant without adding
     /// it here leaves `_exhaustive` non-exhaustive, so the compiler

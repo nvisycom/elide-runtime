@@ -81,6 +81,9 @@ schemars = { workspace = true, features = [] }
 uuid = { workspace = true, features = [] }
 hipstr = { workspace = true, features = [] }
 
+# Secrets
+zeroize = { workspace = true, features = ["serde"] }
+
 [dev-dependencies]
 # Elide Runtime
 elide-runtime-core = { workspace = true, features = ["testing"] }

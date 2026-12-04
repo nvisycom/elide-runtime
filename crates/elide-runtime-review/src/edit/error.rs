@@ -11,7 +11,8 @@ use elide::modality::Modality;
 use elide::{Error, ErrorKind};
 use uuid::Uuid;
 
-/// Why an [`EditSet`](super::EditSet) cannot be applied.
+/// Why an [`EditSet`](super::EditSet) cannot be applied to a report: a
+/// contradiction, a bad target, or a refusal.
 ///
 /// Both variants name the entity at fault, so a caller answering a
 /// request can point the reviewer at the edit to fix. Who made that
@@ -21,9 +22,11 @@ use uuid::Uuid;
 #[non_exhaustive]
 pub enum EditError {
     /// Two edits answer the same question about one entity
-    /// differently — two labels for one retag, say. Neither can be
-    /// preferred without discarding a decision a reviewer made, so
-    /// the set is rejected instead.
+    /// differently.
+    ///
+    /// Two labels for one retag, say. Neither can be preferred
+    /// without discarding a decision a reviewer made, so the set is
+    /// rejected instead.
     Contradiction {
         /// The entity both edits name.
         entity_id: Uuid,
@@ -35,9 +38,9 @@ pub enum EditError {
         later: &'static str,
     },
     /// An add names a part the report does not hold *for this
-    /// modality* — an unknown path, or a real one holding another
-    /// medium.
+    /// modality*.
     ///
+    /// The path is unknown, or a real one holding another medium.
     /// Rejected rather than skipped for the same reason as an
     /// unknown target: landing drops an add whose part does not
     /// resolve, as another modality or not at all, so the addition
@@ -50,9 +53,9 @@ pub enum EditError {
         /// searched for.
         modality: &'static str,
     },
-    /// An edit names an entity the report does not hold — a stale
-    /// id, or one filed under the wrong modality.
+    /// An edit names an entity the report does not hold.
     ///
+    /// The id is stale, or filed under the wrong modality.
     /// Rejected rather than skipped: applying is silent about a
     /// target it cannot find, so a reviewer would be told their
     /// decision took effect when the document says otherwise.
@@ -64,33 +67,33 @@ pub enum EditError {
         modality: &'static str,
     },
     /// A hidden-content decision names an id that is not a
-    /// hidden-content item on the report: a stale id, or a
-    /// detection rather than a metadata field or collaboration item.
+    /// hidden-content item on the report.
     ///
-    /// Rejected for the same reason as an unknown target: removing
-    /// or keeping it would do nothing, and the reviewer would be
-    /// told it did.
+    /// The id is stale, or names a detection rather than a metadata
+    /// field or collaboration item. Rejected for the same reason as an
+    /// unknown target: removing or keeping it would do nothing, and
+    /// the reviewer would be told it did.
     NotHiddenContent {
         /// The id the decision names.
         entity_id: Uuid,
     },
-    /// An add, retag, or suppress names a hidden-content item, which
-    /// is decided through the set's `hidden` decisions alone.
+    /// An add, retag, or suppress names a hidden-content item.
     ///
-    /// Rejected rather than applied beside them: suppressing an item
-    /// while also removing it answers what happens to it twice.
+    /// Such an item is decided through the set's `hidden` decisions
+    /// alone. Rejected rather than applied beside them: suppressing an
+    /// item while also removing it answers what happens to it twice.
     HiddenContentItem {
         /// The item's id.
         entity_id: Uuid,
         /// The modality bucket the edit was filed under.
         modality: &'static str,
     },
-    /// elide refused the review the edits make: no actor named, a
-    /// report changed since the edits were made against it, or a
-    /// review policy declining an edit.
+    /// elide refused the review the edits make, so none of them is
+    /// applied.
     ///
-    /// Nothing is applied: elide checks every edit before it records
-    /// any.
+    /// The cause is no actor named, a report changed since the edits
+    /// were made against it, or a review policy declining an edit.
+    /// elide checks every edit before it records any.
     Refused {
         /// What kind of failure elide reported.
         kind: ErrorKind,

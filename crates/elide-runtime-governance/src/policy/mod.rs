@@ -1,6 +1,7 @@
-//! Authored vocabulary for redaction governance: policies, the
-//! rules inside them, the predicates that gate those rules, and
-//! the operator specs the rules dispatch to.
+//! Authored vocabulary for redaction governance: policies and their rules.
+//!
+//! Beside the policies and the rules inside them are the predicates
+//! that gate those rules and the operator specs the rules dispatch to.
 
 mod origin;
 mod predicate;
@@ -20,16 +21,19 @@ pub use self::rule::{LabelEntry, PolicyRule, RuleDispatch};
 pub use self::scope::LabelScope;
 use crate::redaction::ModalityRedactions;
 
-/// A named governance policy.
+/// A named governance policy: what it detects and how it redacts each
+/// entity.
 ///
 /// Identity is the UUID; `name` is display-only.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Policy {
-    /// Stable identifier. UUIDv7 recommended (time-ordered);
-    /// customer-supplied so re-submissions carry the same id.
+    /// Stable identifier, customer-supplied so re-submissions carry the
+    /// same id.
+    ///
+    /// UUIDv7 (time-ordered) is recommended.
     pub id: Uuid,
-    /// Human-readable name. Display-only. Does not key anything.
+    /// Human-readable name, for display only; it does not key anything.
     ///
     /// Names the policy in a redaction event's [`Attribution`]
     /// when a rule that fired carried no [`Attribution::Cited`]
@@ -68,21 +72,26 @@ pub struct Policy {
     /// [`fallback`]: Self::fallback
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scopes: Vec<LabelScope>,
-    /// Ordered rules. First match wins within this policy.
+    /// Ordered rules, where the first match wins within this policy.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<PolicyRule>,
-    /// Per-policy catch-all, applied to any detected entity in
-    /// the policy's vocabulary that no rule claimed. Fires when no
-    /// rule in this policy matched. Presence halts the chain; absence falls through
-    /// to the next policy. [`Option`] enforces "at most one
-    /// fallback per policy" at the type level.
+    /// Per-policy catch-all, applied to any detected entity no rule
+    /// claimed.
+    ///
+    /// It covers the policy's vocabulary and fires when no rule in this
+    /// policy matched. Presence halts the chain; absence falls through
+    /// to the next policy. [`Option`] enforces "at most one fallback
+    /// per policy" at the type level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fallback: Option<ModalityRedactions>,
 }
 
 impl Policy {
-    /// A policy named `name` with identity `id`, and no description,
-    /// template, scopes, rules, or fallback yet.
+    /// A policy named `name` with identity `id`, and nothing else set
+    /// yet.
+    ///
+    /// It starts with no description, template, scopes, rules, or
+    /// fallback.
     ///
     /// The id is required: it is the policy's identity, chosen by its
     /// author and kept across edits, so a certificate can say which
@@ -109,7 +118,8 @@ impl Policy {
         }
     }
 
-    /// The policy with `description`.
+    /// The policy with `description`, a reviewer-facing note on what it
+    /// is for.
     #[must_use]
     pub fn with_description(mut self, description: impl Into<HipStr<'static>>) -> Self {
         self.description = Some(description.into());

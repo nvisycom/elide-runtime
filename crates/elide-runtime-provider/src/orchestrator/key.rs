@@ -28,6 +28,7 @@ use std::sync::Arc;
 use elide::redaction::operators::{KeyProvider, StaticKey};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
 
 /// Which key provider the `HmacHash` and `Encrypt` operators
 /// resolve through for one anonymize call.
@@ -55,18 +56,22 @@ pub enum KeyConfig {
     /// The common case, and elide's own [`StaticKey`]. Per-label
     /// keys would be a variant of their own.
     Static {
-        /// The key. AES-256 requires exactly 32 bytes; HMAC accepts
-        /// any length.
-        key: Vec<u8>,
+        /// The key: exactly 32 bytes for AES-256, any length for HMAC.
+        ///
+        /// Wiped when the config drops, as elide's [`StaticKey`]
+        /// wipes its own copy.
+        #[schemars(with = "Vec<u8>")]
+        key: Zeroizing<Vec<u8>>,
     },
 }
 
 impl KeyConfig {
-    /// Build the provider this config names.
+    /// Build the key provider this config names, which `HmacHash` and
+    /// `Encrypt` resolve through.
     #[must_use]
     pub fn build(&self) -> Arc<dyn KeyProvider> {
         match self {
-            Self::Static { key } => Arc::new(StaticKey::new(key.clone())),
+            Self::Static { key } => Arc::new(StaticKey::new(key.to_vec())),
         }
     }
 }

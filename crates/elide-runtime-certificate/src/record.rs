@@ -13,8 +13,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
-/// What one anonymize withheld from a document, the files it read
-/// and wrote, and the policies it ran under.
+/// What one anonymize withheld from a document, and what it ran over.
+///
+/// It records the files anonymize read and wrote, and the policies it
+/// ran under.
 ///
 /// Issued by the engine's anonymize, to be handed to whoever
 /// receives the redacted file: a court, a records requester, a
@@ -36,20 +38,22 @@ pub struct DocumentCertificate {
     /// Every policy anonymize ran under, in the order it was given
     /// them.
     pub policies: Vec<PolicyRecord>,
-    /// What the caller asserted about the document when it was
-    /// analyzed: its languages, jurisdictions, and the request's
-    /// purpose, audience, and tags.
+    /// What the caller asserted about the document when it was analyzed.
+    ///
+    /// It holds the document's languages and jurisdictions, and the
+    /// request's purpose, audience, and tags.
     pub context: DocumentContext,
-    /// Who ran the redaction, as the caller named them when they
-    /// asked for it: an account id, which the PDF's letterhead can
-    /// print as a display name.
+    /// Who ran the redaction, as the caller named them when they asked.
+    ///
+    /// It is an account id, which the PDF's letterhead can print as a
+    /// display name.
     pub redacted_by: String,
     /// When the certificate was issued: when anonymize finished.
     #[schemars(with = "String")]
     pub issued_at: Timestamp,
-    /// What was withheld and left visible, and why: elide's
-    /// certificate, naming the applied report it was read from by id
-    /// and digest.
+    /// What was withheld and left visible, and why: elide's certificate.
+    ///
+    /// It names the applied report it was read from by id and digest.
     pub redaction: elide::certificate::Certificate,
 }
 
@@ -67,9 +71,10 @@ impl DocumentCertificate {
         )
     }
 
-    /// How many findings the redacted file leaves visible, by label,
-    /// whatever the reason: those no rule matched, those a reviewer
-    /// suppressed, and those a policy kept.
+    /// How many findings the redacted file leaves visible, by label.
+    ///
+    /// Counted whatever the reason: those no rule matched, those a
+    /// reviewer suppressed, and those a policy kept.
     ///
     /// Per label, the sum of the rows the PDF's visible table shows
     /// for it.
@@ -104,9 +109,10 @@ pub struct DocumentRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
     pub content_type: Option<HipStr<'static>>,
-    /// The digest of the file anonymize read, sealed with a salt
-    /// the issuer keeps: SHA-256 of the salt's 32 bytes followed by
-    /// the file.
+    /// The digest of the file anonymize read, sealed with a salt.
+    ///
+    /// The issuer keeps the salt; the digest is SHA-256 of the salt's
+    /// 32 bytes followed by the file.
     ///
     /// Not the plain digest: the recipient knows all of the file
     /// but the values withheld, and could confirm a guess at one
@@ -133,14 +139,15 @@ pub struct PolicyRecord {
     /// The shipped template it was built from, when it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<TemplateOrigin>,
-    /// The digest of the policy as it ran: SHA-256 over its JSON
-    /// form, with every object's keys sorted, so the same policy
-    /// always digests the same.
+    /// The digest of the policy as it ran, which says which version ran.
+    ///
+    /// It is SHA-256 over the policy's JSON form, with every object's
+    /// keys sorted, so the same policy always digests the same.
     pub digest: Sha256,
 }
 
 impl PolicyRecord {
-    /// The record of `policy`, as it is now.
+    /// The record of `policy` as it is now, to name it on a certificate.
     ///
     /// # Panics
     ///

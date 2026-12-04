@@ -1,10 +1,11 @@
-//! A document's [`Activity`]: the host's events, each reviewer's
+//! A document's [`CertificateActivity`]: the host's events, each reviewer's
 //! decisions, and the redaction, as one timeline.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -31,7 +32,7 @@ pub struct HistoryEvent<A = String> {
 }
 
 impl<A> HistoryEvent<A> {
-    /// `by` did `action` at `at`.
+    /// One host event: `by` did `action` at `at`, ready for the activity.
     pub fn new(at: Timestamp, by: impl Into<String>, action: A) -> Self {
         Self {
             at,
@@ -44,8 +45,14 @@ impl<A> HistoryEvent<A> {
 /// One entry in a document's activity: who did what, and when.
 ///
 /// `A` is the host's action type, as its [`HistoryEvent`]s give it.
+/// It reads flat, its [kind](CertificateActivityKind) beside who and when:
+/// `{ "at", "by", "kind": "reviewed", "findings": 2 }`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct Activity<A = String> {
+#[serde(bound(
+    serialize = "A: Clone + Serialize",
+    deserialize = "A: DeserializeOwned"
+))]
+pub struct CertificateActivity<A = String> {
     /// When it happened.
     #[schemars(with = "String")]
     pub at: Timestamp,
@@ -53,13 +60,26 @@ pub struct Activity<A = String> {
     pub by: String,
     /// What they did.
     #[serde(flatten)]
-    pub kind: ActivityKind<A>,
+    pub kind: CertificateActivityKind<A>,
 }
 
-/// What happened in one [`Activity`].
+/// What happened in one [`CertificateActivity`].
+///
+/// One `kind` names it, whoever's it is: `reviewed` and `redacted`
+/// with their `findings`, or the host's action itself. An action
+/// whose serde form is a string (`Uploaded` as `"uploaded"`) is the
+/// kind. Name no action `reviewed` or `redacted`: read back, the
+/// runtime's own kinds are tried first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum ActivityKind<A = String> {
+#[serde(
+    from = "Kind<A>",
+    into = "Kind<A>",
+    bound(
+        serialize = "A: Clone + Serialize",
+        deserialize = "A: DeserializeOwned"
+    )
+)]
+pub enum CertificateActivityKind<A = String> {
     /// An event the host saw, as its history gave it.
     Host {
         /// What they did.
@@ -78,23 +98,89 @@ pub enum ActivityKind<A = String> {
     },
 }
 
+/// [`CertificateActivityKind`] as it reads: a flat `kind`, the host's action or
+/// one of the runtime's own, the runtime's tried first.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+enum Kind<A> {
+    Reviewed {
+        kind: Reviewed,
+        /// How many findings they decided on, each counted once
+        /// however many decisions they made about it.
+        findings: usize,
+    },
+    Redacted {
+        kind: Redacted,
+        /// How many findings the redacted file withholds.
+        findings: usize,
+    },
+    Host {
+        /// What the host saw them do.
+        kind: A,
+    },
+}
+
+/// The `kind` of a review.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(inline)]
+enum Reviewed {
+    Reviewed,
+}
+
+/// The `kind` of the redaction.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(inline)]
+enum Redacted {
+    Redacted,
+}
+
+impl<A> From<Kind<A>> for CertificateActivityKind<A> {
+    fn from(kind: Kind<A>) -> Self {
+        match kind {
+            Kind::Reviewed { findings, .. } => Self::Reviewed { findings },
+            Kind::Redacted { findings, .. } => Self::Redacted { findings },
+            Kind::Host { kind } => Self::Host { action: kind },
+        }
+    }
+}
+
+impl<A> From<CertificateActivityKind<A>> for Kind<A> {
+    fn from(kind: CertificateActivityKind<A>) -> Self {
+        match kind {
+            CertificateActivityKind::Reviewed { findings } => Self::Reviewed {
+                kind: Reviewed::Reviewed,
+                findings,
+            },
+            CertificateActivityKind::Redacted { findings } => Self::Redacted {
+                kind: Redacted::Redacted,
+                findings,
+            },
+            CertificateActivityKind::Host { action } => Self::Host { kind: action },
+        }
+    }
+}
+
 impl DocumentCertificate {
-    /// The document's activity: `history`, the host's own events,
-    /// then one entry per reviewer and one for the redaction, in the
-    /// order they happened.
+    /// The document's activity, from the host's events to the redaction.
+    ///
+    /// `history` gives the host's own events; the certificate adds one
+    /// entry per reviewer and one for the redaction, all in the order
+    /// they happened.
     ///
     /// A reviewer's entry sits at their last decision. The
     /// redaction's sits when elide recorded it, or when the
     /// certificate was issued if nothing was redacted. Entries at the
     /// same time keep that order.
     #[must_use]
-    pub fn activity<A: Clone>(&self, history: &[HistoryEvent<A>]) -> Vec<Activity<A>> {
-        let mut activity: Vec<Activity<A>> = history
+    pub fn activity<A: Clone>(&self, history: &[HistoryEvent<A>]) -> Vec<CertificateActivity<A>> {
+        let mut activity: Vec<CertificateActivity<A>> = history
             .iter()
-            .map(|event| Activity {
+            .map(|event| CertificateActivity {
                 at: event.at,
                 by: event.by.clone(),
-                kind: ActivityKind::Host {
+                kind: CertificateActivityKind::Host {
                     action: event.action.clone(),
                 },
             })
@@ -111,19 +197,19 @@ impl DocumentCertificate {
         activity.extend(
             reviewers
                 .into_iter()
-                .map(|(by, (findings, last))| Activity {
+                .map(|(by, (findings, last))| CertificateActivity {
                     at: last,
                     by: by.to_owned(),
-                    kind: ActivityKind::Reviewed {
+                    kind: CertificateActivityKind::Reviewed {
                         findings: findings.len(),
                     },
                 }),
         );
 
-        activity.push(Activity {
+        activity.push(CertificateActivity {
             at: self.redaction.redacted_at.unwrap_or(self.issued_at),
             by: self.redacted_by.clone(),
-            kind: ActivityKind::Redacted {
+            kind: CertificateActivityKind::Redacted {
                 findings: self.redaction.withheld.len(),
             },
         });
@@ -138,7 +224,7 @@ mod tests {
     use crate::fixture::{certificate, every_section};
 
     /// How a host might name its own events.
-    #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
     #[serde(rename_all = "snake_case")]
     enum Host {
         Uploaded,
@@ -161,7 +247,7 @@ mod tests {
         ];
         let activity = every_section().activity(&history);
 
-        let entries: Vec<(&str, &ActivityKind<Host>)> = activity
+        let entries: Vec<(&str, &CertificateActivityKind<Host>)> = activity
             .iter()
             .map(|entry| (entry.by.as_str(), &entry.kind))
             .collect();
@@ -170,21 +256,27 @@ mod tests {
             [
                 (
                     "ada@example.com",
-                    &ActivityKind::Host {
+                    &CertificateActivityKind::Host {
                         action: Host::Uploaded
                     }
                 ),
                 (
                     "nvisy",
-                    &ActivityKind::Host {
+                    &CertificateActivityKind::Host {
                         action: Host::Detected
                     }
                 ),
-                ("ada@example.com", &ActivityKind::Reviewed { findings: 2 }),
-                ("grace@example.com", &ActivityKind::Reviewed { findings: 1 }),
+                (
+                    "ada@example.com",
+                    &CertificateActivityKind::Reviewed { findings: 2 }
+                ),
+                (
+                    "grace@example.com",
+                    &CertificateActivityKind::Reviewed { findings: 1 }
+                ),
                 (
                     "redactor@example.com",
-                    &ActivityKind::Redacted { findings: 3 }
+                    &CertificateActivityKind::Redacted { findings: 3 }
                 ),
             ],
             "the host's events, each reviewer once by the findings they \
@@ -209,28 +301,78 @@ mod tests {
         let activity = certificate.activity::<String>(&[]);
         assert_eq!(
             activity,
-            [Activity {
+            [CertificateActivity {
                 at: certificate.issued_at,
                 by: "redactor@example.com".to_owned(),
-                kind: ActivityKind::Redacted { findings: 0 },
+                kind: CertificateActivityKind::Redacted { findings: 0 },
             }],
         );
     }
 
     #[test]
-    fn an_entry_reads_flat_with_its_kind() {
+    fn every_entry_reads_flat_with_one_kind() {
         let history = [HistoryEvent::new(
             at("2026-11-30T16:20:00Z"),
             "ada@example.com",
             Host::Uploaded,
         )];
-        let json = serde_json::to_value(certificate(1).activity(&history)).expect("serializes");
+        let activity = every_section().activity(&history);
+        let json = serde_json::to_value(&activity).expect("serializes");
         assert_eq!(
             json,
             serde_json::json!([
-                { "at": "2026-11-30T16:20:00Z", "by": "ada@example.com", "kind": "host", "action": "uploaded" },
-                { "at": "2026-12-01T10:56:00Z", "by": "redactor@example.com", "kind": "redacted", "findings": 1 },
+                { "at": "2026-11-30T16:20:00Z", "by": "ada@example.com", "kind": "uploaded" },
+                { "at": "2026-12-01T09:05:00Z", "by": "ada@example.com", "kind": "reviewed", "findings": 2 },
+                { "at": "2026-12-01T09:30:00Z", "by": "grace@example.com", "kind": "reviewed", "findings": 1 },
+                { "at": "2026-12-01T10:40:00Z", "by": "redactor@example.com", "kind": "redacted", "findings": 3 },
             ]),
+            "a host's action is the kind, beside the runtime's own",
+        );
+
+        let back: Vec<CertificateActivity<Host>> =
+            serde_json::from_value(json).expect("reads back");
+        assert_eq!(back, activity);
+    }
+
+    #[test]
+    fn the_schemas_are_named_after_the_certificate() {
+        use schemars::JsonSchema;
+
+        use crate::{CertificateApproval, CertificateStatus};
+
+        assert_eq!(CertificateStatus::schema_name(), "CertificateStatus");
+        assert_eq!(CertificateApproval::schema_name(), "CertificateApproval");
+        assert_eq!(
+            CertificateActivity::<Host>::schema_name(),
+            "CertificateActivity"
+        );
+        assert_eq!(
+            CertificateActivityKind::<Host>::schema_name(),
+            "CertificateActivityKind"
+        );
+    }
+
+    #[test]
+    fn the_schema_reads_one_flat_kind() {
+        let schema = serde_json::to_value(schemars::schema_for!(CertificateActivity<Host>))
+            .expect("a schema");
+        let kinds: Vec<&serde_json::Value> = schema["anyOf"]
+            .as_array()
+            .expect("one shape per kind")
+            .iter()
+            .map(|shape| &shape["properties"]["kind"])
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                &serde_json::json!({ "description": "The `kind` of a review.", "type": "string", "enum": ["reviewed"] }),
+                &serde_json::json!({ "description": "The `kind` of the redaction.", "type": "string", "enum": ["redacted"] }),
+                &serde_json::json!({ "description": "What the host saw them do.", "$ref": "#/$defs/Host" }),
+            ],
+        );
+        assert_eq!(
+            schema["$defs"]["Host"]["enum"],
+            serde_json::json!(["uploaded", "detected"])
         );
     }
 }

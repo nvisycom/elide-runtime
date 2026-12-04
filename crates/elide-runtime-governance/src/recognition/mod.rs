@@ -30,7 +30,8 @@ pub use self::matcher::{CustomMatcher, MatchOn};
 /// starts.
 pub const MAX_MATCHERS: usize = 64;
 
-/// Cap on terms in one matcher's list.
+/// Cap on the terms in one matcher's list, bounding what one matcher
+/// can cost.
 pub const MAX_TERMS: usize = 4096;
 
 /// Labels a request introduces, and how to detect them.

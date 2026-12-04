@@ -13,6 +13,7 @@ use elide_core::audit::recognition::ModelId;
 use elide_core::backend::Backend;
 use elide_core::primitive::LanguageTag;
 use elide_ner::backend::{NerRequest, NerResponse};
+use zeroize::Zeroizing;
 
 use self::request::WireRequest;
 use self::response::WireResponse;
@@ -55,7 +56,7 @@ const DEFAULT_THRESHOLD: f32 = 0.5;
 pub struct PioneerNer {
     http: reqwest::Client,
     base_url: String,
-    api_key: String,
+    api_key: Zeroizing<String>,
     threshold: f32,
     zero_retention: bool,
 }
@@ -86,7 +87,7 @@ impl PioneerNer {
         Self::with_base_url(api_key, DEFAULT_BASE_URL)
     }
 
-    /// Build against a specific API root.
+    /// Build from an API key, against a specific API root.
     ///
     /// The `gliner2` Python client still defaults to `api.fastino.ai`,
     /// whose certificate has expired; the live endpoint is
@@ -102,13 +103,15 @@ impl PioneerNer {
                 .build()
                 .map_err(PioneerError::from)?,
             base_url: base_url.into().trim_end_matches('/').to_owned(),
-            api_key: api_key.into(),
+            api_key: Zeroizing::new(api_key.into()),
             threshold: DEFAULT_THRESHOLD,
             zero_retention: false,
         })
     }
 
-    /// Set the per-label confidence cutoff. Defaults to `0.5`.
+    /// Set the per-label confidence cutoff sent to Pioneer on each request.
+    ///
+    /// Defaults to `0.5`.
     #[must_use]
     pub fn with_threshold(mut self, threshold: f32) -> Self {
         self.threshold = threshold;
@@ -160,7 +163,7 @@ impl Backend for PioneerNer {
         let response = self
             .http
             .post(format!("{}/{ROUTE}", self.base_url))
-            .header("X-API-Key", &self.api_key)
+            .header("X-API-Key", self.api_key.as_str())
             .json(&body)
             .send()
             .await

@@ -55,7 +55,8 @@ impl Default for HiddenContentEdits {
 }
 
 impl HiddenContentEdits {
-    /// Whether no decision is recorded.
+    /// Whether no decision is recorded, neither an item choice nor a
+    /// remove-all.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         match self {
@@ -99,14 +100,16 @@ pub struct HiddenChoices {
 }
 
 impl HiddenChoices {
-    /// Also remove the item `choice` names.
+    /// Also remove the item `choice` names, which would otherwise be
+    /// kept.
     #[must_use]
     pub fn remove(mut self, choice: HiddenChoice) -> Self {
         self.remove.push(choice);
         self
     }
 
-    /// Also keep the item `choice` names.
+    /// Also keep the item `choice` names, which would otherwise be
+    /// removed.
     #[must_use]
     pub fn keep(mut self, choice: HiddenChoice) -> Self {
         self.keep.push(choice);
@@ -120,9 +123,11 @@ impl HiddenChoices {
 pub struct HiddenChoice {
     /// The item's entity id, as analyze reported it.
     pub id: Uuid,
-    /// Why the reviewer decided so, when they said. The
-    /// certificate shows it as written, to whoever the redacted document is
-    /// handed: it should say why, never quote what was withheld.
+    /// Why the reviewer decided so, when they said, shown on the
+    /// certificate as written.
+    ///
+    /// The certificate goes to whoever the redacted document is
+    /// handed, so this should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
@@ -134,7 +139,8 @@ impl HiddenChoice {
         Self { id, reason: None }
     }
 
-    /// Give the reason for the decision.
+    /// Give the reason for the decision, which the certificate shows
+    /// as written.
     #[must_use]
     pub fn because(mut self, reason: impl Into<String>) -> Self {
         self.reason = Some(reason.into());
@@ -146,15 +152,18 @@ impl HiddenChoice {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RemoveAll {
-    /// Why the reviewer decided so, when they said. The
-    /// certificate shows it as written, to whoever the redacted document is
-    /// handed: it should say why, never quote what was withheld.
+    /// Why the reviewer decided so, when they said, shown on the
+    /// certificate as written.
+    ///
+    /// The certificate goes to whoever the redacted document is
+    /// handed, so this should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
 
 impl RemoveAll {
-    /// Remove every item, giving `reason`.
+    /// Remove every hidden-content item, giving `reason` for the
+    /// certificate to show.
     #[must_use]
     pub fn because(reason: impl Into<String>) -> Self {
         Self {

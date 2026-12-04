@@ -35,9 +35,10 @@ use crate::component::Backend;
 // deployment believing it asked for something it did not.
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum NerBackend {
-    /// BentoML-hosted NER service. Engine wires the shared
-    /// `elide-bentoml` client; per-recognizer URL + model come
-    /// from this variant.
+    /// A BentoML-hosted NER service, through the shared `elide-bentoml` client.
+    ///
+    /// The engine wires that client; each recognizer's URL and model
+    /// come from this variant.
     Bento {
         /// Base URL of the BentoML service.
         base_url: String,
@@ -61,8 +62,12 @@ pub enum NerBackend {
         /// wherever that lands. Serializing a config therefore
         /// yields one that cannot be loaded as-is, which is the
         /// intended trade: a secret is supplied, not round-tripped.
+        ///
+        /// Wiped when the config drops. The backend built from it
+        /// keeps its own copy.
         #[serde(skip_serializing)]
-        api_key: String,
+        #[schemars(with = "String")]
+        api_key: zeroize::Zeroizing<String>,
         /// Override Pioneer's hosted endpoint.
         ///
         /// Absent uses the service's own default, which is what a
@@ -96,7 +101,7 @@ pub enum NerBackend {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         zero_retention: bool,
     },
-    /// No-op backend; emits no entities. Test-only.
+    /// A no-op backend that emits no entities, for tests only.
     #[cfg(feature = "mocks")]
     #[cfg_attr(docsrs, doc(cfg(feature = "mocks")))]
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]

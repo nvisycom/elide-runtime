@@ -73,14 +73,16 @@ pub use self::pci::{PciDssPart, PciPanRender};
 /// [`version`]: Self::version
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Template {
-    /// Machine key: snake_case, ASCII, kebab-safe. Stable
-    /// across version bumps; audits and registries key on this.
+    /// Machine key: snake_case, ASCII, kebab-safe, and stable across
+    /// version bumps.
+    ///
+    /// Audits and registries key on this.
     #[schemars(with = "String")]
     pub id: HipStr<'static>,
     /// Short human-readable display string.
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
-    /// Semver version. See [`semver::Version`] for parse /
+    /// Semver version; [`semver::Version`] gives its parse and
     /// comparison semantics.
     #[schemars(with = "String")]
     pub version: Version,
@@ -88,15 +90,16 @@ pub struct Template {
     /// effective.
     #[schemars(with = "String")]
     pub effective_date: Date,
-    /// Optional longer prose for reviewers. `None` when the
-    /// short `name` says enough.
+    /// Optional longer prose for reviewers, `None` when the short
+    /// `name` says enough.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
     pub description: Option<HipStr<'static>>,
-    /// The [`Policy`] this template encodes. Carries
-    /// its own [`LabelScope`]s inline. A caller composing
-    /// several regulatory postures in one request submits
-    /// multiple templates and unions their policies into the
+    /// The [`Policy`] this template encodes, carrying its own
+    /// [`LabelScope`]s inline.
+    ///
+    /// A caller composing several regulatory postures in one request
+    /// submits multiple templates and unions their policies into the
     /// engine's `&[Policy]` slice.
     ///
     /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope

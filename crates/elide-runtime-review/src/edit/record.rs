@@ -41,7 +41,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// One change to an analyzed document.
+/// One change to an analyzed document: an add, a retag, or a suppress.
 ///
 /// `Add` carries no id because the entity does not exist yet; the
 /// engine mints one when the edit is applied, so a client cannot
@@ -61,7 +61,7 @@ pub enum Edit<M: RedactableModality> {
     Suppress(Suppress),
 }
 
-/// A detection recognition missed.
+/// A detection recognition missed, which a reviewer adds to the report.
 ///
 /// Recorded on the report with human provenance, so it is never
 /// mistaken for an automatic hit, then redacted under the policy set
@@ -104,10 +104,11 @@ pub struct Add<M: RedactableModality> {
     /// [`Marked`]: elide::modality::text::Marked
     /// [`is_empty`]: elide::modality::text::TextLocation::is_empty
     pub location: M::Location,
-    /// The part this belongs to, as its path within the document:
-    /// empty for the document's own content, `["word/media/image1.png"]`
-    /// for media it embeds. Empty is the common case, and is left out
-    /// of the wire form.
+    /// The part this belongs to, as its path within the document;
+    /// empty for its own content.
+    ///
+    /// `["word/media/image1.png"]` names media it embeds. Empty is the
+    /// common case, and is left out of the wire form.
     ///
     /// Nested media needs this: the report holds an embedded image
     /// as its own part, and an addition to one has nowhere to go
@@ -116,18 +117,21 @@ pub struct Add<M: RedactableModality> {
     /// raw range.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub part: Vec<String>,
-    /// Why the reviewer made this edit, when they said. The
-    /// certificate shows it as written, to whoever the redacted document is
-    /// handed: it should say why, never quote what was withheld.
+    /// Why the reviewer made this edit, when they said, shown on the
+    /// certificate as written.
+    ///
+    /// The certificate goes to whoever the redacted document is
+    /// handed, so this should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
 
-/// Correct what an existing detection *is* or *covers*, then redact
-/// it under the policy set as corrected.
+/// Correct what an existing detection *is* or *covers*, then redact it
+/// as corrected.
 ///
-/// A reviewer fixing recognition's mistake rather than overriding
-/// its consequence. Retagging into a label the policy does not cover
+/// The policy set decides that redaction, as for any entity: the
+/// reviewer fixes recognition's mistake rather than overriding its
+/// consequence. Retagging into a label the policy does not cover
 /// leaves the entity alone, exactly as if it had been detected that
 /// way — which is why it is auditable rather than a mutable field.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -145,9 +149,11 @@ pub struct Retag<M: RedactableModality> {
     /// ran past it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<M::Location>,
-    /// Why the reviewer made this edit, when they said. The
-    /// certificate shows it as written, to whoever the redacted document is
-    /// handed: it should say why, never quote what was withheld.
+    /// Why the reviewer made this edit, when they said, shown on the
+    /// certificate as written.
+    ///
+    /// The certificate goes to whoever the redacted document is
+    /// handed, so this should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
@@ -162,9 +168,11 @@ pub struct Retag<M: RedactableModality> {
 pub struct Suppress {
     /// The entity to leave alone.
     pub id: Uuid,
-    /// Why the reviewer made this edit, when they said. The
-    /// certificate shows it as written, to whoever the redacted document is
-    /// handed: it should say why, never quote what was withheld.
+    /// Why the reviewer made this edit, when they said, shown on the
+    /// certificate as written.
+    ///
+    /// The certificate goes to whoever the redacted document is
+    /// handed, so this should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
@@ -183,7 +191,8 @@ impl<M: RedactableModality> Edit<M> {
         }
     }
 
-    /// The wire name of this edit's operation.
+    /// The wire name of this edit's operation: `add`, `retag`, or
+    /// `suppress`.
     #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
@@ -206,7 +215,8 @@ impl<M: RedactableModality> Edit<M> {
         }
     }
 
-    /// Why the reviewer made this edit.
+    /// Why the reviewer made this edit, or `None` when they did not
+    /// say.
     #[must_use]
     pub fn reason(&self) -> Option<&str> {
         match self {

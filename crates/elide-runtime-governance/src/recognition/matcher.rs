@@ -47,11 +47,12 @@ pub struct CustomMatcher {
     /// The label this detects, which the request must declare in
     /// [`custom`](super::Recognition::custom).
     pub label: LabelRef,
-    /// Human-readable name, recorded in the audit as the
-    /// recognizer that found the entity, so a trail distinguishes
-    /// a caller's matcher from a shipped pattern.
+    /// Human-readable name, which the audit records as the entity's
+    /// recognizer.
+    ///
+    /// A trail can then tell a caller's matcher from a shipped pattern.
     pub name: String,
-    /// Score stamped on every match. Defaults to `0.6`.
+    /// Score stamped on every match, defaulting to `0.6`.
     ///
     /// Reconciliation keeps the higher-confidence entity when two
     /// detections overlap, so this is what decides whether a
@@ -59,15 +60,18 @@ pub struct CustomMatcher {
     #[serde(default = "default_confidence")]
     #[schemars(with = "f32")]
     pub confidence: Confidence,
-    /// What to match on, tagged by `kind`:
-    /// `{ "kind": "pattern", "pattern": "..." }` or
+    /// What to match on: a pattern or a list of terms, tagged by
+    /// `kind`.
+    ///
+    /// The wire form is `{ "kind": "pattern", "pattern": "..." }` or
     /// `{ "kind": "terms", "terms": [...] }`. Nested rather than
-    /// flattened into the matcher, so a matcher rejects a field it
-    /// does not know.
+    /// flattened into the matcher, so a matcher rejects a field it does
+    /// not know.
     pub match_on: MatchOn,
 }
 
-/// What a [`CustomMatcher`] scans for.
+/// What a [`CustomMatcher`] scans for: a regular expression or a list
+/// of terms.
 ///
 /// An enum rather than two optional fields, so "neither supplied"
 /// cannot be expressed: a matcher that matches nothing would be

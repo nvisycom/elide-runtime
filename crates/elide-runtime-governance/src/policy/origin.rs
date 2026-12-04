@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
-/// The template a [`Policy`] was built from.
+/// The shipped template a [`Policy`] was built from, by id and version.
 ///
 /// Records **provenance, not fidelity**. Templates are plain data
 /// and callers are expected to mutate the returned policy before
@@ -26,19 +26,27 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TemplateOrigin {
-    /// The template's machine key: `"hipaa_deid_safe_harbor"`,
-    /// `"pci_dss_pan_hmac_sha256"`. Stable across version bumps.
+    /// The template's machine key, which stays stable across version
+    /// bumps.
+    ///
+    /// For example `"hipaa_deid_safe_harbor"` or
+    /// `"pci_dss_pan_hmac_sha256"`.
     #[schemars(with = "String")]
     pub id: HipStr<'static>,
-    /// The template's own semver version, distinct from the
-    /// crate's release version. A shipped template bumps this when
-    /// its labelset or operator dispatch changes.
+    /// The template's own semver version, distinct from the crate's
+    /// release version.
+    ///
+    /// A shipped template bumps this when its labelset or operator
+    /// dispatch changes.
     #[schemars(with = "String")]
     pub version: Version,
 }
 
 impl TemplateOrigin {
-    /// An origin naming `id` at `version`.
+    /// An origin naming template `id` at `version`, for
+    /// [`Policy::with_template`].
+    ///
+    /// [`Policy::with_template`]: super::Policy::with_template
     pub fn new(id: impl Into<HipStr<'static>>, version: Version) -> Self {
         Self {
             id: id.into(),

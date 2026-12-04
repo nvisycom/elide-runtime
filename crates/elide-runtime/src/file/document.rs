@@ -6,7 +6,7 @@ use bytes::Bytes;
 use hipstr::HipStr;
 use uuid::Uuid;
 
-/// A document ready for the codec.
+/// A document ready for the codec: its bytes, name, and format hints.
 ///
 /// Raw bytes plus the hints the codec needs to resolve a decoder,
 /// plus a per-document correlation id the orchestrator threads
@@ -37,9 +37,10 @@ use uuid::Uuid;
 /// [`Engine::analyze`]: crate::Engine::analyze
 #[derive(Debug, Clone)]
 pub struct Document {
-    /// What to call this document: the file name the certificate
-    /// records, and what the format resolves from unless
-    /// [`extension`] says otherwise. A real filename reads best.
+    /// What to call this document: the file name the certificate records.
+    ///
+    /// The format resolves from it unless [`extension`] says
+    /// otherwise. A real filename reads best.
     ///
     /// It identifies nothing: the audit is tied to the document's
     /// bytes, so a file renamed between analyze and anonymize still
@@ -133,7 +134,7 @@ impl Document {
             .map(str::to_ascii_lowercase)
     }
 
-    /// Attach a caller-supplied MIME hint.
+    /// Attach a caller-supplied MIME hint, recorded for audit, not decoding.
     #[must_use]
     pub fn with_content_type(mut self, content_type: impl Into<HipStr<'static>>) -> Self {
         self.content_type = Some(content_type.into());

@@ -15,6 +15,7 @@ use elide_runtime_template::{
     GdprArticle9Treatment, GdprSensitiveScope, HipaaAccountNumbers, HipaaDeidMethod, PciDssPart,
     PciPanRender, PolicyTemplate, Template,
 };
+use zeroize::Zeroizing;
 
 use self::support::{REDACTOR, analyze, body, engine, expect_err, sample};
 
@@ -31,7 +32,7 @@ const SSN: &str = "123-45-6789";
 /// request, so the engine itself carries none.
 fn key() -> KeyConfig {
     KeyConfig::Static {
-        key: b"elide-runtime-template-test-key-32bytes!".to_vec(),
+        key: Zeroizing::new(b"elide-runtime-template-test-key-32bytes!".to_vec()),
     }
 }
 

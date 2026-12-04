@@ -155,6 +155,9 @@ elide-runtime-core = { workspace = true, features = ["testing"] }
 # Primitive datatypes
 uuid = { workspace = true, features = ["v7"] }
 
+# Secrets
+zeroize = { workspace = true, features = [] }
+
 # Async runtime and parallelism
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 

@@ -20,27 +20,33 @@ use super::hidden::removals;
 use crate::audit::{Audit, Source};
 use crate::file::{Document, Sha256};
 
-/// What [`Engine::anonymize`] produced: the redacted document, the
-/// record of what was redacted, and the certificate to hand over
-/// with it.
+/// What [`Engine::anonymize`] produced: the redacted document and its record.
+///
+/// The record is what was redacted, with the certificate to hand
+/// over beside the document.
 pub struct Anonymized {
     /// The document, redacted and re-encoded in its own format.
     pub document: Document,
-    /// What was redacted, by which operator under which rule:
-    /// elide's applied report, each entity's trail ending in its
-    /// redaction. Read-only, so it is never reviewed or applied
-    /// again; keep its [digest](AppliedReport::digest), and read a
-    /// stored one back with
+    /// What was redacted, by which operator under which rule.
+    ///
+    /// This is elide's applied report, each entity's trail ending in
+    /// its redaction. It is read-only, so it is never reviewed or
+    /// applied again; keep its [digest](AppliedReport::digest), and
+    /// read a stored one back with
     /// [`Schema::read`](elide::schema::Schema::read).
     pub report: AppliedReport,
-    /// What was withheld and why, the files read and written, and
-    /// the policies it ran under. It holds none of what it withheld
-    /// but what a reviewer's reason quotes.
+    /// The certificate to hand over with it: what was withheld, and why.
+    ///
+    /// It also names the files read and written and the policies it
+    /// ran under. It holds none of what it withheld but what a
+    /// reviewer's reason quotes.
     pub certificate: DocumentCertificate,
 }
 
-/// What a caller asks of one [`Engine::anonymize`]: the policies to
-/// apply, the key for keyed operators, and who is asking.
+/// What a caller asks of one [`Engine::anonymize`]: policies, a key, an actor.
+///
+/// The policies are the ones to apply, the key serves the keyed
+/// operators, and the actor is who is asking.
 ///
 /// The redaction counterpart to the [`RequestContext`] analyze
 /// takes. Each field is the caller's per call, not the audit's:
@@ -99,9 +105,11 @@ impl<'a> AnonymizeRequest<'a> {
 }
 
 impl Engine {
-    /// Apply the request's policies and the audit's reviewer
-    /// decisions to `document`, returning it redacted with the record
-    /// of what was redacted and the certificate to hand over with it.
+    /// Redact `document` under the request's policies and the audit's review.
+    ///
+    /// It applies the request's policies and the audit's reviewer
+    /// decisions, and returns the document redacted with the record of
+    /// what was redacted and the certificate to hand over with it.
     ///
     /// `audit` is consumed: applying it is final, and what comes
     /// back is elide's read-only [`AppliedReport`], each entity's

@@ -88,13 +88,15 @@ pub enum HipaaDeidMethod {
     /// Safe Harbor de-identification per §164.514(b)(2).
     #[default]
     SafeHarbor,
-    /// Limited Data Set per §164.514(e)(2). Requires a Data Use
+    /// Limited Data Set per §164.514(e)(2), which requires a Data Use
     /// Agreement out-of-band.
     LimitedDataSet,
-    /// Expert Determination scaffold for §164.514(b)(1). Requires
-    /// a qualified statistician to document that re-identification
-    /// risk is "very small": the shipped template alone does not
-    /// certify de-identification.
+    /// Expert Determination scaffold for §164.514(b)(1), not a
+    /// certification on its own.
+    ///
+    /// Requires a qualified statistician to document that
+    /// re-identification risk is "very small": the shipped template
+    /// alone does not certify de-identification.
     ExpertDetermination,
 }
 

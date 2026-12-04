@@ -98,7 +98,7 @@ impl ComponentSelection {
         Self::default()
     }
 
-    /// The same selection, running only `only`.
+    /// The same selection, running only the components `only` names or tags.
     #[must_use]
     pub fn with_only(mut self, only: ComponentKeys) -> Self {
         self.only = Some(only);
@@ -151,13 +151,13 @@ impl ComponentKeys {
         (!keys.is_empty()).then_some(Self(keys))
     }
 
-    /// The single key `key`.
+    /// The single key `key`, for a selection naming one component or tag.
     #[must_use]
     pub fn one(key: impl Into<String>) -> Self {
         Self(vec![key.into()])
     }
 
-    /// The keys, in the order given.
+    /// The keys, in the order given, as a slice to match components against.
     #[must_use]
     pub fn as_slice(&self) -> &[String] {
         &self.0
@@ -241,13 +241,12 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// Check every key the selection names against every registered
-    /// lineup, refusing before any lineup is filtered.
+    /// Check every key the selection names against every registered lineup.
     ///
-    /// Takes both configs rather than a list of lineups: the check
-    /// only means anything when it spans all four, and a caller
-    /// assembling that list by hand could leave one out and turn a
-    /// valid key into a refusal.
+    /// Refuses before any lineup is filtered. Takes both configs
+    /// rather than a list of lineups: the check only means anything
+    /// when it spans all four, and a caller assembling that list by
+    /// hand could leave one out and turn a valid key into a refusal.
     ///
     /// Refuses rather than narrows: a key matching a component this
     /// caller may not use is a permission error, and a key matching

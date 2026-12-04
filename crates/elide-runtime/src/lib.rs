@@ -98,8 +98,10 @@ pub use elide_runtime_governance as governance;
 /// import list here to drift out of step with it.
 #[doc(inline)]
 pub use elide_runtime_provider as provider;
-/// Review: a reviewer's edits over an audit's detections — add,
-/// retag, suppress, and the choices over hidden content.
+/// Review: a reviewer's edits over an audit's detections and hidden content.
+///
+/// A reviewer adds, retags, and suppresses detections, and makes the
+/// choices over hidden content.
 ///
 /// Re-exported whole, like [`provider`]: elide reports what was
 /// detected, and this is the layer it does not model.

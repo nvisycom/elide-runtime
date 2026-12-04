@@ -47,6 +47,20 @@ carry its own action type, so a host serving the timeline as JSON can
 give an enum its clients translate, and keep one history for both the
 JSON and the PDF, which prints the same list.
 
+Each entry reads flat, with one `kind`: the host's action when it
+serializes as a string (`{ "at", "by", "kind": "uploaded" }`), beside
+the runtime's own `reviewed` and `redacted`, which add their
+`findings`.
+
+## Status
+
+Whether a release was approved happens after the redaction, so it is
+the host's to say: a `CertificateApproval` (untracked, pending,
+approved, or superseded by a later approved redaction).
+`DocumentCertificate::status` reads the one `CertificateStatus` the
+certificate shows from it: complete, needs review, or superseded. With
+approval untracked, a finding no rule matched needs review.
+
 ## The PDF
 
 With the `pdf` feature, on by default, a certificate renders as a

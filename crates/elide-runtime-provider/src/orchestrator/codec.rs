@@ -13,7 +13,7 @@ use elide_pdf::primitive::RasterMode;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// How the codec decodes this document.
+/// How the codec decodes this document: raster mode, CSV header and delimiter.
 ///
 /// Defaults to the codec's own behaviour, so a caller with no
 /// opinion passes [`CodecParams::default`].
@@ -67,7 +67,8 @@ impl CodecParams {
         Self::default()
     }
 
-    /// The same params, decoding under `mode`.
+    /// The same params, with `mode` deciding how text-and-image formats
+    /// treat OCR.
     #[must_use]
     pub fn with_raster_mode(mut self, mode: RasterMode) -> Self {
         self.raster_mode = mode;

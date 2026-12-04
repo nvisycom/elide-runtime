@@ -88,49 +88,58 @@ use self::template::{ccpa, gdpr, hipaa, pci};
 pub enum PolicyTemplate {
     /// HIPAA §164.514 de-identification.
     HipaaDeidentification {
-        /// Which §164.514 method to apply. See [`HipaaDeidMethod`]
-        /// for the tradeoff.
+        /// Which §164.514 method to apply; [`HipaaDeidMethod`] sets
+        /// out the tradeoff.
         method: HipaaDeidMethod,
-        /// Which §(J) account-identifier labels to remove. Defaults
-        /// to [`HipaaAccountNumbers::Standard`] (bank account +
-        /// IBAN + payment card). Pick
-        /// [`HipaaAccountNumbers::Extended`] to add crypto wallet
-        /// addresses under the §(R) catch-all reading.
+        /// Which §(J) account-identifier labels to remove,
+        /// [`HipaaAccountNumbers::Standard`] by default.
+        ///
+        /// The default covers bank account, IBAN, and payment card.
+        /// Pick [`HipaaAccountNumbers::Extended`] to add crypto
+        /// wallet addresses under the §(R) catch-all reading.
         #[serde(default)]
         accounts: HipaaAccountNumbers,
     },
-    /// GDPR Article 9 special categories of personal data,
-    /// optionally widened with re-identification quasi-identifiers
-    /// or Article 10 criminal-justice labels.
+    /// GDPR Article 9 special categories of personal data, optionally
+    /// widened.
+    ///
+    /// `scope` can widen them with re-identification
+    /// quasi-identifiers or Article 10 criminal-justice labels.
     GdprArticle9 {
-        /// Which operator to apply to matches. See
-        /// [`GdprArticle9Treatment`] for the tradeoff.
+        /// Which operator to apply to matches;
+        /// [`GdprArticle9Treatment`] sets out the tradeoff.
         treatment: GdprArticle9Treatment,
-        /// Which sensitive-data labels to cover. Defaults to
-        /// [`GdprSensitiveScope::Article9`] (nine Article 9(1)
-        /// categories only). Pick
-        /// [`GdprSensitiveScope::Article9WithReidHardening`] to add
-        /// the quasi-identifier set, or
+        /// Which sensitive-data labels to cover,
+        /// [`GdprSensitiveScope::Article9`] by default.
+        ///
+        /// The default covers the nine Article 9(1) categories only.
+        /// Pick [`GdprSensitiveScope::Article9WithReidHardening`] to
+        /// add the quasi-identifier set, or
         /// [`GdprSensitiveScope::Article9And10`] to also cover
         /// Article 10 criminal-justice data.
         #[serde(default)]
         scope: GdprSensitiveScope,
     },
-    /// PCI DSS. `part` picks between §3.5.1 stored-PAN render
-    /// postures (with a nested [`PciPanRender`] choice) and
-    /// §3.3.1 Sensitive Authentication Data erasure.
+    /// PCI DSS, for stored-PAN rendering or Sensitive Authentication
+    /// Data erasure.
+    ///
+    /// `part` picks between §3.5.1 stored-PAN render postures (with a
+    /// nested [`PciPanRender`] choice) and §3.3.1 Sensitive
+    /// Authentication Data erasure.
     PciDss {
-        /// Which DSS subsection this template addresses. See
-        /// [`PciDssPart`] for the shipped subsections.
+        /// Which DSS subsection this template addresses;
+        /// [`PciDssPart`] lists the shipped ones.
         part: PciDssPart,
     },
-    /// CCPA "personal information" categories per Cal. Civ.
-    /// Code §1798.140(v). Ships a `ccpa_personal_information`
-    /// [`LabelScope`] naming the enumerated categories, plus a
-    /// [`Policy`] using [`Predicate::LabelInScope`]
-    /// to erase every match. Customers commonly override the
-    /// operator to [`TextRedaction::Pseudonymize`] where the
-    /// retained data drives analytics.
+    /// CCPA "personal information" categories per Cal. Civ. Code
+    /// §1798.140(v).
+    ///
+    /// Ships a `ccpa_personal_information` [`LabelScope`] naming the
+    /// enumerated categories, plus a [`Policy`] using
+    /// [`Predicate::LabelInScope`] to erase every match. Customers
+    /// commonly override the operator to
+    /// [`TextRedaction::Pseudonymize`] where the retained data drives
+    /// analytics.
     ///
     /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope
     /// [`Policy`]: elide_runtime_governance::policy::Policy
@@ -140,9 +149,11 @@ pub enum PolicyTemplate {
 }
 
 impl PolicyTemplate {
-    /// Materialise this variant into a fresh [`Template`]. Each
-    /// call returns the same template: every id is derived from the
-    /// template's own id, never generated.
+    /// Materialise this variant into a fresh [`Template`], the same one
+    /// on every call.
+    ///
+    /// Every id is derived from the template's own id, never
+    /// generated.
     #[must_use]
     pub fn build(self) -> Template {
         match self {

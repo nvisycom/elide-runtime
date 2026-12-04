@@ -74,12 +74,14 @@ pub struct ModalityRedactions {
 }
 
 impl ModalityRedactions {
-    /// Shortcut for the common "text-only" case:
-    /// `ModalityRedactions::text(TextRedaction::Remove)` builds an
-    /// action that fires on text entities and leaves every other
-    /// modality untouched. Every regulatory template constructor
-    /// uses this shape; expressing it as a builder saves the
-    /// `..Default::default()` boilerplate at every call site.
+    /// An action that runs `spec` on text entities and leaves every
+    /// other modality untouched.
+    ///
+    /// A shortcut for the common "text-only" case, as in
+    /// `ModalityRedactions::text(TextRedaction::Remove)`. Every
+    /// regulatory template constructor uses this shape; expressing it
+    /// as a builder saves the `..Default::default()` boilerplate at
+    /// every call site.
     #[must_use]
     pub fn text(spec: TextRedaction) -> Self {
         Self {
@@ -88,10 +90,11 @@ impl ModalityRedactions {
         }
     }
 
-    /// A text operator applied wherever text lives: the text
-    /// modality, and tabular cells, which elide backs with text.
+    /// A text operator applied wherever text lives: text and tabular
+    /// cells.
     ///
-    /// The shape a records-oriented policy wants. A rule built with
+    /// Tabular cells count because elide backs them with text. The shape
+    /// a records-oriented policy wants. A rule built with
     /// [`text`](Self::text) alone matches a tabular entity and
     /// attaches nothing, so the cell passes through unredacted with
     /// no error — this closes that gap for the operators tabular
@@ -110,7 +113,10 @@ impl ModalityRedactions {
         }
     }
 
-    /// See [`Self::text`]. Same shortcut, tabular slot.
+    /// An action that runs `spec` on tabular entities and leaves the
+    /// rest untouched.
+    ///
+    /// The same shortcut as [`Self::text`], for the tabular slot.
     #[must_use]
     pub fn tabular(spec: TabularRedaction) -> Self {
         Self {
@@ -119,7 +125,10 @@ impl ModalityRedactions {
         }
     }
 
-    /// See [`Self::text`]. Same shortcut, image slot.
+    /// An action that runs `spec` on image entities and leaves the rest
+    /// untouched.
+    ///
+    /// The same shortcut as [`Self::text`], for the image slot.
     #[must_use]
     pub fn image(spec: ImageRedaction) -> Self {
         Self {
@@ -128,7 +137,10 @@ impl ModalityRedactions {
         }
     }
 
-    /// See [`Self::text`]. Same shortcut, audio slot.
+    /// An action that runs `spec` on audio entities and leaves the rest
+    /// untouched.
+    ///
+    /// The same shortcut as [`Self::text`], for the audio slot.
     #[must_use]
     pub fn audio(spec: AudioRedaction) -> Self {
         Self {
@@ -137,9 +149,11 @@ impl ModalityRedactions {
         }
     }
 
-    /// `true` when no operator is set for any modality. A rule whose
-    /// `redact` field is empty after deserialisation is an author
-    /// error. The request validator rejects it.
+    /// `true` when no operator is set for any modality, so the action
+    /// does nothing.
+    ///
+    /// A rule whose `redact` field is empty after deserialisation is an
+    /// author error, and the request validator rejects it.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.text.is_none()

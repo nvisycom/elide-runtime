@@ -21,7 +21,7 @@ use sha2::Digest;
 pub struct Sha256([u8; 32]);
 
 impl Sha256 {
-    /// The digest of `bytes`.
+    /// The SHA-256 digest of `bytes`, the same one `sha256sum` reports.
     #[must_use]
     pub fn of(bytes: &[u8]) -> Self {
         Self(sha2::Sha256::digest(bytes).into())
@@ -32,7 +32,7 @@ impl Sha256 {
         Self(bytes)
     }
 
-    /// The raw 32 digest bytes.
+    /// The raw 32 digest bytes, for a caller that needs them, not hex.
     #[must_use]
     pub const fn as_bytes(&self) -> &[u8; 32] {
         &self.0

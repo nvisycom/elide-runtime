@@ -40,9 +40,10 @@ use crate::component::Backend;
 // deployment believing it asked for something it did not.
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum OcrBackend {
-    /// BentoML-hosted OCR service. Engine wires the shared
-    /// `elide-bentoml` client; per-enricher URL + model come from
-    /// this variant.
+    /// A BentoML-hosted OCR service, through the shared `elide-bentoml` client.
+    ///
+    /// The engine wires that client; each enricher's URL and model
+    /// come from this variant.
     Bento {
         /// Base URL of the BentoML service.
         base_url: String,
@@ -65,7 +66,7 @@ pub enum OcrBackend {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         endpoint: Option<String>,
     },
-    /// No-op backend; recognises no blocks. Test-only.
+    /// A no-op backend that recognises no blocks, for tests only.
     #[cfg(feature = "mocks")]
     #[cfg_attr(docsrs, doc(cfg(feature = "mocks")))]
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]

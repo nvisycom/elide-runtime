@@ -2171,6 +2171,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+ "zeroize",
 ]
 
 [[package]]
@@ -2232,6 +2233,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "uuid",
+ "zeroize",
  "zip",
 ]
 
@@ -2278,6 +2280,7 @@ dependencies = [
  "serde",
  "serde_json",
  "toml 1.2.3+spec-1.1.0",
+ "zeroize",
 ]
 
 [[package]]
@@ -2316,6 +2319,7 @@ dependencies = [
  "serde",
  "serde_json",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]

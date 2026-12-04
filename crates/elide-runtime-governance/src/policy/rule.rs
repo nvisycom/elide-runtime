@@ -39,24 +39,28 @@ use uuid::Uuid;
 use super::predicate::Predicate;
 use crate::redaction::ModalityRedactions;
 
-/// One rule inside a [`Policy`]. Identity is the UUID;
-/// `name` / `description` are display-only. `dispatch` picks the
-/// selection strategy.
+/// One rule inside a [`Policy`]: which entities it claims and how it
+/// redacts them.
+///
+/// Identity is the UUID; `name` / `description` are display-only.
+/// `dispatch` picks the selection strategy.
 ///
 /// [`Policy`]: super::Policy
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PolicyRule {
-    /// Stable identifier. UUIDv7 recommended. Every attachment a
-    /// [`RuleDispatch::Table`] expands into shares this UUID, so
-    /// one authored rule stays one rule however many labels it
-    /// dispatches over.
+    /// Stable identifier, shared by every attachment this rule expands
+    /// into.
+    ///
+    /// UUIDv7 is recommended. A [`RuleDispatch::Table`] expands into
+    /// one attachment per entry, all under this UUID, so one authored
+    /// rule stays one rule however many labels it dispatches over.
     ///
     /// Not carried onto the audit trail: a redaction event names
     /// the [`attribution`](Self::attribution) the rule declared, or
     /// its policy's, rather than the rule's own id.
     pub id: Uuid,
-    /// Human-readable name. Display-only.
+    /// Human-readable name, for display only.
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
     /// Optional description for reviewers.
@@ -77,18 +81,21 @@ pub struct PolicyRule {
     /// [`Attribution`]: elide::redaction::Attribution
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attribution: Option<Attribution>,
-    /// How this rule selects targets and picks operators. See
-    /// [`RuleDispatch`] for the two shipped strategies.
+    /// How this rule selects targets and picks operators for them.
+    ///
+    /// See [`RuleDispatch`] for the two shipped strategies.
     pub dispatch: RuleDispatch,
 }
 
 impl PolicyRule {
-    /// Flatten this rule into one or more `(predicate, action)`
-    /// pairs. [`RuleDispatch::Predicated`] yields one pair
-    /// verbatim; [`RuleDispatch::Table`] yields one pair per
-    /// entry with a synthetic [`Predicate::LabelOneOf`] holding
-    /// that single label. The engine attaches every yielded pair
-    /// under this rule's shared UUID.
+    /// Flatten this rule into the one or more `(predicate, action)`
+    /// pairs it attaches.
+    ///
+    /// [`RuleDispatch::Predicated`] yields one pair verbatim;
+    /// [`RuleDispatch::Table`] yields one pair per entry with a
+    /// synthetic [`Predicate::LabelOneOf`] holding that single label.
+    /// The engine attaches every yielded pair under this rule's shared
+    /// UUID.
     ///
     /// Iteration order is stable: `Predicated` yields once;
     /// `Table` yields in the entries' declared order.
@@ -127,8 +134,11 @@ impl PolicyRule {
 /// [`Table`]: crate::policy::RuleDispatch::Table
 #[derive(Debug, Clone)]
 pub struct Attachment<'a> {
-    /// Which entities this attachment claims: the rule's own
-    /// predicate, borrowed, or the one a table entry implies.
+    /// Which entities this attachment claims, from the rule or one
+    /// table entry.
+    ///
+    /// The rule's own predicate is borrowed; a table entry's is the
+    /// one its label implies.
     pub predicate: Cow<'a, Predicate>,
     /// The per-modality operators to run on them.
     pub action: &'a ModalityRedactions,
@@ -146,17 +156,19 @@ pub struct Attachment<'a> {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RuleDispatch {
-    /// One predicate, one action. Fires when the predicate holds
-    /// on the candidate entity.
+    /// One predicate and one action, firing when the predicate holds on
+    /// a candidate entity.
     Predicated {
-        /// Entity-level predicate that decides whether the rule
-        /// fires on a given recognised entity. Composable; see
-        /// [`Predicate`] for the full grammar.
+        /// Entity-level predicate deciding whether the rule fires on a
+        /// recognised entity.
+        ///
+        /// Predicates compose; see [`Predicate`] for the full grammar.
         predicate: Predicate,
-        /// Per-modality redaction operators applied when the
-        /// predicate matches. Modalities the rule doesn't cover
-        /// fall through to the policy fallback (or the next
-        /// policy in the chain).
+        /// Per-modality redaction operators applied when the predicate
+        /// matches.
+        ///
+        /// Modalities the rule doesn't cover fall through to the policy
+        /// fallback (or the next policy in the chain).
         ///
         /// Boxed to keep [`RuleDispatch`]'s stack footprint
         /// small: [`ModalityRedactions`] carries four optional
@@ -166,11 +178,13 @@ pub enum RuleDispatch {
         /// balanced without changing the wire form.
         action: Box<ModalityRedactions>,
     },
-    /// N `(label, action)` entries under one shared identity.
-    /// Every entity whose label matches a listed [`LabelRef`]
-    /// attaches the paired [`ModalityRedactions`]. Labels absent
-    /// from the list are not affected by this rule and fall
-    /// through to the next rule or the policy fallback.
+    /// N `(label, action)` entries under one shared identity,
+    /// dispatched by label.
+    ///
+    /// Every entity whose label matches a listed [`LabelRef`] attaches
+    /// the paired [`ModalityRedactions`]. Labels absent from the list
+    /// are not affected by this rule and fall through to the next rule
+    /// or the policy fallback.
     ///
     /// A [`Vec`] rather than a map keeps the author-supplied
     /// order: elide's anonymizer is first-match-wins, so wire
@@ -183,8 +197,8 @@ pub enum RuleDispatch {
     },
 }
 
-/// One entry inside a [`RuleDispatch::Table`]: the label to match
-/// plus the per-modality operators to run.
+/// One entry inside a [`RuleDispatch::Table`]: a label and its
+/// per-modality operators.
 ///
 /// Kept as a named struct rather than a `(LabelRef, ModalityRedactions)`
 /// tuple so the wire JSON reads `{"label": "email", "action": {…}}`

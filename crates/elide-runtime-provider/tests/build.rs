@@ -9,6 +9,7 @@
 use elide_runtime_provider::{
     Availability, Component, Deployment, Enrichers, KeyConfig, OcrBackend, Provider, Recognizers,
 };
+use zeroize::Zeroizing;
 
 const KEY: &[u8] = b"deployment-wide-key-32-bytes-ok!";
 
@@ -82,7 +83,9 @@ fn a_provider_config_carries_no_key() {
 fn a_key_config_never_prints_its_material() {
     // `Debug` is what leaks a secret into a log or a trace, so it
     // prints the shape and nothing else.
-    let config = KeyConfig::Static { key: KEY.to_vec() };
+    let config = KeyConfig::Static {
+        key: Zeroizing::new(KEY.to_vec()),
+    };
     let printed = format!("{config:?}");
     assert!(
         !printed.contains("key-32-bytes"),

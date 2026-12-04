@@ -60,7 +60,7 @@ impl Salt {
         Sha256::from_bytes(digest.into())
     }
 
-    /// The raw 32 bytes.
+    /// The raw 32 bytes of the salt, for a caller that needs them, not hex.
     #[must_use]
     pub const fn as_bytes(&self) -> &[u8; 32] {
         &self.0

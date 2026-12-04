@@ -17,12 +17,12 @@ use serde::Serialize;
 
 use super::export_failed;
 
-/// Write this value as a JSON document.
+/// Export a value as one JSON document, compact or indented, whole.
 ///
 /// Blanket implemented for every [`Serialize`] type; implementors
 /// do not write this themselves.
 pub trait ExportJson {
-    /// Write compact JSON into `writer`.
+    /// Write this value as compact JSON into `writer`, to store or send.
     ///
     /// # Errors
     ///
@@ -39,7 +39,7 @@ pub trait ExportJson {
     /// serialization or I/O failure.
     fn write_json_pretty<W: io::Write>(&self, writer: W) -> Result<()>;
 
-    /// This value as a compact JSON string.
+    /// This value as a compact JSON string, for a caller that wants text.
     ///
     /// # Errors
     ///

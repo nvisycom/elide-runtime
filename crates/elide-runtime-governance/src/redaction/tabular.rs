@@ -25,13 +25,15 @@ use super::text::TextRedaction;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TabularRedaction {
-    /// Run a text-modality operator on the matched cell's
-    /// content. Cells are `TextBacked` in elide, so any
-    /// [`TextRedaction`] applies unchanged.
+    /// Run a text-modality operator on the matched cell's content.
+    ///
+    /// Cells are `TextBacked` in elide, so any [`TextRedaction`]
+    /// applies unchanged.
     Cell {
-        /// The text operator to apply. Reuses the full text
-        /// vocabulary (Remove, Keep, Mask, Replace, Hash,
-        /// Pseudonymize, Encrypt).
+        /// The text operator to apply, from the full text vocabulary.
+        ///
+        /// That vocabulary is reused as is: Remove, Keep, Mask,
+        /// Replace, Hash, Pseudonymize, Encrypt.
         spec: TextRedaction,
     },
     /// Drop the entire row a matched cell sits in.

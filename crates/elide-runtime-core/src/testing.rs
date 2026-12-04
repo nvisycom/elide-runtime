@@ -1,5 +1,6 @@
-//! Assertions for the runtime crates' tests, behind the `testing`
-//! feature: a crate turns it on in its dev-dependencies only, so no
+//! Assertions for the runtime crates' tests, behind the `testing` feature.
+//!
+//! A crate turns the feature on in its dev-dependencies only, so no
 //! production build carries them.
 
 use elide::{Error, ErrorKind};
@@ -28,9 +29,10 @@ macro_rules! expect_err {
     };
 }
 
-/// Assert `$result` holds an error of `$kind` saying `$needle`,
-/// panicking with the optional `$why` (formatted like `panic!`) when
-/// it holds a value instead.
+/// Assert `$result` holds an error of `$kind` whose message says `$needle`.
+///
+/// Panics with the optional `$why` (formatted like `panic!`) when it
+/// holds a value instead.
 ///
 /// [`expect_err!`] and [`assert_error`] in one step, for a test that
 /// needs nothing of the error beyond what it says.
@@ -57,7 +59,7 @@ macro_rules! assert_err {
     }};
 }
 
-/// Assert `err` is of `kind` and says `needle`.
+/// Assert `err` is of `kind` and its message contains `needle`, or panic.
 #[track_caller]
 pub fn assert_error(err: &Error, kind: ErrorKind, needle: &str) {
     assert_eq!(err.kind(), kind, "{err}");

@@ -95,13 +95,32 @@ pub enum CertificateActivityKind<A = String> {
 /// Describe the kinds as `oneOf`, where schemars gives an enum with
 /// an untagged variant `anyOf`.
 ///
-/// No two kinds read the same, each with its own `kind`, so exactly
-/// one matches. Code generators read `anyOf` beside an object's own
-/// properties as a loose union, and `oneOf` as the tagged one it is.
+/// Code generators read `anyOf` beside an object's own properties as a
+/// loose union, and `oneOf` as the tagged one it is. For exactly one
+/// kind to match whatever the host's action type, the host's `kind`
+/// excludes the runtime's own, as reading one back does: a `String`
+/// action would otherwise match `"redacted"` too. The host's kind is
+/// the last, as serde requires of an untagged variant.
 fn one_of(schema: &mut schemars::Schema) {
-    if let Some(kinds) = schema.remove("anyOf") {
-        schema.insert("oneOf".to_owned(), kinds);
+    let Some(mut kinds) = schema.remove("anyOf") else {
+        return;
+    };
+    if let Some((host, tagged)) = kinds
+        .as_array_mut()
+        .and_then(|kinds| kinds.split_last_mut())
+    {
+        let reserved: Vec<serde_json::Value> = tagged
+            .iter()
+            .filter_map(|kind| kind.pointer("/properties/kind/const").cloned())
+            .collect();
+        if let Some(kind) = host
+            .pointer_mut("/properties/kind")
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            kind.insert("not".to_owned(), serde_json::json!({ "enum": reserved }));
+        }
     }
+    schema.insert("oneOf".to_owned(), kinds);
 }
 
 impl DocumentCertificate {
@@ -343,12 +362,29 @@ mod tests {
             [
                 &serde_json::json!({ "type": "string", "const": "reviewed" }),
                 &serde_json::json!({ "type": "string", "const": "redacted" }),
-                &serde_json::json!({ "description": "What they did.", "$ref": "#/$defs/Host" }),
+                &serde_json::json!({
+                    "description": "What they did.",
+                    "$ref": "#/$defs/Host",
+                    "not": { "enum": ["reviewed", "redacted"] },
+                }),
             ],
         );
         assert_eq!(
             schema["$defs"]["Host"]["enum"],
             serde_json::json!(["uploaded", "detected"])
+        );
+
+        // A `String` action excludes them too, or a redaction would
+        // match its kind and the host's.
+        let schema =
+            serde_json::to_value(schemars::schema_for!(CertificateActivity)).expect("a schema");
+        assert_eq!(
+            schema["oneOf"][2]["properties"]["kind"],
+            serde_json::json!({
+                "description": "What they did.",
+                "type": "string",
+                "not": { "enum": ["reviewed", "redacted"] },
+            }),
         );
     }
 }

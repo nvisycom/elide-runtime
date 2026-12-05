@@ -49,19 +49,17 @@ use crate::feature::RateLimit;
 /// this struct first and would be refused as unknown. A valid
 /// document would fail to load.
 ///
-/// The cost is that a misspelled optional key here — `tagz` for
-/// `tags` — is ignored rather than refused. The lineup around it
-/// still catches a misspelled *lineup*, and the backend enums
-/// catch a misspelled backend field, so what slips through is
-/// narrow: the two optional keys on this struct.
+/// Nothing slips through for it: the keys this struct does not take
+/// reach the flattened backend, whose enum denies unknown fields, so
+/// a misspelled key — `tgas` for `tags` — is still refused.
 #[derive(Debug, Clone)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(bound = "B: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "B: JsonSchema")]
 #[schemars(
     description = "One configured recognizer or enricher: the backend's own fields \
-    plus `name` and `tags`, as one flat object. Unlike the lineup around it, it does not \
-    refuse unknown keys, so a misspelled `name` or `tags` is ignored rather than refused."
+    plus `name` and `tags`, as one flat object. A key that is neither, such as `tgas` for \
+    `tags`, is refused."
 )]
 pub struct Component<B> {
     /// Component name, unique across its lineup, that audits and

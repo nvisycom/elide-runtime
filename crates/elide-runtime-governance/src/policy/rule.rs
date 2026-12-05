@@ -175,8 +175,8 @@ pub enum RuleDispatch {
         /// Per-modality redaction operators applied when the predicate
         /// matches.
         ///
-        /// Modalities the rule doesn't cover fall through to the policy
-        /// fallback (or the next policy in the chain).
+        /// A modality the rule doesn't cover falls to the remaining
+        /// rules, then to the policies' fallbacks in order.
         ///
         /// Boxed to keep [`RuleDispatch`]'s stack footprint
         /// small: [`ModalityRedactions`] carries four optional
@@ -185,8 +185,8 @@ pub enum RuleDispatch {
         /// its entries, so boxing here keeps the two variants
         /// balanced without changing the wire form.
         #[schemars(description = "Per-modality redaction operators applied when the \
-            predicate matches. Modalities the rule doesn't cover fall through to the policy \
-            fallback, or the next policy in the chain.")]
+            predicate matches. A modality the rule doesn't cover falls to the remaining rules, \
+            then to the policies' fallbacks in order.")]
         action: Box<ModalityRedactions>,
     },
     /// N `(label, action)` entries under one shared identity,

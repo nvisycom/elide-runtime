@@ -73,16 +73,16 @@ pub struct CertificateActivity<A = String> {
 /// One `kind` names it, whoever's it is: `reviewed` and `redacted`
 /// with their `findings`, or the host's action itself. An action
 /// whose serde form is a string (`Uploaded` as `"uploaded"`) is the
-/// kind. Name no action `reviewed` or `redacted`: read back, the
-/// runtime's own kinds are tried first.
+/// kind. Name no action `reviewed` or `redacted`: the schema reserves
+/// those kinds for the runtime's own, and an entry carrying
+/// `findings` reads back as one of them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[schemars(transform = one_of)]
 #[schemars(
     description = "What happened in one activity entry, named by its `kind`: \
     `reviewed` and `redacted` with their `findings`, or the host's own action, such as \
-    `uploaded`. The runtime's own kinds are matched first, so a host action named \
-    `reviewed` or `redacted` reads back as the runtime's."
+    `uploaded`. `reviewed` and `redacted` are reserved for the runtime's entries."
 )]
 pub enum CertificateActivityKind<A = String> {
     /// A reviewer's decisions, at their last one.

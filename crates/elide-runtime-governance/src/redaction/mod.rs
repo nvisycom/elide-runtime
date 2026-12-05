@@ -49,17 +49,18 @@ pub use self::text::{ClampBucket, TerminalFallback, TextRedaction};
 /// A single rule can name an operator for every modality the
 /// workspace supports. At apply time the redaction phase picks the
 /// operator matching the entity's modality (engine reads the right
-/// field directly via `redactions.text.as_ref()` etc.); a modality
-/// the rule didn't cover falls through to the policy's fallback, or
-/// the next policy in the chain, and an entity nothing covers is
-/// left visible.
+/// field directly via `redactions.text.as_ref()` etc.). A modality
+/// a rule leaves out falls to the remaining rules, this policy's and
+/// the later policies', then to each policy's fallback in policy
+/// order; an entity nothing covers is left visible.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(
     description = "One operator per modality, as a rule's `action` or a policy's \
     `fallback` carries them. At apply time the operator matching the entity's modality \
-    runs; a modality left out falls through to the policy's fallback, or the next policy in \
-    the chain, and an entity nothing covers is left visible."
+    runs. A modality a rule leaves out falls to the remaining rules, this policy's and the \
+    later policies', then to each policy's fallback in policy order; an entity nothing \
+    covers is left visible."
 )]
 pub struct ModalityRedactions {
     /// Operator for text-modality entities.

@@ -33,8 +33,10 @@ use crate::component::Backend;
 // `zero_retention` -- which would otherwise be dropped, leaving a
 // deployment believing it asked for something it did not.
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-#[schemars(description = "How a configured recognizer talks to its NER backend. \
-    A BentoML-hosted service is the one backend today; managed NER services may follow.")]
+#[schemars(
+    description = "How a configured recognizer talks to its NER backend: a BentoML-hosted service, or \
+    Pioneer's managed service where the deployment's build includes it."
+)]
 pub enum NerBackend {
     /// A BentoML-hosted NER service, through the shared `elide-bentoml` client.
     ///

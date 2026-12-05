@@ -15,13 +15,13 @@
 //! - [`TextRedaction::Pseudonymize`] →
 //!   `elide::redaction::operators::Pseudonymize` (engine wires a
 //!   per-request in-memory [`Vault`] and the default [`RandomToken`]
-//!   [`Generator`])
+//!   `Generator`)
 //! - [`TextRedaction::Encrypt`] →
 //!   `elide::redaction::operators::AesEncrypt` (engine wires the
-//!   per-tenant AES [`KeyProvider`])
+//!   per-tenant AES `KeyProvider`)
 //! - [`TextRedaction::HmacHash`] →
 //!   `elide::redaction::operators::HmacHash` (engine wires the
-//!   per-tenant [`KeyProvider`]; distinct from [`Hash`] because the
+//!   per-tenant `KeyProvider`; distinct from [`Hash`] because the
 //!   HMAC key stays secret, blocking offline dictionary attacks a
 //!   public salt does not: the PCI DSS v4.0.1 §3.5.1 "keyed hash"
 //!   posture)
@@ -56,8 +56,6 @@
 //! [`Keep`]: TextRedaction::Keep
 //! [`Mask`]: TextRedaction::Mask
 //! [`Replace`]: TextRedaction::Replace
-//! [`Generator`]: elide::redaction::generator::Generator
-//! [`KeyProvider`]: elide::redaction::operators::KeyProvider
 //! [`RandomToken`]: elide::redaction::generator::RandomToken
 //! [`Vault`]: elide::redaction::vault::Vault
 

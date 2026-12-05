@@ -43,9 +43,10 @@ use crate::component::Backend;
 // `zero_retention` -- which would otherwise be dropped, leaving a
 // deployment believing it asked for something it did not.
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-#[schemars(description = "How a configured enricher talks to its STT backend. \
-    A self-hosted BentoML service, or Deepgram's hosted API where the deployment's build \
-    includes it.")]
+#[schemars(
+    description = "How a configured enricher talks to its STT backend: a self-hosted BentoML service, \
+    or Deepgram's hosted API where the deployment's build includes it."
+)]
 pub enum SttBackend {
     /// A BentoML-hosted STT service, through the shared `elide-bentoml` client.
     ///

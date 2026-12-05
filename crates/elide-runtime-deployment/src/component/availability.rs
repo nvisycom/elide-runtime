@@ -75,13 +75,14 @@ impl Availability {
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct ComponentSelection {
-    /// Names or tags to run, or [`None`] for all available.
+    /// Names or tags to run, or [`None`] for all available; `skip`
+    /// applies either way.
     ///
     /// Never an empty list: [`ComponentKeys`] holds at least one.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(
         description = "Names or tags to run, never an empty list. Absent or `null` \
-        runs every available component."
+        selects every available component, before `skip` removes any."
     )]
     pub only: Option<ComponentKeys>,
     /// Names or tags to skip, applied after `only`.

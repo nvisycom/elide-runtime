@@ -84,15 +84,17 @@ pub struct Policy {
     /// Per-policy catch-all, applied to any detected entity no rule
     /// claimed.
     ///
-    /// It covers the policy's vocabulary and fires when no rule in this
-    /// policy matched. Presence halts the chain; absence falls through
-    /// to the next policy. [`Option`] enforces "at most one fallback
+    /// It covers the policy's vocabulary and fires when no rule, in
+    /// any policy, matched: every policy's rules run before any
+    /// fallback. Presence halts the chain; absence falls through to
+    /// the next policy's fallback. [`Option`] enforces "at most one fallback
     /// per policy" at the type level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(
         description = "Per-policy catch-all, applied to any detected entity no rule \
-        claimed. Present, it fires when no rule in this policy matched and halts the chain; \
-        absent or `null`, the entity falls through to the next policy."
+        claimed. Every policy's rules run before any fallback, so it fires only when no rule \
+        in any policy matched. Present, it halts the chain; absent or `null`, the entity falls \
+        through to the next policy's fallback."
     )]
     pub fallback: Option<ModalityRedactions>,
 }

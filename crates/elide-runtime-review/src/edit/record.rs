@@ -109,10 +109,12 @@ pub struct Add<M: RedactableModality> {
         span of UTF-8 byte offsets into the decoded text, a bounding box in an image, a time \
         span in audio, a row and column in a table. A DOCX's `word/document.xml` text \
         belongs to the document part itself, not to a nested one.\n\n\
-        Text takes one of two shapes. A caller with a decoded offset sends a `Detected` \
-        location, which always carries a span. One holding only raw file bytes or a rendered \
-        region, such as a reviewer selecting text in a PDF, sends a `Marked` one, which \
-        carries no span and is resolved by the engine. A zero-length span is still a span."
+        Text takes one of two shapes, told apart by whether it carries a `span`. A caller \
+        with a decoded offset sends a `Detected` location (`kind` `inline`, `source` or \
+        `rendered`), which always carries a span. One holding only raw file bytes or a \
+        rendered region, such as a reviewer selecting text in a PDF, sends a `Marked` one \
+        (`kind` `source` with `refs`, or `rendered` with `page` and `rects`), which carries no span and \
+        is resolved by the engine. A zero-length span is still a span."
     )]
     pub location: M::Location,
     /// The part this belongs to, as its path within the document;

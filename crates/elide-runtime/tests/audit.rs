@@ -133,6 +133,10 @@ async fn an_audit_reads_back_under_the_hosts_registry() {
         schema["properties"]["source"]["description"].is_string(),
         "fields carry their docs: {schema}"
     );
+    assert!(
+        schema["properties"]["report"]["description"].is_string(),
+        "the registry's report keeps the field's description: {schema}"
+    );
     assert_eq!(schema["additionalProperties"], false, "{schema}");
     let required = schema["required"].as_array().expect("required fields");
     assert!(!required.contains(&"recognition".into()), "{schema}");

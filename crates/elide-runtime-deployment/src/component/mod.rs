@@ -58,6 +58,11 @@ use crate::feature::RateLimit;
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(bound = "B: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "B: JsonSchema")]
+#[schemars(
+    description = "One configured recognizer or enricher: the backend's own fields \
+    plus `name` and `tags`, as one flat object. Unlike the lineup around it, it does not \
+    refuse unknown keys, so a misspelled `name` or `tags` is ignored rather than refused."
+)]
 pub struct Component<B> {
     /// Component name, unique across its lineup, that audits and
     /// selections refer to.

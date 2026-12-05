@@ -1,13 +1,13 @@
-//! Per-modality redaction operator specs: the closed wire vocabulary a policy.
+//! Per-modality redaction operator specs, and the map a rule carries.
 //!
-//! Author can choose from inside a `redact` rule, plus the
-//! [`ModalityRedactions`] map a rule carries to wire one operator
-//! per modality.
+//! The closed wire vocabulary a policy author picks from in a rule's
+//! `action`, plus the [`ModalityRedactions`] map that wires one
+//! operator per modality.
 //!
-//! Each modality has its own enum because the operator catalogue
+//! Each modality has its own enum because the operator catalog
 //! differs by modality. Text carries the full elide built-in set
-//! ([`Remove`], [`Keep`], [`Mask`], [`Replace`], [`Hash`], [`Fake`],
-//! [`Pseudonymize`], [`Encrypt`], [`HmacHash`], [`Truncate`],
+//! ([`Remove`], [`Keep`], [`Mask`], [`Replace`], [`Hash`], `Fake`,
+//! [`Pseudonymize`], `Encrypt`, `HmacHash`, [`Truncate`],
 //! [`Clamp`], [`GeneralizeDate`], and the [`WithFallback`] wrapper).
 //! Image, audio, and tabular each carry their own operator sets
 //! (blur/pixelate/blackbox for image, silence/beep for audio,
@@ -15,23 +15,20 @@
 //!
 //! The split between these enums (the spec) and elide's
 //! [`Operator<M>`] trait is intentional: the spec is the
-//! serialisable, author-facing wire shape; the engine compiles each
+//! serializable, author-facing wire shape; the engine compiles each
 //! variant into the matching runtime operator instance at apply
 //! time.
 //!
-//! [`Remove`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.Remove.html
-//! [`Keep`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.Keep.html
-//! [`Mask`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.Mask.html
-//! [`Replace`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.Replace.html
-//! [`Hash`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.Sha2Hash.html
-//! [`Fake`]: https://docs.rs/elide_fake/latest/elide_fake/struct.Fake.html
-//! [`Pseudonymize`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.Pseudonymize.html
-//! [`Encrypt`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.AesEncrypt.html
-//! [`HmacHash`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.HmacHash.html
-//! [`Truncate`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.Truncate.html
-//! [`Clamp`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.Clamp.html
-//! [`GeneralizeDate`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.GeneralizeDate.html
-//! [`WithFallback`]: https://docs.rs/elide/latest/elide/redaction/operators/struct.WithFallback.html
+//! [`Remove`]: elide::redaction::operators::Remove
+//! [`Keep`]: elide::redaction::operators::Keep
+//! [`Mask`]: elide::redaction::operators::Mask
+//! [`Replace`]: elide::redaction::operators::Replace
+//! [`Hash`]: elide::redaction::operators::Sha2Hash
+//! [`Pseudonymize`]: elide::redaction::operators::Pseudonymize
+//! [`Truncate`]: elide::redaction::operators::Truncate
+//! [`Clamp`]: elide::redaction::operators::Clamp
+//! [`GeneralizeDate`]: elide::redaction::operators::GeneralizeDate
+//! [`WithFallback`]: elide::redaction::operators::WithFallback
 //! [`Operator<M>`]: elide::redaction::Operator
 
 mod audio;
@@ -47,17 +44,23 @@ pub use self::image::ImageRedaction;
 pub use self::tabular::TabularRedaction;
 pub use self::text::{ClampBucket, TerminalFallback, TextRedaction};
 
-/// Per-modality operator specs carried by a `redact` rule.
+/// Per-modality operator specs carried by a rule's `action`.
 ///
 /// A single rule can name an operator for every modality the
 /// workspace supports. At apply time the redaction phase picks the
 /// operator matching the entity's modality (engine reads the right
-/// field directly via `redactions.text.as_ref()` etc.); modalities
-/// the rule didn't cover fall through to the deployment-wide
-/// default, and entities with no operator from either source are
-/// skipped.
+/// field directly via `redactions.text.as_ref()` etc.); a modality
+/// the rule didn't cover falls through to the policy's fallback, or
+/// the next policy in the chain, and an entity nothing covers is
+/// left visible.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(
+    description = "One operator per modality, as a rule's `action` or a policy's \
+    `fallback` carries them. At apply time the operator matching the entity's modality \
+    runs; a modality left out falls through to the policy's fallback, or the next policy in \
+    the chain, and an entity nothing covers is left visible."
+)]
 pub struct ModalityRedactions {
     /// Operator for text-modality entities.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -152,7 +155,7 @@ impl ModalityRedactions {
     /// `true` when no operator is set for any modality, so the action
     /// does nothing.
     ///
-    /// A rule whose `redact` field is empty after deserialisation is an
+    /// A rule whose `action` is empty after deserialization is an
     /// author error, and the request validator rejects it.
     #[must_use]
     pub fn is_empty(&self) -> bool {

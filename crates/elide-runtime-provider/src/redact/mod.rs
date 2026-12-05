@@ -9,7 +9,7 @@
 //! from — recognition's is deployment-owned and wired once at
 //! startup, redaction's arrives per request as policies.
 //!
-//! Policy specs are serialisable and modality-agnostic; elide's
+//! Policy specs are serializable and modality-agnostic; elide's
 //! [`Anonymizer`]`<M>` is a runtime, modality-typed value that
 //! drives actual redaction. This module bridges the two: it walks
 //! every rule in precedence order, builds the matching elide operator
@@ -102,7 +102,7 @@ pub(crate) fn anonymizers(
     key: Option<Arc<dyn KeyProvider>>,
 ) -> Result<Orchestrator> {
     // Fresh per-request text-operator context. Pseudonym vaults
-    // materialise per-policy on first access, so two policies
+    // materialize per-policy on first access, so two policies
     // pseudonymising the same entity do not share a surrogate
     // namespace.
     let text_ctx = TextOperatorContext::new(key);

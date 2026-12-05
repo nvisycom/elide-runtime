@@ -60,6 +60,10 @@ pub struct Audit {
     ///
     /// [`EditSet::apply`]: crate::review::EditSet::apply
     #[schemars(schema_with = "stored::builtin_report")]
+    #[schemars(
+        description = "The detections, each with its provenance. Change it only \
+        through a review, which records each decision on the entities it touches."
+    )]
     pub report: Report,
     /// The file the detections were read from.
     pub source: Source,

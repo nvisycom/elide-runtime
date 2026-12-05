@@ -17,7 +17,7 @@ use elide::primitive::Color;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Operator spec a `redact` image rule carries.
+/// Operator spec a rule's `action` carries for an image entity.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ImageRedaction {

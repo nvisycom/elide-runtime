@@ -51,9 +51,9 @@ pub(super) const EFFECTIVE_DATE: Date = Date::constant(2018, 5, 25);
 
 /// Which operator to apply to Article 9 special-category entities.
 ///
-/// - [`Erase`](Self::Erase): the default no-lawful-basis posture.
+/// - [`erase`](Self::Erase): the default no-lawful-basis posture.
 ///   Every match is removed.
-/// - [`Pseudonymize`](Self::Pseudonymize): identity-preserving
+/// - [`pseudonymize`](Self::Pseudonymize): identity-preserving
 ///   surrogate. Suitable when an Article 9(2) carve-out
 ///   (explicit consent, employment law, public-health public
 ///   interest, ...) authorizes retention and downstream

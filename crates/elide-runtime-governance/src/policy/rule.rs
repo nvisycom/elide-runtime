@@ -52,9 +52,10 @@ pub struct PolicyRule {
     /// Stable identifier, shared by every attachment this rule expands
     /// into.
     ///
-    /// UUIDv7 is recommended. A [`RuleDispatch::Table`] expands into
-    /// one attachment per entry, all under this UUID, so one authored
-    /// rule stays one rule however many labels it dispatches over.
+    /// UUIDv7 is recommended. A [`table`](RuleDispatch::Table)
+    /// dispatch expands into one attachment per entry, all under this
+    /// UUID, so one authored rule stays one rule however many labels
+    /// it dispatches over.
     ///
     /// Not carried onto the audit trail: a redaction event names
     /// the [`attribution`](Self::attribution) the rule declared, or
@@ -80,6 +81,13 @@ pub struct PolicyRule {
     ///
     /// [`Attribution`]: elide::redaction::Attribution
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Why this rule exists: the authority it answers to. The engine \
+        renders it into the redaction event's attribution verbatim, so a reviewer sees the \
+        provision the rule answers to. Absent or `null`, the event falls back to a freeform attribution \
+        under the enclosing policy's name and description, and the rule itself is not named \
+        in the trail. The shipped templates set it on every rule."
+    )]
     pub attribution: Option<Attribution>,
     /// How this rule selects targets and picks operators for them.
     ///
@@ -151,8 +159,8 @@ pub struct Attachment<'a> {
 /// `{ "kind": "predicated", "predicate": {...}, "action": {...} }`
 /// or `{ "kind": "table", "operators": [...] }`. Nested rather than
 /// flattened into the rule, so a rule rejects a field it does not
-/// know. Every attachment a `Table` expands into shares the parent
-/// rule's identity.
+/// know. Every attachment a [`table`](Self::Table) dispatch expands
+/// into shares the parent rule's identity.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RuleDispatch {
@@ -160,7 +168,7 @@ pub enum RuleDispatch {
     /// a candidate entity.
     Predicated {
         /// Entity-level predicate deciding whether the rule fires on a
-        /// recognised entity.
+        /// recognized entity.
         ///
         /// Predicates compose; see [`Predicate`] for the full grammar.
         predicate: Predicate,
@@ -176,6 +184,9 @@ pub enum RuleDispatch {
         /// size. `Table`'s `Vec<LabelEntry>` already heap-allocates
         /// its entries, so boxing here keeps the two variants
         /// balanced without changing the wire form.
+        #[schemars(description = "Per-modality redaction operators applied when the \
+            predicate matches. Modalities the rule doesn't cover fall through to the policy \
+            fallback, or the next policy in the chain.")]
         action: Box<ModalityRedactions>,
     },
     /// N `(label, action)` entries under one shared identity,
@@ -191,6 +202,11 @@ pub enum RuleDispatch {
     /// order determines which entry fires when two match the
     /// same entity. Duplicate labels are the caller's bug; the
     /// engine attaches every entry, and the first one wins.
+    #[schemars(description = "Label-and-action entries under one shared identity, \
+        dispatched by label. An entity whose label matches a listed one gets the paired \
+        action; unlisted labels fall through to the next rule or the policy fallback.\n\n\
+        A list rather than a map keeps the author's order: the first matching entry wins, \
+        so order decides which fires when two match the same entity.")]
     Table {
         /// Per-label operator dispatch.
         operators: Vec<LabelEntry>,
@@ -205,6 +221,10 @@ pub enum RuleDispatch {
 /// instead of a positional pair.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(
+    description = "One entry of a `table` dispatch: a label and its per-modality \
+    operators."
+)]
 pub struct LabelEntry {
     /// Label the entry matches on.
     pub label: LabelRef,

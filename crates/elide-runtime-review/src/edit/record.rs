@@ -43,9 +43,10 @@ use uuid::Uuid;
 
 /// One change to an analyzed document: an add, a retag, or a suppress.
 ///
-/// `Add` carries no id because the entity does not exist yet; the
-/// engine mints one when the edit is applied, so a client cannot
-/// collide with a real detection or shadow an existing entity.
+/// An [`add`](Self::Add) carries no id because the entity does not
+/// exist yet; the engine mints one when the edit is applied, so a
+/// client cannot collide with a real detection or shadow an existing
+/// entity.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[serde(bound = "M::Redaction: Serialize + for<'a> Deserialize<'a>, \
@@ -82,10 +83,10 @@ pub struct Add<M: RedactableModality> {
     /// Where it sits, in the coordinates of the part it joins.
     ///
     /// Each medium addresses its own way: text a span of UTF-8 byte
-    /// offsets into the decoded stream, images a bounding box, audio a time
-    /// span, tabular a row and column. A DOCX's
-    /// `word/document.xml` text belongs to the document part
-    /// itself, not to a nested one.
+    /// offsets into the decoded stream, images a bounding box, audio a
+    /// time span, tabular a row and column. A DOCX's
+    /// `word/document.xml` text belongs to the document part itself,
+    /// not to a nested one.
     ///
     /// Text makes that a choice between two shapes. A caller with a
     /// decoded offset sends a [`Detected`] location, which always
@@ -103,6 +104,16 @@ pub struct Add<M: RedactableModality> {
     /// [`Detected`]: elide::modality::text::Detected
     /// [`Marked`]: elide::modality::text::Marked
     /// [`is_empty`]: elide::modality::text::TextLocation::is_empty
+    #[schemars(
+        description = "Where it sits, in the coordinates of the part it joins: a \
+        span of UTF-8 byte offsets into the decoded text, a bounding box in an image, a time \
+        span in audio, a row and column in a table. A DOCX's `word/document.xml` text \
+        belongs to the document part itself, not to a nested one.\n\n\
+        Text takes one of two shapes. A caller with a decoded offset sends a `Detected` \
+        location, which always carries a span. One holding only raw file bytes or a rendered \
+        region, such as a reviewer selecting text in a PDF, sends a `Marked` one, which \
+        carries no span and is resolved by the engine. A zero-length span is still a span."
+    )]
     pub location: M::Location,
     /// The part this belongs to, as its path within the document;
     /// empty for its own content.

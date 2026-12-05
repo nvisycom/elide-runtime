@@ -68,7 +68,7 @@ pub struct RateLimit {
     /// How many calls may arrive at once before the rate applies.
     ///
     /// Defaults to `requests`, which lets a burst spend the whole
-    /// window's budget immediately and then wait — the behaviour a
+    /// window's budget immediately and then wait — the behavior a
     /// caller expects when it has not asked for smoothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub burst: Option<u32>,

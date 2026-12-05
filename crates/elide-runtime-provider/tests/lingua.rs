@@ -51,7 +51,7 @@ fn compile_with(lingua: Lingua) -> Result<(), (ErrorKind, String)> {
 }
 
 /// A deployment that configures no candidates compiles, and leaves
-/// detection unrestricted — the behaviour every build had before
+/// detection unrestricted — the behavior every build had before
 /// the knob existed.
 #[test]
 fn an_unconfigured_deployment_leaves_detection_unrestricted() {

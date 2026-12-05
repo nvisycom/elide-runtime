@@ -63,10 +63,10 @@ use super::{Template, cited, policy_id};
 
 /// Which PCI DSS subsection this template addresses.
 ///
-/// - [`PanRender`](Self::PanRender): §3.5.1 render posture for
+/// - [`pan_render`](Self::PanRender): §3.5.1 render posture for
 ///   stored Primary Account Numbers. Carries a [`PciPanRender`]
 ///   picking between the shipped render approaches.
-/// - [`SavErase`](Self::SavErase): §3.3.1 prohibition on
+/// - [`sav_erase`](Self::SavErase): §3.3.1 prohibition on
 ///   storing Sensitive Authentication Data (CVV/CVC, track data,
 ///   PIN blocks) after authorization. No options: SAV has one
 ///   posture: erase.
@@ -133,7 +133,7 @@ pub enum PciPanRender {
     /// key.
     ///
     /// The key is the one supplied with each anonymize call. Same
-    /// §3.5.1.1 posture as [`HmacSha256`](Self::HmacSha256) with a
+    /// §3.5.1.1 posture as [`hmac_sha256`](Self::HmacSha256) with a
     /// wider digest; PCI DSS's "strong cryptography" definition covers
     /// the SHA-2 family.
     HmacSha512,

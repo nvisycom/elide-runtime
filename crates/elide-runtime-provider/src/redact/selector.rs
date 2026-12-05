@@ -51,7 +51,7 @@ use uuid::Uuid;
 ///   candidate entity's label is in this set, so a policy that
 ///   lists only `email_address` never fires on a `phone_number`
 ///   another policy pulled into the request's recognition pass.
-/// - `scopes`: resolved scope name → labelset lookup, materialised
+/// - `scopes`: resolved scope name → labelset lookup, materialized
 ///   from the policy's [`scopes`] once. A rule can only name a
 ///   scope its own policy declared, which compiling the catalog
 ///   checks first ([`compile_catalog`]).
@@ -73,7 +73,7 @@ pub(in crate::redact) struct PolicyContext {
 }
 
 impl PolicyContext {
-    /// Materialise a policy's scoping context from its declared
+    /// Materialize a policy's scoping context from its declared
     /// [`scopes`] and inline custom schemas.
     ///
     /// [`scopes`]: elide_runtime_governance::policy::Policy::scopes
@@ -148,7 +148,7 @@ where
 /// [`Rule::predicate`]. The closure filters every candidate
 /// entity through the enclosing policy's [`label_scope`] before
 /// evaluating the tree; any [`Predicate::LabelInScope`] leaf
-/// resolves against the policy's own materialised scope table.
+/// resolves against the policy's own materialized scope table.
 ///
 /// [`label_scope`]: PolicyContext
 /// [`Rule::predicate`]: elide::redaction::Rule::predicate

@@ -24,8 +24,8 @@ use crate::feature::Lingua;
 /// The deployment's enricher lineups, one per backend kind.
 ///
 /// An enricher attaches to the analyzer for its own modality: OCR
-/// to image, STT to audio. At most one per lineup today; more is a
-/// [`Configuration`](elide::ErrorKind::Configuration) error at
+/// to image, STT to audio. At most one per lineup today; more is
+/// a [configuration error](elide::ErrorKind::Configuration) at
 /// request compile.
 #[derive(Debug, Clone, Default)]
 #[derive(Serialize, Deserialize, JsonSchema)]

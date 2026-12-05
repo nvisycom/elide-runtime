@@ -39,11 +39,15 @@ use crate::component::Backend;
 // `zero_retention` -- which would otherwise be dropped, leaving a
 // deployment believing it asked for something it did not.
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+#[schemars(description = "How a configured enricher talks to its OCR backend. \
+    A BentoML-hosted service is the one backend today.")]
 pub enum OcrBackend {
     /// A BentoML-hosted OCR service, through the shared `elide-bentoml` client.
     ///
     /// The engine wires that client; each enricher's URL and model
     /// come from this variant.
+    #[schemars(description = "A BentoML-hosted OCR service, at the URL and with the \
+        model given here.")]
     Bento {
         /// Base URL of the BentoML service.
         base_url: String,
@@ -66,7 +70,7 @@ pub enum OcrBackend {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         endpoint: Option<String>,
     },
-    /// A no-op backend that recognises no blocks, for tests only.
+    /// A no-op backend that recognizes no blocks, for tests only.
     #[cfg(feature = "mocks")]
     #[cfg_attr(docsrs, doc(cfg(feature = "mocks")))]
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]

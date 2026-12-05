@@ -29,6 +29,11 @@ use serde::{Deserialize, Serialize};
 /// their own defaults.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
+#[schemars(
+    description = "What a caller asserts about the document being processed. \
+    Every field defaults to empty, so a caller asserting nothing leaves it out and lets \
+    the recognizers use their own defaults."
+)]
 pub struct DocumentContext {
     /// Languages the caller asserts the document is in.
     ///
@@ -51,7 +56,7 @@ pub struct DocumentContext {
     /// Free-form request context: document tags, request purpose, and
     /// output audience.
     ///
-    /// See elide's [`ScopeMetadata`].
+    /// Its shape is elide's [`ScopeMetadata`].
     #[serde(skip_serializing_if = "ScopeMetadata::is_empty")]
     pub metadata: ScopeMetadata,
 }

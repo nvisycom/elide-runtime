@@ -9,8 +9,8 @@
 //! [`Document`](file::Document), and the policies from
 //! [elide-runtime-governance].
 //!
-//! [elide]: https://github.com/nvisycom/elide
-//! [elide-runtime-governance]: https://docs.rs/elide-runtime-governance
+//! [elide]: elide
+//! [elide-runtime-governance]: elide_runtime_governance
 //!
 //! ## Architecture
 //!

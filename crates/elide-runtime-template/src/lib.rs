@@ -8,7 +8,7 @@
 //! so callers submit a template instead of authoring the
 //! governance surface by hand.
 //!
-//! [elide]: https://github.com/nvisycom/elide
+//! [elide]: elide
 //!
 //! ## Architecture
 //!
@@ -23,7 +23,7 @@
 //! for the Article 9(2) lawful-basis case, plus a
 //! [`GdprSensitiveScope`] widening the label set.
 //!
-//! [`PolicyTemplate::build`] materialises the picked variant
+//! [`PolicyTemplate::build`] materializes the picked variant
 //! into a [`Template`]: the [`Policy`] carrying its
 //! own inline [`LabelScope`]s, matched to how the engine
 //! consumes it. Callers hand `template.policy` (as a
@@ -43,7 +43,7 @@
 //! (snake_case) distinct from its display [`Template::name`],
 //! mirroring how elide's `Label` splits identity from display.
 //! Plus its own [`Version`] and the [`Date`] the regulatory
-//! text became effective, distinct from the crate's release
+//! text became effective, distinct from the runtime's release
 //! version: a customer that must pin to a snapshot pins
 //! [`Template::version`], not the crate version.
 //!
@@ -65,16 +65,18 @@ pub use self::template::{
 };
 use self::template::{ccpa, gdpr, hipaa, pci};
 
-/// A regulatory posture this crate ships a [`Template`] for.
+/// A regulatory posture the runtime ships a [`Template`] for.
 ///
-/// Serialises as an internally-tagged object under `kind`,
-/// matching the house pattern for option-bearing enums
-/// (`Predicate`, `TextRedaction`); a variant's options sit beside
-/// it, and an option that is itself tagged nests. The schema
-/// carries typed examples, so they track the variants.
+/// An object tagged by `kind`, like a [`Predicate`] or a
+/// [`TextRedaction`]: a posture's options sit beside its `kind`, and
+/// an option that is itself tagged nests.
 ///
-/// `kind` names the posture, not a [`Template::id`]: one posture
+/// `kind` names the posture, not a template's [`id`]: one posture
 /// yields different templates depending on its options.
+///
+/// [`Predicate`]: elide_runtime_governance::policy::Predicate
+/// [`TextRedaction`]: elide_runtime_governance::redaction::TextRedaction
+/// [`id`]: Template::id
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -92,10 +94,10 @@ pub enum PolicyTemplate {
         /// out the tradeoff.
         method: HipaaDeidMethod,
         /// Which §(J) account-identifier labels to remove,
-        /// [`HipaaAccountNumbers::Standard`] by default.
+        /// [`standard`](HipaaAccountNumbers::Standard) by default.
         ///
         /// The default covers bank account, IBAN, and payment card.
-        /// Pick [`HipaaAccountNumbers::Extended`] to add crypto
+        /// Pick [`extended`](HipaaAccountNumbers::Extended) to add crypto
         /// wallet addresses under the §(R) catch-all reading.
         #[serde(default)]
         accounts: HipaaAccountNumbers,
@@ -110,13 +112,15 @@ pub enum PolicyTemplate {
         /// [`GdprArticle9Treatment`] sets out the tradeoff.
         treatment: GdprArticle9Treatment,
         /// Which sensitive-data labels to cover,
-        /// [`GdprSensitiveScope::Article9`] by default.
+        /// [`article9`](GdprSensitiveScope::Article9) by default.
         ///
         /// The default covers the nine Article 9(1) categories only.
-        /// Pick [`GdprSensitiveScope::Article9WithReidHardening`] to
-        /// add the quasi-identifier set, or
-        /// [`GdprSensitiveScope::Article9And10`] to also cover
+        /// Pick [`article9_with_reid_hardening`] to add the
+        /// quasi-identifier set, or [`article9_and10`] to also cover
         /// Article 10 criminal-justice data.
+        ///
+        /// [`article9_with_reid_hardening`]: GdprSensitiveScope::Article9WithReidHardening
+        /// [`article9_and10`]: GdprSensitiveScope::Article9And10
         #[serde(default)]
         scope: GdprSensitiveScope,
     },
@@ -135,21 +139,20 @@ pub enum PolicyTemplate {
     /// §1798.140(v).
     ///
     /// Ships a `ccpa_personal_information` [`LabelScope`] naming the
-    /// enumerated categories, plus a [`Policy`] using
-    /// [`Predicate::LabelInScope`] to erase every match. Customers
-    /// commonly override the operator to
-    /// [`TextRedaction::Pseudonymize`] where the retained data drives
-    /// analytics.
+    /// enumerated categories, plus a [`Policy`] using a
+    /// [`label_in_scope`] predicate to erase every match. Customers
+    /// commonly override the operator to [`pseudonymize`] where the
+    /// retained data drives analytics.
     ///
     /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope
     /// [`Policy`]: elide_runtime_governance::policy::Policy
-    /// [`Predicate::LabelInScope`]: elide_runtime_governance::policy::Predicate::LabelInScope
-    /// [`TextRedaction::Pseudonymize`]: elide_runtime_governance::redaction::TextRedaction::Pseudonymize
+    /// [`label_in_scope`]: elide_runtime_governance::policy::Predicate::LabelInScope
+    /// [`pseudonymize`]: elide_runtime_governance::redaction::TextRedaction::Pseudonymize
     Ccpa,
 }
 
 impl PolicyTemplate {
-    /// Materialise this variant into a fresh [`Template`], the same one
+    /// Materialize this variant into a fresh [`Template`], the same one
     /// on every call.
     ///
     /// Every id is derived from the template's own id, never

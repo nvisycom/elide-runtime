@@ -121,7 +121,7 @@ impl PioneerNer {
     /// Send `store: false`, asking Pioneer not to persist the request or
     /// its response.
     ///
-    /// Off by default, so a deployment gets Pioneer's own behaviour unless
+    /// Off by default, so a deployment gets Pioneer's own behavior unless
     /// it opts in. Their documentation scopes zero-retention to "eligible
     /// use cases" without saying which, and it does not cover the
     /// task-model training their Trust & Safety page describes as

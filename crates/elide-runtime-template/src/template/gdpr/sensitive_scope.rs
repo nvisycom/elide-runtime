@@ -10,9 +10,9 @@ use serde::{Deserialize, Serialize};
 /// Three tiers, each strictly widening the previous one so a
 /// caller upgrading through the tiers never loses coverage:
 ///
-/// - [`Article9`](Self::Article9): the nine Article 9(1)
+/// - [`article9`](Self::Article9): the nine Article 9(1)
 ///   special categories only. The default.
-/// - [`Article9WithReidHardening`](Self::Article9WithReidHardening) -
+/// - [`article9_with_reid_hardening`](Self::Article9WithReidHardening) -
 ///   Article 9 plus the quasi-identifiers that carry the most join
 ///   risk against public datasets: `date_of_birth`, `postal_code`,
 ///   and `gender` (the combination that re-identifies most of a
@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 ///   the caller's own data and adversary, so no fixed label list
 ///   can satisfy it. Callers whose threat model reaches wider
 ///   extend the policy after building it.
-/// - [`Article9And10`](Self::Article9And10): Article 9 + Recital
+/// - [`article9_and10`](Self::Article9And10): Article 9 + Recital
 ///   26 hardening + Article 10's criminal-justice labels
 ///   (`criminal_record`, `criminal_charge`, `judicial_narrative`).
 ///   Article 10 governs "personal data relating to criminal
@@ -50,7 +50,7 @@ pub enum GdprSensitiveScope {
     /// Covering those makes pseudonymized output harder to
     /// re-identify via joins against public datasets. A
     /// product-defined tier rather than a complete Recital 26
-    /// posture: see the type docstring.
+    /// posture: see [`GdprSensitiveScope`].
     Article9WithReidHardening,
     /// Article 9 + Recital 26 hardening + Article 10 criminal-justice
     /// labels.

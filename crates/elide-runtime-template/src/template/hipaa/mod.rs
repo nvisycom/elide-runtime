@@ -64,16 +64,16 @@ pub(super) const EFFECTIVE_DATE: Date = Date::constant(2003, 4, 14);
 ///
 /// The tradeoff is analytic yield vs. downstream constraint:
 ///
-/// - [`SafeHarbor`](Self::SafeHarbor): strips all eighteen
+/// - [`safe_harbor`](Self::SafeHarbor): strips all eighteen
 ///   identifier categories. No Data Use Agreement or statistician
 ///   required, but dates, coarse geography, and ages ≥ 90 all
 ///   disappear or collapse.
-/// - [`LimitedDataSet`](Self::LimitedDataSet): narrower
+/// - [`limited_data_set`](Self::LimitedDataSet): narrower
 ///   subtraction (§164.514(e)(2)) that keeps dates, town/city,
 ///   state, ZIP, and ages verbatim. Suitable for research and
 ///   public-health handoffs *only when* a Data Use Agreement
 ///   governs the recipient's use.
-/// - [`ExpertDetermination`](Self::ExpertDetermination) -
+/// - [`expert_determination`](Self::ExpertDetermination) -
 ///   starting scaffold for §164.514(b)(1). Same label set as
 ///   Safe Harbor with pseudonymization as the default terminal
 ///   (identity-preserving across mentions). **Does not certify

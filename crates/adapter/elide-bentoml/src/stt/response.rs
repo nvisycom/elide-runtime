@@ -1,11 +1,11 @@
 //! Incoming wire types for the STT `/transcribe` endpoint.
 //!
 //! Generated from `elide_core.stt.v1.SttResponse`: ordered `segments`, each with millisecond timings,
-//! the recognised text, and optional diarization / language /
+//! the recognized text, and optional diarization / language /
 //! confidence / per-word breakdowns. Fields the service emits but
 //! elide's [`TranscriptSegment`] does not model yet
 //! (response-level `model_id`, language, and duration) are
-//! deserialised-and-discarded.
+//! deserialized-and-discarded.
 //!
 //! [`TranscriptSegment`]: elide_audio::modality::TranscriptSegment
 

@@ -36,11 +36,11 @@ pub struct Policy {
     /// Human-readable name, for display only; it does not key anything.
     ///
     /// Names the policy in a redaction event's [`Attribution`]
-    /// when a rule that fired carried no [`Attribution::Cited`]
-    /// attribution to render.
+    /// when a rule that fired carried no [`cited`] attribution to
+    /// render.
     ///
     /// [`Attribution`]: elide::redaction::Attribution
-    /// [`Attribution::Cited`]: elide::redaction::Attribution::Cited
+    /// [`cited`]: elide::redaction::Attribution::Cited
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
     /// Optional description for reviewers.
@@ -55,6 +55,12 @@ pub struct Policy {
     /// the policy came from and says nothing about whether it
     /// still matches. `None` means hand-authored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "The shipped template this policy was built from, when it was. \
+        Provenance, not fidelity: callers are expected to change a template's policy before \
+        submitting, so this records where the policy came from and says nothing about \
+        whether it still matches. Absent or `null` means hand-authored."
+    )]
     pub template: Option<TemplateOrigin>,
     /// What this policy detects: one or more named, attributed
     /// label sets.
@@ -78,11 +84,18 @@ pub struct Policy {
     /// Per-policy catch-all, applied to any detected entity no rule
     /// claimed.
     ///
-    /// It covers the policy's vocabulary and fires when no rule in this
-    /// policy matched. Presence halts the chain; absence falls through
-    /// to the next policy. [`Option`] enforces "at most one fallback
+    /// It covers the policy's vocabulary and fires when no rule, in
+    /// any policy, matched: every policy's rules run before any
+    /// fallback. Presence halts the chain; absence falls through to
+    /// the next policy's fallback. [`Option`] enforces "at most one fallback
     /// per policy" at the type level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Per-policy catch-all, applied to any detected entity no rule \
+        claimed. Every policy's rules run before any fallback, so it fires only when no rule \
+        in any policy matched. Present, it halts the chain; absent or `null`, the entity falls \
+        through to the next policy's fallback."
+    )]
     pub fallback: Option<ModalityRedactions>,
 }
 

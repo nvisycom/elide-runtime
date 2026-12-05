@@ -39,6 +39,14 @@ use crate::component::{Availability, Enrichers, Recognizers};
 #[derive(Debug, Clone, Default)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(try_from = "DeploymentWire")]
+#[schemars(
+    description = "Everything a deployment decides before any request arrives. A \
+    host loads one at startup and builds the backends it describes.\n\n\
+    Every field defaults, so a deployment states only what it changes: a file configuring \
+    one NER backend and nothing else is complete. A deployment the runtime could not \
+    build, such as a zero rate limit or two components in one lineup sharing a name, is \
+    refused when it loads, with a message saying which."
+)]
 pub struct Deployment {
     /// Which components find entities.
     recognizers: Recognizers,

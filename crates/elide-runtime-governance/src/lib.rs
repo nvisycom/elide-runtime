@@ -7,7 +7,7 @@
 //! predicates, and operator specs: that the engine walks at
 //! apply time.
 //!
-//! [elide]: https://github.com/nvisycom/elide
+//! [elide]: elide
 //!
 //! ## Architecture
 //!

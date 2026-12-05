@@ -21,7 +21,7 @@
 //!
 //! [`Component`]: crate::component::Component
 //!
-//! [`elide::recognition::llm::provider::Provider`]: https://docs.rs/elide-llm/latest/elide_llm/provider/enum.Provider.html
+//! [`elide::recognition::llm::provider::Provider`]: elide::recognition::llm::provider::Provider
 
 use elide::recognition::llm::provider::{AuthenticatedProvider, UnauthenticatedProvider};
 use schemars::JsonSchema;
@@ -80,8 +80,10 @@ pub struct LlmBackend {
     pub source: LlmSource,
     /// Which analyzer modalities this recognizer attaches to.
     ///
-    /// Empty is an error at compile time: a recognizer that
-    /// attaches to no analyzer never runs.
+    /// Empty is an error when the [`Deployment`] is loaded: a
+    /// recognizer that attaches to no analyzer never runs.
+    ///
+    /// [`Deployment`]: crate::Deployment
     #[serde(default = "default_modalities")]
     pub modalities: Vec<AttachTo>,
 }
@@ -115,7 +117,7 @@ impl Backend for LlmBackend {
 /// Which analyzer modalities an LLM recognizer attaches to.
 ///
 /// Text-only default because some models don't support vision;
-/// opt in to `Image` explicitly.
+/// opt in to [`image`](Self::Image) explicitly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]

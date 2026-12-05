@@ -4,22 +4,19 @@
 //! different people:
 //!
 //! - [`Availability`] is what a caller *may* use. It is fixed when
-//!   an [`Engine`] is built, by whoever embeds this runtime — not
+//!   an `Engine` is built, by whoever embeds this runtime — not
 //!   by the caller. The runtime does not interpret *why* something
 //!   is unavailable; a deployment restricting by plan, by data
 //!   residency, or by what is still in staging writes the same
 //!   thing.
 //! - [`ComponentSelection`] is what one request *wants*, within that. It
-//!   rides [`RequestContext`] on a request, and narrowing is all
+//!   rides `RequestContext` on a request, and narrowing is all
 //!   it can do.
 //!
 //! Asking for something unavailable is refused rather than
 //! quietly dropped: a caller that silently got weaker detection
 //! than it asked for cannot tell that result from a clean
 //! document.
-//!
-//! [`Engine`]: https://docs.rs/elide-runtime/latest/elide_runtime/struct.Engine.html
-//! [`RequestContext`]: https://docs.rs/elide-runtime-provider/latest/elide_runtime_provider/struct.RequestContext.html
 
 use elide::{Error, ErrorKind, Result};
 use schemars::JsonSchema;
@@ -30,7 +27,7 @@ use crate::component::{Component, Enrichers, Recognizers};
 
 /// Which registered components a caller may run.
 ///
-/// Set when the engine is built. [`All`](Self::All) is the default,
+/// Set when the engine is built. [`all`](Self::All) is the default,
 /// so a deployment that restricts nothing configures nothing.
 ///
 /// Both restricting forms match a component by its name or by any
@@ -78,10 +75,15 @@ impl Availability {
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct ComponentSelection {
-    /// Names or tags to run, or [`None`] for all available.
+    /// Names or tags to run, or [`None`] for all available; `skip`
+    /// applies either way.
     ///
     /// Never an empty list: [`ComponentKeys`] holds at least one.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Names or tags to run, never an empty list. Absent or `null` \
+        selects every available component, before `skip` removes any."
+    )]
     pub only: Option<ComponentKeys>,
     /// Names or tags to skip, applied after `only`.
     ///
@@ -141,6 +143,11 @@ impl ComponentSelection {
 /// for one, and reading one is refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(transparent)]
+#[schemars(
+    description = "The names or tags a selection runs: at least one. An empty list \
+    would select nothing, and a request that can detect nothing is a mistake, so it is \
+    refused."
+)]
 pub struct ComponentKeys(#[schemars(length(min = 1))] Vec<String>);
 
 impl ComponentKeys {

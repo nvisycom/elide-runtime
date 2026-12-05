@@ -48,13 +48,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LabelScope {
-    /// Stable name a [`Predicate::LabelInScope`] references.
+    /// Stable name a [`label_in_scope`] predicate references.
     ///
     /// Free-form; a policy layer picks the vocabulary. Recommend
     /// snake_case identifiers (`hipaa_safe_harbor`,
     /// `gdpr_article_9`): they read cleanly in audit provenance.
     ///
-    /// [`Predicate::LabelInScope`]: crate::policy::Predicate::LabelInScope
+    /// [`label_in_scope`]: crate::policy::Predicate::LabelInScope
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
     /// Optional description for reviewers.

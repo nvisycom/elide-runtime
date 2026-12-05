@@ -17,6 +17,11 @@ use serde::{Deserialize, Serialize};
 /// it past the borrow that produced it; [`HipStr`] makes the clone
 /// cheap.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[schemars(
+    description = "One registered recognizer or enricher, as a caller may see it: \
+    the name and tags a request's selection matches on, and which kind of backend it runs. \
+    The backend's endpoint and credentials stay in the deployment."
+)]
 pub struct RegisteredComponent {
     /// The component's name: what a request's selection names it by.
     #[schemars(with = "String")]
@@ -44,14 +49,12 @@ impl<B: Backend> From<&Component<B>> for RegisteredComponent {
     }
 }
 
-/// Every recognizer and enricher an [`Engine`] has registered, each
-/// lineup in configuration order.
+/// Every recognizer and enricher an [engine](crate::Engine) has
+/// registered, each lineup in configuration order.
 ///
 /// One value rather than four accessors: a caller listing what an
 /// engine can do wants the whole picture. Serializable so a host can
 /// return it from an introspection endpoint directly.
-///
-/// [`Engine`]: crate::Engine
 #[derive(
     Debug,
     Clone,
@@ -61,6 +64,10 @@ impl<B: Backend> From<&Component<B>> for RegisteredComponent {
     Serialize,
     Deserialize,
     JsonSchema
+)]
+#[schemars(
+    description = "Every recognizer and enricher the engine has registered, each \
+    lineup in configuration order."
 )]
 pub struct RegisteredComponents {
     /// NER recognizers, in configuration order.

@@ -26,9 +26,9 @@ pub use self::pci::{PciDssPart, PciPanRender};
 /// Templates are plain data; a caller wanting to diverge from
 /// the shipped defaults mutates the returned [`policy`]
 /// before submitting. The engine never sees the [`Template`]
-/// itself: only its [`policy`] via `Engine::analyze` /
-/// `Engine::anonymize`. The policy carries its own
-/// [`LabelScope`]s inline via [`Policy::scopes`].
+/// itself: only its [`policy`], submitted with an analyze or
+/// anonymize call. The policy carries its own [`LabelScope`]s
+/// inline, in its [`scopes`].
 ///
 /// # Identity
 ///
@@ -49,7 +49,7 @@ pub use self::pci::{PciDssPart, PciPanRender};
 /// Plus [`version`] and [`effective_date`]:
 ///
 /// - [`version`]: semver-tracked version of *this* template,
-///   distinct from the crate's release version. A change to the
+///   distinct from the runtime's release version. A change to the
 ///   shipped labelset or operator dispatch bumps this field.
 ///   Multiple versions of the same [`id`] can coexist: a customer
 ///   transitioning between regulatory revisions might hold `v1` and
@@ -63,7 +63,7 @@ pub use self::pci::{PciDssPart, PciPanRender};
 /// [`Label`]: elide::entity::Label
 /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope
 /// [`Policy`]: elide_runtime_governance::policy::Policy
-/// [`Policy::scopes`]: elide_runtime_governance::policy::Policy::scopes
+/// [`scopes`]: elide_runtime_governance::policy::Policy::scopes
 /// [`PolicyTemplate`]: crate::PolicyTemplate
 /// [`description`]: Self::description
 /// [`effective_date`]: Self::effective_date
@@ -82,15 +82,15 @@ pub struct Template {
     /// Short human-readable display string.
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
-    /// Semver version; [`semver::Version`] gives its parse and
-    /// comparison semantics.
+    /// Semantic version, such as `1.0.0`, parsed and compared as
+    /// [semver](semver::Version) defines.
     #[schemars(with = "String")]
     pub version: Version,
     /// The date the regulatory text this template encodes became
     /// effective.
     #[schemars(with = "String")]
     pub effective_date: Date,
-    /// Optional longer prose for reviewers, `None` when the short
+    /// Optional longer prose for reviewers, left out when the short
     /// `name` says enough.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
@@ -99,8 +99,7 @@ pub struct Template {
     /// [`LabelScope`]s inline.
     ///
     /// A caller composing several regulatory postures in one request
-    /// submits multiple templates and unions their policies into the
-    /// engine's `&[Policy]` slice.
+    /// submits multiple templates and passes their policies together.
     ///
     /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope
     /// [`Policy`]: elide_runtime_governance::policy::Policy

@@ -15,20 +15,25 @@ use serde::{Deserialize, Serialize};
 
 /// How the codec decodes this document: raster mode, CSV header and delimiter.
 ///
-/// Defaults to the codec's own behaviour, so a caller with no
+/// Defaults to the codec's own behavior, so a caller with no
 /// opinion passes [`CodecParams::default`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
+#[schemars(
+    description = "How the codec decodes this document: raster mode, CSV header and \
+    delimiter. Every field defaults to the codec's own behavior, so a caller with no \
+    opinion leaves it out."
+)]
 #[serde(default, deny_unknown_fields)]
 pub struct CodecParams {
     /// How container formats carrying both a text layer and page
     /// images treat OCR.
     ///
-    /// Defaults to [`RasterMode::Auto`], the codec's own behaviour.
+    /// Defaults to [`auto`](RasterMode::Auto), the codec's own behavior.
     pub raster_mode: RasterMode,
     /// Whether a CSV's first row is its header.
     ///
-    /// Defaults to `true`, the codec's own behaviour. A header row
+    /// Defaults to `true`, the codec's own behavior. A header row
     /// gains column-name context hints for the data below it, but
     /// is protected from a row-drop redaction — so a *headerless*
     /// file needs `false`, or its first row of real data cannot be
@@ -36,15 +41,20 @@ pub struct CodecParams {
     pub csv_has_headers: bool,
     /// The CSV field separator, or [`None`] to auto-detect it.
     ///
-    /// Defaults to [`None`], the codec's own behaviour. Detection
+    /// Defaults to [`None`], the codec's own behavior. Detection
     /// falls back to a comma when nothing stands out, which can
     /// misread a TSV or semicolon-delimited file, so pass the byte
     /// when the format is known.
+    #[schemars(
+        description = "The CSV field separator, as a byte. Absent or `null` by default, and the \
+        codec detects it, falling back to a comma when nothing stands out. That can misread \
+        a TSV or semicolon-delimited file, so pass the byte when the format is known."
+    )]
     pub csv_delimiter: Option<u8>,
 }
 
 impl Default for CodecParams {
-    /// Every codec at the behaviour it has when nothing is
+    /// Every codec at the behavior it has when nothing is
     /// configured.
     ///
     /// Written out rather than derived: `csv_has_headers` defaults

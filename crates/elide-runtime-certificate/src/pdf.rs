@@ -82,7 +82,7 @@ const NOTO_FILES: &[&[u8]] = &[];
 /// The elide mark, the default logo.
 const ELIDE_MARK: &[u8] = include_bytes!("../assets/logo.svg");
 
-/// The ink of the QR code: the page's text colour.
+/// The ink of the QR code: the page's text color.
 const QR_INK: &str = "#282a30";
 
 /// What the host adds to a certificate's page, beside what elide recorded.

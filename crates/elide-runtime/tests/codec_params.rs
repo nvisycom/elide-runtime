@@ -91,7 +91,7 @@ fn codec_params_survive_the_audit_round_trip() {
 }
 
 /// An audit that names no codec params reads back as the defaults,
-/// and those defaults are the codec's own behaviour: a header row for
+/// and those defaults are the codec's own behavior: a header row for
 /// CSV.
 #[test]
 fn omitted_params_default_to_the_codecs_own_behaviour() {

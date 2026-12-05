@@ -11,14 +11,14 @@ use serde::{Deserialize, Serialize};
 /// them; HHS OCR's 2012 guidance doesn't narrow it either. In
 /// practice, covered entities and de-ID vendors treat bank
 /// accounts, IBANs, and payment cards as the core §(J) set -
-/// [`Standard`](Self::Standard). Cryptocurrency wallet addresses
+/// [`standard`](Self::Standard). Cryptocurrency wallet addresses
 /// are the newer case: they identify a specific holder's account
 /// by function, and the §(R) catch-all pulls in "any other unique
 /// identifying number, characteristic, or code" tied to an
 /// individual, which arguably captures them. Deployments where
 /// crypto addresses can appear in patient-facing artifacts pick
-/// [`Extended`](Self::Extended); deployments where they can't
-/// stay on `Standard`.
+/// [`extended`](Self::Extended); deployments where they can't
+/// stay on [`standard`](Self::Standard).
 ///
 /// The compliant posture for anything account-shaped is
 /// "remove"; the split is only about how broadly this template
@@ -32,8 +32,8 @@ pub enum HipaaAccountNumbers {
     /// The core §(J) set: `bank_account`, `iban`, and `payment_card`.
     #[default]
     Standard,
-    /// Standard plus `crypto_address`, pulling in wallet addresses
-    /// under the §(R) catch-all reading.
+    /// [`standard`](Self::Standard) plus `crypto_address`, pulling in
+    /// wallet addresses under the §(R) catch-all reading.
     Extended,
 }
 

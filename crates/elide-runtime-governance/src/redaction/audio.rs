@@ -19,7 +19,7 @@ use elide::modality::audio::Waveform;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Operator spec a `redact` audio rule carries.
+/// Operator spec a rule's `action` carries for an audio entity.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AudioRedaction {

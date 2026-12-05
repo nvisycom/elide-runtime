@@ -13,22 +13,22 @@
 //! ([`Predicate::All`], [`Predicate::Any`], [`Predicate::Not`])
 //! wire boolean algebra over them.
 //!
-//! [`Rule`]: https://docs.rs/elide/latest/elide/redaction/struct.Rule.html
-//! [`Rule::label`]: https://docs.rs/elide/latest/elide/redaction/struct.Rule.html#method.label
-//! [`Rule::tag`]: https://docs.rs/elide/latest/elide/redaction/struct.Rule.html#method.tag
-//! [`Rule::predicate`]: https://docs.rs/elide/latest/elide/redaction/struct.Rule.html#method.predicate
-//! [`MatchContext`]: https://docs.rs/elide/latest/elide/redaction/struct.MatchContext.html
+//! [`Rule`]: elide::redaction::Rule
+//! [`Rule::label`]: elide::redaction::Rule::label
+//! [`Rule::tag`]: elide::redaction::Rule::tag
+//! [`Rule::predicate`]: elide::redaction::Rule::predicate
+//! [`MatchContext`]: elide::redaction::MatchContext
 
 use elide::entity::LabelRef;
 use elide::primitive::ConfidenceThreshold;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// A predicate over a recognised entity, which decides whether a rule
+/// A predicate over a recognized entity, which decides whether a rule
 /// fires.
 ///
-/// The wire format uses an internally tagged enum so authors write
-/// `{ "kind": "confidence", "min": 0.7 }` etc.
+/// Tagged by `kind`, so authors write
+/// `{ "kind": "confidence", "min": 0.7 }` and so on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Predicate {

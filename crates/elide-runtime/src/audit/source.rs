@@ -15,7 +15,7 @@ use crate::file::{Salt, Sha256};
 pub struct Source {
     /// The file's digest.
     ///
-    /// [`Engine::anonymize`](crate::Engine::anonymize) refuses any
+    /// [Anonymize](crate::Engine::anonymize) refuses any
     /// other file: the report's entities sit at offsets into these
     /// bytes, and in others they would land on different content.
     pub sha256: Sha256,

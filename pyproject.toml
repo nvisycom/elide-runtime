@@ -51,7 +51,7 @@ e2e = [
     "numpy>=2,<3",
     "pillow>=12.3,<14",
     "prometheus-client>=0.26.0",
-    "pydantic-settings>=2.12,<3",
+    "pydantic-settings>=2.16.4,<3",
     "uvicorn>=0.35,<1",
 ]
 

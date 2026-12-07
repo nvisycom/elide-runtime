@@ -20,9 +20,13 @@ use crate::component::{Availability, Enrichers, Recognizers};
 ///
 /// Every way to get one runs the same checks: the TOML
 /// loaders, the [`builder`](Self::builder), [`try_from_parts`], and
-/// deserializing with serde directly. So every `Deployment` is one
-/// the runtime can build: there is no way to hold a zero rate limit
-/// or a duplicated component name as a value.
+/// deserializing with serde directly. So there is no way to hold a
+/// zero rate limit or a duplicated component name as a value.
+///
+/// The checks cover the document alone. Building a backend's client
+/// can still fail, on bad credentials say, and a request can still
+/// be refused, as when its selection resolves to several OCR
+/// enrichers.
 ///
 /// That is why the fields are not `pub`. A struct literal would be
 /// another way in, and the only one that skipped the check.
@@ -30,7 +34,8 @@ use crate::component::{Availability, Enrichers, Recognizers};
 /// The loaders report every failure, a malformed document or a failed
 /// check, as [`Configuration`]. Deserializing directly reports a
 /// failed check through the deserializer's own error, with the same
-/// message.
+/// message. [`from_toml_resolved`] withholds a message that would
+/// quote a value expanded from an environment variable.
 ///
 /// [`Configuration`]: elide::ErrorKind::Configuration
 /// [`from_toml`]: Self::from_toml
@@ -39,6 +44,18 @@ use crate::component::{Availability, Enrichers, Recognizers};
 #[derive(Debug, Clone, Default)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(try_from = "DeploymentWire")]
+#[schemars(
+    description = "Everything a deployment decides before any request arrives. A \
+    host loads one at startup and builds the backends it describes.\n\n\
+    Every field defaults, so a deployment states only what it changes: a file configuring \
+    one NER backend and nothing else is complete. A deployment that breaks a rule, such as \
+    a zero rate limit or two components in one lineup sharing a name, is refused when it \
+    loads, with a message saying which, unless the message would quote a value expanded \
+    from an environment variable.\n\n\
+    The checks cover the document alone. A backend can still fail to start, on bad \
+    credentials say, and a request can still be refused, as when its selection resolves \
+    to several OCR enrichers."
+)]
 pub struct Deployment {
     /// Which components find entities.
     recognizers: Recognizers,

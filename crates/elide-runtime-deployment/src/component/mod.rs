@@ -39,8 +39,8 @@ use crate::feature::RateLimit;
 
 /// One configured recognizer or enricher, generic over its backend.
 ///
-/// The wire shape is the backend's own fields plus `name` and
-/// `tags`, so a config reads as one flat object rather than a
+/// The wire shape is the backend's own fields plus `name`, `tags`
+/// and `rate_limit`, so a config reads as one flat object rather than a
 /// nested one.
 ///
 /// Deliberately *not* `deny_unknown_fields`, unlike the lineups
@@ -49,15 +49,18 @@ use crate::feature::RateLimit;
 /// this struct first and would be refused as unknown. A valid
 /// document would fail to load.
 ///
-/// The cost is that a misspelled optional key here — `tagz` for
-/// `tags` — is ignored rather than refused. The lineup around it
-/// still catches a misspelled *lineup*, and the backend enums
-/// catch a misspelled backend field, so what slips through is
-/// narrow: the two optional keys on this struct.
+/// Nothing slips through for it: the keys this struct does not take
+/// reach the flattened backend, whose enum denies unknown fields, so
+/// a misspelled key — `tgas` for `tags` — is still refused.
 #[derive(Debug, Clone)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(bound = "B: Serialize + for<'a> Deserialize<'a>")]
 #[schemars(bound = "B: JsonSchema")]
+#[schemars(
+    description = "One configured recognizer or enricher: the backend's own fields \
+    plus `name`, `tags` and `rate_limit`, as one flat object. Any other key, such as `tgas` \
+    for `tags`, is refused."
+)]
 pub struct Component<B> {
     /// Component name, unique across its lineup, that audits and
     /// selections refer to.

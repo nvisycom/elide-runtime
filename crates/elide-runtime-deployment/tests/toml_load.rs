@@ -251,7 +251,7 @@ fn a_reference_in_a_comment_is_left_alone() {
 /// validated. A `requests = 0` therefore loaded through the path
 /// real hosts use, and panicked later from inside a request —
 /// `RateLimited::new` asserts the rate is non-zero. The two
-/// loaders document identical error behaviour, so this pins it.
+/// loaders document identical error behavior, so this pins it.
 #[test]
 fn the_environment_loader_validates_too() {
     let err = Deployment::from_toml(include_str!("testdata/zero_rate_limit.toml"))

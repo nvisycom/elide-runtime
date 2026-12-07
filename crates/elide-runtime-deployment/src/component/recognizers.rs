@@ -8,7 +8,7 @@
 //! Split from [`super::enrichers`] by what a component *does*: a
 //! recognizer produces entities, an enricher produces the context
 //! recognizers read. Pattern recognition has no configuration (it
-//! is elide's built-in catalogue), so it has no lineup here.
+//! is elide's built-in catalog), so it has no lineup here.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

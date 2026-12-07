@@ -5,7 +5,7 @@
 //! [`WireOcrResponse::decode`] keeps the words and discards the
 //! groupings above them. The response-level `model_id`, per-page
 //! `width`/`height`, per-block `kind`, and any rotated polygons are
-//! deserialised-and-discarded for now.
+//! deserialized-and-discarded for now.
 //!
 //! [`Layout`]: elide_image::modality::Layout
 
@@ -42,7 +42,7 @@ impl WireOcrResponse {
     /// whose children are empty is emitted itself — the contract defaults
     /// both `lines` and `words` to empty while requiring `text`, so a
     /// conforming service can report text with no words, and discarding
-    /// it would lose recognised content.
+    /// it would lose recognized content.
     ///
     /// [`Layout`]: elide_image::modality::Layout
     pub(super) fn decode(self, model: ModelId) -> Result<OcrResponse, BentoError> {
@@ -56,7 +56,7 @@ impl WireOcrResponse {
                 // the deepest level that has content. A block or line may
                 // carry text with no children — the contract defaults both
                 // `lines` and `words` to empty — and dropping it would lose
-                // recognised text a redaction pipeline has to see.
+                // recognized text a redaction pipeline has to see.
                 if block.lines.is_empty() {
                     regions.push(region(block.bbox, block.text, None, page_number));
                     continue;

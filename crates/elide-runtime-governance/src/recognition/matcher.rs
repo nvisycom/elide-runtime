@@ -78,6 +78,10 @@ pub struct CustomMatcher {
 /// accepted, scoped, and silently never fire.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+#[schemars(
+    description = "What a custom matcher scans for: a regular expression or a list \
+    of terms. Exactly one of the two."
+)]
 pub enum MatchOn {
     /// A regular expression over the decoded text.
     ///
@@ -91,8 +95,21 @@ pub enum MatchOn {
     /// `badge:\s*(?P<entity>\d{5})`. A match where that group is
     /// absent or empty reports nothing, so `(?P<entity>...)?` can miss
     /// what the rest of the expression matched.
+    #[schemars(
+        description = "A regular expression over the decoded text. Compiled per \
+        request against a size limit, and matched without backtracking, so a pathological \
+        pattern costs compile time rather than match time.\n\n\
+        The whole match is the entity, unless the expression has a capture group named \
+        `entity`: then only that group is, and the rest must be present but stays visible, \
+        as in `badge:\\s*(?P<entity>\\d{5})`. A match where that group is absent or empty \
+        reports nothing."
+    )]
     Pattern {
         /// The expression, in `regex` crate syntax.
+        #[schemars(
+            description = "The expression, in RE2-style syntax: no lookaround and no \
+            backreferences."
+        )]
         pattern: String,
     },
     /// A literal term list, matched whole-word.

@@ -21,10 +21,9 @@ use crate::component::Backend;
 /// How a configured recognizer talks to its NER backend.
 ///
 /// One rig variant today (BentoML-hosted). Extensible with
-/// authenticated variants (managed NER services) later; the
-/// `Mock` variant exists only when the consuming crate enables
-/// the `mocks` feature, so the wire rejects
-/// `kind = "mock"` in production builds.
+/// authenticated variants (managed NER services) later; the `Mock`
+/// variant exists only when the consuming crate enables the `mocks`
+/// feature, so the wire rejects `kind = "mock"` in production builds.
 #[derive(Clone, PartialEq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 // Denies unknown fields even though `Component` flattens this:
@@ -34,11 +33,17 @@ use crate::component::Backend;
 // `zero_retention` -- which would otherwise be dropped, leaving a
 // deployment believing it asked for something it did not.
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+#[schemars(
+    description = "How a configured recognizer talks to its NER backend: a BentoML-hosted service, or \
+    Pioneer's managed service where the deployment's build includes it."
+)]
 pub enum NerBackend {
     /// A BentoML-hosted NER service, through the shared `elide-bentoml` client.
     ///
     /// The engine wires that client; each recognizer's URL and model
     /// come from this variant.
+    #[schemars(description = "A BentoML-hosted NER service, at the URL and with the \
+        model given here.")]
     Bento {
         /// Base URL of the BentoML service.
         base_url: String,
@@ -89,7 +94,7 @@ pub enum NerBackend {
         /// Ask Pioneer not to persist the request or its response.
         ///
         /// Off by default, matching the backend: a deployment gets
-        /// Pioneer's own behaviour unless it opts in.
+        /// Pioneer's own behavior unless it opts in.
         ///
         /// Treat this as a *request*, not a guarantee. Pioneer
         /// scopes zero-retention to "eligible use cases" without

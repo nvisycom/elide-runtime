@@ -45,12 +45,19 @@ impl StoredSchema for Audit {
     /// `registry` reads.
     fn schema(registry: &Schema, generator: &mut SchemaGenerator) -> Json {
         let mut schema = <Self as JsonSchema>::json_schema(generator);
-        let report = registry.json_schema::<Report>(generator);
-        schema
+        let mut report = registry.json_schema::<Report>(generator);
+        let properties = schema
             .get_mut("properties")
             .and_then(|properties| properties.as_object_mut())
-            .expect("a struct's schema lists its properties")
-            .insert("report".to_owned(), report.into());
+            .expect("a struct's schema lists its properties");
+        // The derived property carries the field's description; keep it.
+        if let Some(description) = properties
+            .get("report")
+            .and_then(|derived| derived.get("description"))
+        {
+            report.insert("description".to_owned(), description.clone());
+        }
+        properties.insert("report".to_owned(), report.into());
         schema
     }
 }

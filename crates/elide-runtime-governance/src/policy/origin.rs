@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 /// ships. A reviewer who needs that rebuilds the template and
 /// diffs.
 ///
-/// `None` on a policy means hand-authored, not "unknown template".
+/// A policy without one is hand-authored, not built from an unknown
+/// template.
 ///
 /// Both fields are needed: a policy built from v1 of a template
 /// can differ materially from one built from v2 (a widened label
@@ -33,7 +34,7 @@ pub struct TemplateOrigin {
     /// `"pci_dss_pan_hmac_sha256"`.
     #[schemars(with = "String")]
     pub id: HipStr<'static>,
-    /// The template's own semver version, distinct from the crate's
+    /// The template's own semver version, distinct from the runtime's
     /// release version.
     ///
     /// A shipped template bumps this when its labelset or operator

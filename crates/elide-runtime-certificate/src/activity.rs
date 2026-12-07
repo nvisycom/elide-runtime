@@ -20,6 +20,11 @@ use crate::DocumentCertificate;
 /// both: `Uploaded` displays as "uploaded the file". `String`, the
 /// default, is an action already worded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[schemars(
+    description = "One event in a document's history that only the host saw, such \
+    as its upload: `by` did `action`. The action is the host's own, such as `uploaded`, or \
+    already worded text."
+)]
 pub struct HistoryEvent<A = String> {
     /// When it happened.
     #[schemars(with = "String")]
@@ -47,6 +52,11 @@ impl<A> HistoryEvent<A> {
 /// It reads flat, its [kind](CertificateActivityKind) beside who and when:
 /// `{ "at", "by", "kind": "reviewed", "findings": 2 }`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[schemars(
+    description = "One entry in a document's activity: who did what, and when. It \
+    reads flat, its kind beside who and when: \
+    `{ \"at\", \"by\", \"kind\": \"reviewed\", \"findings\": 2 }`."
+)]
 pub struct CertificateActivity<A = String> {
     /// When it happened.
     #[schemars(with = "String")]
@@ -63,11 +73,17 @@ pub struct CertificateActivity<A = String> {
 /// One `kind` names it, whoever's it is: `reviewed` and `redacted`
 /// with their `findings`, or the host's action itself. An action
 /// whose serde form is a string (`Uploaded` as `"uploaded"`) is the
-/// kind. Name no action `reviewed` or `redacted`: read back, the
-/// runtime's own kinds are tried first.
+/// kind. Name no action `reviewed` or `redacted`: the schema reserves
+/// those kinds for the runtime's own, and an entry carrying
+/// `findings` reads back as one of them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[schemars(transform = one_of)]
+#[schemars(
+    description = "What happened in one activity entry, named by its `kind`: \
+    `reviewed` and `redacted` with their `findings`, or the host's own action, such as \
+    `uploaded`. `reviewed` and `redacted` are reserved for the runtime's entries."
+)]
 pub enum CertificateActivityKind<A = String> {
     /// A reviewer's decisions, at their last one.
     Reviewed {
@@ -85,6 +101,10 @@ pub enum CertificateActivityKind<A = String> {
     /// Untagged, and last, so its action is the `kind` itself, read
     /// only when no kind of the runtime's own matched.
     #[serde(untagged)]
+    #[schemars(
+        description = "An event the host saw, as its history gave it: its `kind` is \
+        the host's own action, read only when no kind of the runtime's own matched."
+    )]
     Host {
         /// What they did.
         #[serde(rename = "kind")]

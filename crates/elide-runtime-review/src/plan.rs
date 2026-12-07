@@ -82,12 +82,13 @@ pub struct HiddenItem {
     pub content: HiddenContentKind,
     /// The label its format gave it.
     pub label: String,
-    /// The field's key, for a metadata field (`creator`,
-    /// `GPSLatitude`).
+    /// The field's key, for a metadata field (`"creator"`,
+    /// `"GPSLatitude"`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<String>,
     /// Why it is removed, or `None` when it is kept.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Why it is removed. Absent when it is kept.")]
     pub removal: Option<Removal>,
     /// Whether a reviewer chose to keep it, overriding a removal.
     pub kept_by_reviewer: bool,

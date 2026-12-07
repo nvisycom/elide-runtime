@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use super::text::TextRedaction;
 
-/// Operator spec a `redact` tabular rule carries.
+/// Operator spec a rule's `action` carries for a tabular entity.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TabularRedaction {
@@ -29,11 +29,12 @@ pub enum TabularRedaction {
     ///
     /// Cells are `TextBacked` in elide, so any [`TextRedaction`]
     /// applies unchanged.
+    #[schemars(
+        description = "Run a text operator on the matched cell's content. Cells \
+        hold text, so any text operator applies unchanged."
+    )]
     Cell {
-        /// The text operator to apply, from the full text vocabulary.
-        ///
-        /// That vocabulary is reused as is: Remove, Keep, Mask,
-        /// Replace, Hash, Pseudonymize, Encrypt.
+        /// The text operator to apply: any operator a text rule takes.
         spec: TextRedaction,
     },
     /// Drop the entire row a matched cell sits in.

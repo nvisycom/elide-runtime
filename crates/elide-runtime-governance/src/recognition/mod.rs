@@ -41,21 +41,20 @@ pub const MAX_TERMS: usize = 4096;
 ///
 /// A label with no matcher is legitimate: it joins the catalog, a
 /// policy may scope it, and a reviewer may add entities under it
-/// through [`Edit::Add`]. Nothing detects it automatically — there
-/// is no matcher to look for it — which is the point when the
-/// label marks something only a human can recognise.
+/// through an `add` edit. Nothing detects it automatically — there
+/// is no matcher to look for it — which is the point when the label
+/// marks something only a human can recognize.
 ///
 /// A matcher with no label is refused, since it would detect into
 /// a vocabulary the catalog never held.
 ///
-/// [`Edit::Add`]: https://docs.rs/elide-runtime-review
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Recognition {
     /// Label schemas elide does not ship.
     ///
     /// Only for labels outside the shipped set: one whose id
-    /// collides with a builtin is refused, since it would shadow
+    /// collides with a built-in is refused, since it would shadow
     /// elide's own definition.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom: Vec<Label>,

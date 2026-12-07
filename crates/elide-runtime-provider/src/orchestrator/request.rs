@@ -27,10 +27,8 @@
 //! configuration.
 //!
 //! `correlation_id` is deliberately *not* here. Every call already
-//! takes a [`Document`], and that is where it lives: one id, on the
+//! takes a `Document`, and that is where it lives: one id, on the
 //! thing it identifies.
-//!
-//! [`Document`]: https://docs.rs/elide-runtime
 //!
 //! [`Provider`]: crate::Provider
 
@@ -43,7 +41,7 @@ use crate::detect::ComponentSelection;
 /// What one request supplies beyond its policies.
 ///
 /// Empty by default: a caller asserting nothing about the document,
-/// wanting the codec's own behaviour, every available recognizer,
+/// wanting the codec's own behavior, every available recognizer,
 /// and only the shipped vocabulary passes [`RequestContext::new`].
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]

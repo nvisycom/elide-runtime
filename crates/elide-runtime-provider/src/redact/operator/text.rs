@@ -54,7 +54,7 @@ use crate::redact::dispatch::Target;
 ///   and policy B pseudonymising `email` on the same document
 ///   don't share a namespace: a customer submitting two policies
 ///   with different reasoning about coreference stays isolated.
-///   Materialised lazily on first request per policy.
+///   Materialized lazily on first request per policy.
 /// - **Key provider.** [`TextRedaction::HmacHash`] and
 ///   [`TextRedaction::Encrypt`] resolve their [`KeyProvider`]
 ///   through [`key_provider`]. When it is absent, an
@@ -77,7 +77,7 @@ pub(crate) struct TextOperatorContext {
     /// operators fail to compile with a clear error at request
     /// time.
     pub(crate) key_provider: Option<Arc<dyn KeyProvider>>,
-    /// Per-policy pseudonym vaults, materialised lazily on first
+    /// Per-policy pseudonym vaults, materialized lazily on first
     /// access. Wrapped in [`RefCell`] because operator build is
     /// single-threaded (per-request compile) and each vault holds
     /// its own thread-safe [`Arc<Mutex<...>>`] for the concurrent
@@ -86,7 +86,7 @@ pub(crate) struct TextOperatorContext {
 }
 
 /// Per-policy pseudonym vault registry. One vault per policy id,
-/// materialised lazily.
+/// materialized lazily.
 type PseudonymVaults = HashMap<Uuid, InMemoryVault<PseudonymizeKey, TextReplacement>>;
 
 impl TextOperatorContext {

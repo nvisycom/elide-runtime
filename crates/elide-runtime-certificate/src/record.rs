@@ -28,9 +28,7 @@ use uuid::Uuid;
 /// [document](Self::document)'s digests against the files, each
 /// [policy](Self::policies)'s digest against the policy, and the
 /// [redaction](Self::redaction)'s report digest against the stored
-/// [`AppliedReport`].
-///
-/// [`AppliedReport`]: elide::report::AppliedReport
+/// [applied report](elide::report::AppliedReport).
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct DocumentCertificate {
     /// The file anonymize read, and the file it wrote.

@@ -39,8 +39,8 @@ use crate::feature::RateLimit;
 
 /// One configured recognizer or enricher, generic over its backend.
 ///
-/// The wire shape is the backend's own fields plus `name` and
-/// `tags`, so a config reads as one flat object rather than a
+/// The wire shape is the backend's own fields plus `name`, `tags`
+/// and `rate_limit`, so a config reads as one flat object rather than a
 /// nested one.
 ///
 /// Deliberately *not* `deny_unknown_fields`, unlike the lineups
@@ -58,8 +58,8 @@ use crate::feature::RateLimit;
 #[schemars(bound = "B: JsonSchema")]
 #[schemars(
     description = "One configured recognizer or enricher: the backend's own fields \
-    plus `name` and `tags`, as one flat object. A key that is neither, such as `tgas` for \
-    `tags`, is refused."
+    plus `name`, `tags` and `rate_limit`, as one flat object. Any other key, such as `tgas` \
+    for `tags`, is refused."
 )]
 pub struct Component<B> {
     /// Component name, unique across its lineup, that audits and

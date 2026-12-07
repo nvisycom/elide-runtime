@@ -80,7 +80,7 @@ pub struct CustomMatcher {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 #[schemars(
     description = "What a custom matcher scans for: a regular expression or a list \
-    of terms. Exactly one of the two, so a matcher that matches nothing cannot be written."
+    of terms. Exactly one of the two."
 )]
 pub enum MatchOn {
     /// A regular expression over the decoded text.

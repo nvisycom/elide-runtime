@@ -74,8 +74,9 @@ use serde::{Deserialize, Serialize};
 ///
 /// - **Plain string** (`"90 or older"`): English-only shorthand.
 /// - **Localized map** (`{"en": "90 or older", "fr": "90 ou plus"}`):
-///   one entry per language the deployment ships; missing locales
-///   fall back to English at render time.
+///   one entry per language the deployment ships; a missing locale
+///   falls back to English at render time, or to another entry
+///   when there is no English one.
 /// - **Format template** (`{"format": "{n} or older"}`): the
 ///   engine substitutes `{n}` for the threshold, so a ceiling of
 ///   `90` renders `"90 or older"` without the caller repeating the
@@ -94,7 +95,8 @@ use serde::{Deserialize, Serialize};
     of three forms:\n\n\
     - A plain string (`\"90 or older\"`): English only.\n\
     - A localized map (`{\"en\": \"90 or older\", \"fr\": \"90 ou plus\"}`): one entry per \
-    language the deployment ships; missing languages fall back to English.\n\
+    language the deployment ships; a missing language falls back to English, or to \
+    another entry when there is no English one.\n\
     - A format template (`{\"format\": \"{n} or older\"}`): the engine substitutes `{n}` \
     for the threshold, the same in every language.\n\n\
     An object holding `format` is a template and holds nothing else, so \

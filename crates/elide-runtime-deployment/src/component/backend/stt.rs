@@ -14,7 +14,7 @@
 //!   (for the list-enrichers accessor) + backend selection with its
 //!   per-kind fields flattened onto the wire.
 //! - [`SttBackend`] is the discriminated backend enum: a
-//!   self-hosted BentoML service, or Deepgram's hosted API under
+//!   BentoML service, or Deepgram's hosted API under
 //!   the `deepgram` feature.
 //!
 //! [`Component<SttBackend>`]: crate::component::Component
@@ -27,10 +27,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::component::Backend;
 
-///
 /// How a configured enricher talks to its STT backend.
 ///
-/// Self-hosted BentoML, or Deepgram's hosted API when the consuming
+/// A BentoML service, or Deepgram's hosted API when the consuming
 /// crate enables the `deepgram` feature. The `Mock` variant exists
 /// only under `mocks`, so the wire rejects `kind = "mock"` in
 /// production builds.
@@ -44,7 +43,7 @@ use crate::component::Backend;
 // deployment believing it asked for something it did not.
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 #[schemars(
-    description = "How a configured enricher talks to its STT backend: a self-hosted BentoML service, \
+    description = "How a configured enricher talks to its STT backend: a BentoML service, \
     or Deepgram's hosted API where the deployment's build includes it."
 )]
 pub enum SttBackend {

@@ -1,8 +1,9 @@
 <div align="center">
 
-<img src=".github/assets/logo.png" alt="Elide Runtime" width="104" height="104" />
-
-# Elide Runtime
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-text-dark.png" />
+  <img src=".github/assets/logo-text.png" alt="Elide Runtime" width="400" height="114" />
+</picture>
 
 **Multimodal redaction pipeline as a stateless Rust library.**
 

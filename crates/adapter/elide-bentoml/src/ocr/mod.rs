@@ -1,19 +1,17 @@
-//! [`BentoOcr`]: a [`Backend`] backed by the
-//! `elide-ocr` BentoML service.
+//! [`BentoOcr`]: a [`Backend`] backed by the `elide-ocr` BentoML service.
 //!
-//! Wire contract: `POST /recognize` accepts a batched list of
-//! requests (each carrying base64-encoded image bytes + a
-//! confidence threshold) and returns the matching list of
-//! responses. Each response is a `Page -> Block -> Line -> Word`
-//! tree; elide's [`Layout`] is a flat list of [`LayoutRegion`]s, so
-//! this backend emits at the deepest level with content — words where
-//! they exist, and the block or line itself where its children are
-//! empty, which the contract permits. Per-call correlation IDs
-//! propagate as `x-request-id` headers when set.
+//! Wire contract: `POST /recognize` accepts a batched list of requests (each
+//! carrying base64-encoded image bytes + a confidence threshold) and returns
+//! the matching list of responses. Each response is a
+//! `Page -> Block -> Line -> Word` tree; elide's [`Layout`] is a flat list of
+//! [`LayoutRegion`]s, so this backend emits at the deepest level with content —
+//! words where they exist, and the block or line itself where its children are
+//! empty, which the contract permits. Per-call correlation IDs propagate as
+//! `x-request-id` headers when set.
 //!
-//! Wire types live in the private `request` (outgoing) and
-//! `response` (incoming) submodules; only the public
-//! [`BentoOcr`] backend is part of this crate's API.
+//! Wire types live in the private `request` (outgoing) and `response`
+//! (incoming) submodules; only the public [`BentoOcr`] backend is part of this
+//! crate's API.
 //!
 //! [`Backend`]: elide_core::backend::Backend
 //! [`Layout`]: elide_image::modality::Layout
@@ -45,33 +43,31 @@ const ROUTE: &str = "recognize";
 
 /// BentoML OCR backend: text recognition over an `elide-ocr` service.
 ///
-/// Owns a cached [`Endpoint`] pointing at the `elide-ocr`
-/// `/recognize` route, plus the per-deployment model id (named
-/// on every response it decodes) and a default per-word
-/// confidence threshold (the service drops anything weaker before
-/// returning).
+/// Owns a cached [`Endpoint`] pointing at the `elide-ocr` `/recognize` route,
+/// plus the per-deployment model id (named on every response it decodes) and a
+/// default per-word confidence threshold (the service drops anything weaker
+/// before returning).
 #[derive(Debug, Clone)]
 pub struct BentoOcr {
-    /// Pre-built endpoint at the `/recognize` route. Cloned per
-    /// call so per-request headers (`x-request-id`) layer onto a
-    /// fresh instance without rebuilding the route.
-    /// Kept past construction so readiness can be probed: `/readyz` is a
-    /// service-level endpoint, not a route, and `Endpoint` does not expose the
-    /// client it was built from.
+    /// Pre-built endpoint at the `/recognize` route. Cloned per call so
+    /// per-request headers (`x-request-id`) layer onto a fresh instance without
+    /// rebuilding the route. Kept past construction so readiness can be probed:
+    /// `/readyz` is a service-level endpoint, not a route, and `Endpoint` does
+    /// not expose the client it was built from.
     client: Client,
     endpoint: Endpoint,
     /// Service-side model identifier each response names.
     model_id: HipStr<'static>,
-    /// Default confidence floor sent on every request; the service
-    /// drops weaker per-word recognitions before responding.
+    /// Default confidence floor sent on every request; the service drops weaker
+    /// per-word recognitions before responding.
     default_threshold: f32,
 }
 
 impl BentoOcr {
     /// Build from a service URL and the deployment's model id.
     ///
-    /// The default per-word confidence threshold is `0.0`, which
-    /// filters nothing and matches the service's own default; use
+    /// The default per-word confidence threshold is `0.0`, which filters
+    /// nothing and matches the service's own default; use
     /// [`with_default_threshold`] to override it.
     ///
     /// [`with_default_threshold`]: Self::with_default_threshold
@@ -88,8 +84,7 @@ impl BentoOcr {
         })
     }
 
-    /// Wait for the service to report itself ready, or give up after
-    /// `timeout`.
+    /// Wait for the service to report itself ready, or give up after `timeout`.
     ///
     /// Construction does not connect, so the first call to a service that is
     /// still loading its model fails as a transport error — and the window is
@@ -98,9 +93,11 @@ impl BentoOcr {
     /// alongside the service should wait here rather than discover this one
     /// failed request at a time.
     ///
-    /// Not called from [`new`](Self::new): construction stays non-async and
-    /// free, so a caller that already knows the service is up pays nothing,
-    /// and one that does not chooses its own deadline.
+    /// Not called from [`new`]: construction stays non-async and free, so a
+    /// caller that already knows the service is up pays nothing, and one that
+    /// does not chooses its own deadline.
+    ///
+    /// [`new`]: Self::new
     pub async fn wait_until_ready(&self, timeout: Duration, interval: Duration) -> Result<()> {
         self.client
             .wait_until_ready(timeout, interval)
@@ -109,19 +106,17 @@ impl BentoOcr {
         Ok(())
     }
 
-    /// Override the per-request default per-word confidence
-    /// threshold.
+    /// Override the per-request default per-word confidence threshold.
     #[must_use]
     pub fn with_default_threshold(mut self, threshold: f32) -> Self {
         self.default_threshold = threshold;
         self
     }
 
-    /// Send one batched `/recognize` POST end-to-end: encode
-    /// each [`OcrRequest`] to its wire form, POST the batch
-    /// (layering `x-request-id` when any request carries a
-    /// correlation id), decode the wire responses back to
-    /// [`OcrResponse`]s.
+    /// Send one batched `/recognize` POST end-to-end: encode each
+    /// [`OcrRequest`] to its wire form, POST the batch (layering `x-request-id`
+    /// when any request carries a correlation id), decode the wire responses
+    /// back to [`OcrResponse`]s.
     async fn post_recognize(
         &self,
         requests: &[OcrRequest],
@@ -156,8 +151,7 @@ impl BentoOcr {
 }
 
 impl BentoOcr {
-    /// The model each response names: the one this deployment
-    /// configured.
+    /// The model each response names: the one this deployment configured.
     fn model(&self) -> ModelId {
         ModelId::new(self.model_id.clone())
     }
@@ -182,15 +176,17 @@ impl Backend for BentoOcr {
 
     /// Overridden: the `elide-ocr` service takes a batch in one POST, so the
     /// whole slice goes in a single round trip rather than the default's
-    /// sequential fan-out over [`call`](Self::call).
+    /// sequential fan-out over [`call`].
     ///
     /// Responses come back in request order. An empty batch makes no call.
     ///
-    /// The slice is sent as one POST, however long it is: the service splits
-    /// it into its own batch windows server-side. One POST must still finish
+    /// The slice is sent as one POST, however long it is: the service splits it
+    /// into its own batch windows server-side. One POST must still finish
     /// inside the service's request timeout, so a caller coalescing a whole
-    /// document wraps this in `elide::backend::limit::BatchChunked` to
-    /// spread it over several requests.
+    /// document wraps this in `elide::backend::limit::BatchChunked` to spread
+    /// it over several requests.
+    ///
+    /// [`call`]: Self::call
     async fn call_batch(&self, requests: Vec<OcrRequest>) -> Result<Vec<OcrResponse>> {
         if requests.is_empty() {
             return Ok(Vec::new());

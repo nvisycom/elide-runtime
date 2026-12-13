@@ -50,6 +50,9 @@ does today rather than how it got here.
   against the report, then applied as one elide review under the
   actor the host authenticated, so a set that cannot apply in full
   applies not at all, and an edit cannot claim to be someone else's.
+  `ReportSummary` summarizes a report's entities for a review screen,
+  without their trails and without what detection dropped: each with
+  elide's own fields, whether it is suppressed, and its origins.
 
 ### Detection and redaction
 

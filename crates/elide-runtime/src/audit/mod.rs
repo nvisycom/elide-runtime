@@ -1,36 +1,37 @@
-//! [`Audit`]: what analyze found in one document, held by the host
-//! between [`Engine::analyze`] and [`Engine::anonymize`].
+//! [`Audit`]: what analyze found in one document, held by the host between
+//! [`Engine::analyze`] and [`Engine::anonymize`].
 //!
-//! An audit is elide's [`Report`], amended by review, beside what
-//! anonymize needs that elide does not model: the [file](Source) it
-//! was read from, and the request it [replays](Replay). It holds
-//! references and decisions, none of the document's content: the
-//! enrichment a re-analysis reuses (an OCR layout, a transcript)
-//! travels beside it in [`Analyzed`](crate::Analyzed).
+//! An audit is elide's [`Report`], amended by review, beside what anonymize
+//! needs that elide does not model: the [file] it was read from, and the
+//! request it [replays]. It holds references and decisions, none of the
+//! document's content: the enrichment a re-analysis reuses (an OCR layout, a
+//! transcript) travels beside it in [`Analyzed`].
 //!
-//! It is the issuer's, never the certificate recipient's: its
-//! [`Source`] holds the original's plain digest and the salt that
-//! seals the certificate's, and either lets whoever holds the
-//! redacted file test a guess at a withheld value. Keep it as
-//! private as the original, and out of logs and exports that leave
-//! the issuer.
+//! It is the issuer's, never the certificate recipient's: its [`Source`] holds
+//! the original's plain digest and the salt that seals the certificate's, and
+//! either lets whoever holds the redacted file test a guess at a withheld
+//! value. Keep it as private as the original, and out of logs and exports that
+//! leave the issuer.
 //!
-//! A host persists it however it likes: serialize it, keep its
-//! [`digest`](Audit::digest) where the audit's carrier cannot change
-//! it, and read it back against that digest with [`Schema::read`],
-//! as it would a report.
+//! A host persists it however it likes: serialize it, keep its [`digest`] where
+//! the audit's carrier cannot change it, and read it back against that digest
+//! with [`Schema::read`], as it would a report.
 //!
-//! An audit is [`Serialize`] but not `Deserialize`: reading one back
-//! goes through [`Schema::read`], which checks it against the digest
-//! it had when written and reads its report's modalities under the
-//! host's registry. [`Schema::json_schema`] describes it under that
-//! registry, its own `JsonSchema` under [`Schema::builtin`].
+//! An audit is [`Serialize`] but not `Deserialize`: reading one back goes
+//! through [`Schema::read`], which checks it against the digest it had when
+//! written and reads its report's modalities under the host's registry.
+//! [`Schema::json_schema`] describes it under that registry, its own
+//! `JsonSchema` under [`Schema::builtin`].
 //!
 //! [`Engine::analyze`]: crate::Engine::analyze
 //! [`Engine::anonymize`]: crate::Engine::anonymize
 //! [`Schema::read`]: elide::schema::Schema::read
 //! [`Schema::json_schema`]: elide::schema::Schema::json_schema
 //! [`Schema::builtin`]: elide::schema::Schema::builtin
+//! [file]: Source
+//! [replays]: Replay
+//! [`Analyzed`]: crate::Analyzed
+//! [`digest`]: Audit::digest
 
 mod replay;
 mod source;
@@ -54,9 +55,8 @@ pub use self::unhandled::Unhandled;
 pub struct Audit {
     /// The detections, each with its provenance.
     ///
-    /// Read it through [`Report::parts`], and change it only through
-    /// a review: [`EditSet::apply`] records each decision on the
-    /// entities it touches.
+    /// Read it through [`Report::parts`], and change it only through a review:
+    /// [`EditSet::apply`] records each decision on the entities it touches.
     ///
     /// [`EditSet::apply`]: crate::review::EditSet::apply
     #[schemars(schema_with = "stored::builtin_report")]
@@ -74,14 +74,15 @@ pub struct Audit {
 impl Audit {
     /// A digest of the whole audit, covering everything anonymize acts on.
     ///
-    /// It spans the report with every entity's trail, the source, and
-    /// what the audit replays, since anonymize acts on each.
+    /// It spans the report with every entity's trail, the source, and what the
+    /// audit replays, since anonymize acts on each.
     ///
-    /// What [`Schema::read`](elide::schema::Schema::read) checks an
-    /// audit against. Keep it where the audit's carrier cannot change
-    /// it: on the side that wrote the audit, in a write-once store,
-    /// or signed with a key the deployment holds. It changes with
-    /// the report, so take it again after a review.
+    /// What [`Schema::read`] checks an audit against. Keep it where the audit's
+    /// carrier cannot change it: on the side that wrote the audit, in a
+    /// write-once store, or signed with a key the deployment holds. It changes
+    /// with the report, so take it again after a review.
+    ///
+    /// [`Schema::read`]: elide::schema::Schema::read
     #[must_use]
     pub fn digest(&self) -> AuditDigest {
         elide::schema::digest(self)

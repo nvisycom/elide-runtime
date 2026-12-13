@@ -1,14 +1,13 @@
-//! The code path for authoring a deployment, and that it lowers
-//! into the same value a file deserializes into.
+//! The code path for authoring a deployment, and that it lowers into the same
+//! value a file deserializes into.
 
 use elide_runtime_deployment::Deployment;
 use elide_runtime_deployment::component::{Availability, NerBackend, OcrBackend};
 
 /// The builder and the struct literal produce the same deployment.
 ///
-/// This is the property that keeps the two authoring paths from
-/// drifting: whatever the builder can express, a configuration
-/// file can, and vice versa.
+/// This is the property that keeps the two authoring paths from drifting:
+/// whatever the builder can express, a configuration file can, and vice versa.
 #[test]
 fn the_builder_and_a_literal_agree() {
     let built = Deployment::builder()
@@ -63,8 +62,8 @@ fn an_empty_builder_is_the_default_deployment() {
     );
 }
 
-/// Several components in one lineup keep their order, which is
-/// what a deployment's precedence depends on.
+/// Several components in one lineup keep their order, which is what a
+/// deployment's precedence depends on.
 #[test]
 fn a_lineup_keeps_the_order_it_was_built_in() {
     let built = Deployment::builder()

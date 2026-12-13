@@ -1,13 +1,14 @@
 //! Deployment knobs that are not a component lineup.
 //!
-//! A [`Component`](crate::component::Component) says "this backend
-//! exists, here is how to reach it". The settings here configure
-//! something that is always present instead, so they have no
-//! lineup and no per-request selection: a request cannot ask for a
+//! A [`Component`] says "this backend exists, here is how to reach it". The
+//! settings here configure something that is always present instead, so they
+//! have no lineup and no per-request selection: a request cannot ask for a
 //! different rate limit.
 //!
-//! Each one exists because elide offers the capability and a
-//! deployment had no way to state it.
+//! Each one exists because elide offers the capability and a deployment had no
+//! way to state it.
+//!
+//! [`Component`]: crate::component::Component
 
 use elide::primitive::LanguageTag;
 use schemars::JsonSchema;
@@ -15,21 +16,20 @@ use serde::{Deserialize, Serialize};
 
 /// How language detection runs: which languages it may choose between.
 ///
-/// Language detection is always wired — a recognizer that filters
-/// by language needs it — so this narrows rather than enables.
+/// Language detection is always wired — a recognizer that filters by language
+/// needs it — so this narrows rather than enables.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Lingua {
     /// The languages detection may return, as BCP-47 tags.
     ///
-    /// Empty means unrestricted: every language the build's lingua
-    /// model knows. Naming candidates both sharpens accuracy — the
-    /// detector is not choosing between seventy languages — and
-    /// bounds the work per document.
+    /// Empty means unrestricted: every language the build's lingua model knows.
+    /// Naming candidates both sharpens accuracy — the detector is not choosing
+    /// between seventy languages — and bounds the work per document.
     ///
-    /// Tags are checked as they are read, so a typo fails the
-    /// deployment rather than silently narrowing detection to nothing.
+    /// Tags are checked as they are read, so a typo fails the deployment rather
+    /// than silently narrowing detection to nothing.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub candidates: Vec<LanguageTag>,
 }
@@ -44,15 +44,13 @@ impl Lingua {
 
 /// How often a backend may be called, and how many calls may run at once.
 ///
-/// Applies per configured component, wrapping its backend the way
-/// usage accounting does. A deployment sharing one hosted model
-/// across tenants uses this to keep a single caller from spending
-/// the whole quota.
+/// Applies per configured component, wrapping its backend the way usage
+/// accounting does. A deployment sharing one hosted model across tenants uses
+/// this to keep a single caller from spending the whole quota.
 ///
-/// Absent means unlimited: the runtime adds no limit of its own,
-/// since the backend's own quota is the one that matters and a
-/// second, invisible limit would be harder to diagnose than no
-/// limit at all.
+/// Absent means unlimited: the runtime adds no limit of its own, since the
+/// backend's own quota is the one that matters and a second, invisible limit
+/// would be harder to diagnose than no limit at all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -61,34 +59,32 @@ pub struct RateLimit {
     pub requests: u32,
     /// The window `requests` is counted over, in seconds.
     ///
-    /// Defaults to sixty, so `requests` alone reads as
-    /// requests-per-minute.
+    /// Defaults to sixty, so `requests` alone reads as requests-per-minute.
     #[serde(default = "default_interval")]
     pub interval_seconds: u32,
     /// How many calls may arrive at once before the rate applies.
     ///
-    /// Defaults to `requests`, which lets a burst spend the whole
-    /// window's budget immediately and then wait — the behavior a
-    /// caller expects when it has not asked for smoothing.
+    /// Defaults to `requests`, which lets a burst spend the whole window's
+    /// budget immediately and then wait — the behavior a caller expects when it
+    /// has not asked for smoothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub burst: Option<u32>,
     /// How many calls may be in flight at once.
     ///
-    /// Independent of the rate: a slow backend can be under its
-    /// rate limit and still have a hundred requests outstanding.
+    /// Independent of the rate: a slow backend can be under its rate limit and
+    /// still have a hundred requests outstanding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_concurrent: Option<usize>,
     /// How many requests a single batched call may carry.
     ///
-    /// A recognizer coalescing a whole document's segments produces one
-    /// call, which must then finish inside the provider's request
-    /// timeout however large it is. Set this and the batch is split
-    /// into consecutive calls, each with its own timeout, so a long
-    /// document does not depend on one request completing.
+    /// A recognizer coalescing a whole document's segments produces one call,
+    /// which must then finish inside the provider's request timeout however
+    /// large it is. Set this and the batch is split into consecutive calls,
+    /// each with its own timeout, so a long document does not depend on one
+    /// request completing.
     ///
-    /// Unset means the backend is called with whatever batch it is
-    /// given, which is correct for a provider that imposes no such
-    /// bound of its own.
+    /// Unset means the backend is called with whatever batch it is given, which
+    /// is correct for a provider that imposes no such bound of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_batch_size: Option<usize>,
 }
@@ -122,17 +118,17 @@ impl RateLimit {
 
     /// Check this describes a limiter that can admit a call.
     ///
-    /// The decorators this configures panic on a zero rate,
-    /// interval, burst or permit count — each would be a limiter
-    /// that never admits anything. Validating here turns a bad
-    /// configuration file into a load error naming the field,
-    /// rather than a panic from inside a request.
+    /// The decorators this configures panic on a zero rate, interval, burst or
+    /// permit count — each would be a limiter that never admits anything.
+    /// Validating here turns a bad configuration file into a load error naming
+    /// the field, rather than a panic from inside a request.
     ///
     /// # Errors
     ///
-    /// Returns [`Configuration`](elide::ErrorKind::Configuration) naming the
-    /// offending field, prefixed by `component` so an operator can
-    /// find it.
+    /// Returns [`Configuration`] naming the offending field, prefixed by
+    /// `component` so an operator can find it.
+    ///
+    /// [`Configuration`]: elide::ErrorKind::Configuration
     pub fn validate(&self, component: &str) -> elide::Result<()> {
         let bad = |field: &str, value: String| {
             elide::Error::configuration(format!(

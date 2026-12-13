@@ -1,22 +1,19 @@
 //! Text-modality operator builder, shared with `tabular`.
 //!
-//! Cells in a tabular are `TextBacked` in elide, so the same
-//! concrete operators (`Remove`, `Keep`, `Mask`, `Replace`,
-//! `Sha2Hash`, `HmacHash`, `Truncate`, `Clamp`, `GeneralizeDate`,
-//! `Fake`, `Pseudonymize`, `AesEncrypt`) implement `Operator<Text>`
-//! *and* `Operator<Tabular>`. This module owns the `TextRedaction
-//! -> elide operator` bridge once; per-modality entry files feed
+//! Cells in a tabular are `TextBacked` in elide, so the same concrete operators
+//! (`Remove`, `Keep`, `Mask`, `Replace`, `Sha2Hash`, `HmacHash`, `Truncate`,
+//! `Clamp`, `GeneralizeDate`, `Fake`, `Pseudonymize`, `AesEncrypt`) implement
+//! `Operator<Text>` *and* `Operator<Tabular>`. This module owns the
+//! `TextRedaction -> elide operator` bridge once; per-modality entry files feed
 //! their [`Target`] here.
 //!
-//! Every arm returns an `Arc<dyn DynOperator<M>>`: an [`Arc`]
-//! rather than a [`Box`] so the same handle can seed a [`Fake`]
-//! fallback as easily as it can attach on its own. An
-//! `Arc<dyn DynOperator<M>>` is an [`Operator`] again, so the
-//! shared handle drops straight into [`Rule::label`]. That
-//! turns the wire → runtime bridge into a `match` returning one
-//! type: no per-variant enum, no fan-out of concrete
-//! `WithFallback<primary, fallback>` combinations at the source
-//! level.
+//! Every arm returns an `Arc<dyn DynOperator<M>>`: an [`Arc`] rather than a
+//! [`Box`] so the same handle can seed a [`Fake`] fallback as easily as it can
+//! attach on its own. An `Arc<dyn DynOperator<M>>` is an [`Operator`] again, so
+//! the shared handle drops straight into [`Rule::label`]. That turns the wire →
+//! runtime bridge into a `match` returning one type: no per-variant enum, no
+//! fan-out of concrete `WithFallback<primary, fallback>` combinations at the
+//! source level.
 //!
 //! [`Rule::label`]: elide::redaction::Rule::label
 
@@ -41,29 +38,25 @@ use uuid::Uuid;
 
 use crate::redact::dispatch::Target;
 
-/// Engine-side context the text operator compiler reads at
-/// build time.
+/// Engine-side context the text operator compiler reads at build time.
 ///
-/// Two pieces of per-request state, both keyed by
-/// [`Policy::id`]:
+/// Two pieces of per-request state, both keyed by [`Policy::id`]:
 ///
-/// - **Pseudonym vaults.** [`TextRedaction::Pseudonymize`]
-///   resolves through an [`InMemoryVault`] so every mention of
-///   the same entity within a request draws the same surrogate.
-///   The vault is *per-policy*: policy A pseudonymising `email`
-///   and policy B pseudonymising `email` on the same document
-///   don't share a namespace: a customer submitting two policies
-///   with different reasoning about coreference stays isolated.
-///   Materialized lazily on first request per policy.
+/// - **Pseudonym vaults.** [`TextRedaction::Pseudonymize`] resolves through an
+///   [`InMemoryVault`] so every mention of the same entity within a request
+///   draws the same surrogate. The vault is *per-policy*: policy A
+///   pseudonymising `email` and policy B pseudonymising `email` on the same
+///   document don't share a namespace: a customer submitting two policies with
+///   different reasoning about coreference stays isolated. Materialized lazily
+///   on first request per policy.
 /// - **Key provider.** [`TextRedaction::HmacHash`] and
-///   [`TextRedaction::Encrypt`] resolve their [`KeyProvider`]
-///   through [`key_provider`]. When it is absent, an
-///   `HmacHash`/`Encrypt` policy fails to compile with a clear
-///   error at request time.
+///   [`TextRedaction::Encrypt`] resolve their [`KeyProvider`] through
+///   [`key_provider`]. When it is absent, an `HmacHash`/`Encrypt` policy fails
+///   to compile with a clear error at request time.
 ///
-/// One context per request, built when its anonymizers are; every
-/// operator built during that request shares the same handle, so
-/// lookups are cheap [`Arc`] clones.
+/// One context per request, built when its anonymizers are; every operator
+/// built during that request shares the same handle, so lookups are cheap
+/// [`Arc`] clones.
 ///
 /// [`InMemoryVault`]: elide::redaction::vault::InMemoryVault
 /// [`Policy::id`]: elide_runtime_governance::policy::Policy::id
@@ -72,26 +65,23 @@ use crate::redact::dispatch::Target;
 /// [`TextRedaction::Pseudonymize`]: elide_runtime_governance::redaction::TextRedaction::Pseudonymize
 /// [`key_provider`]: Self::key_provider
 pub(crate) struct TextOperatorContext {
-    /// Engine-level key provider used by every policy's
-    /// `HmacHash`/`Encrypt` operator. When absent, those
-    /// operators fail to compile with a clear error at request
-    /// time.
+    /// Engine-level key provider used by every policy's `HmacHash`/`Encrypt`
+    /// operator. When absent, those operators fail to compile with a clear
+    /// error at request time.
     pub(crate) key_provider: Option<Arc<dyn KeyProvider>>,
-    /// Per-policy pseudonym vaults, materialized lazily on first
-    /// access. Wrapped in [`RefCell`] because operator build is
-    /// single-threaded (per-request compile) and each vault holds
-    /// its own thread-safe [`Arc<Mutex<...>>`] for the concurrent
-    /// apply phase.
+    /// Per-policy pseudonym vaults, materialized lazily on first access.
+    /// Wrapped in [`RefCell`] because operator build is single-threaded
+    /// (per-request compile) and each vault holds its own thread-safe
+    /// [`Arc<Mutex<...>>`] for the concurrent apply phase.
     pseudonym_vaults: RefCell<PseudonymVaults>,
 }
 
-/// Per-policy pseudonym vault registry. One vault per policy id,
-/// materialized lazily.
+/// Per-policy pseudonym vault registry. One vault per policy id, materialized
+/// lazily.
 type PseudonymVaults = HashMap<Uuid, InMemoryVault<PseudonymizeKey, TextReplacement>>;
 
 impl TextOperatorContext {
-    /// Fresh context for one request. The vault map is empty and
-    /// grown lazily.
+    /// Fresh context for one request. The vault map is empty and grown lazily.
     pub(crate) fn new(key_provider: Option<Arc<dyn KeyProvider>>) -> Self {
         Self {
             key_provider,
@@ -99,10 +89,10 @@ impl TextOperatorContext {
         }
     }
 
-    /// Get or create the pseudonym vault for `policy_id`. The
-    /// returned [`InMemoryVault`] clones its inner
-    /// `Arc<Mutex<HashMap>>`, so multiple operators built for the
-    /// same policy share the same underlying vault state.
+    /// Get or create the pseudonym vault for `policy_id`. The returned
+    /// [`InMemoryVault`] clones its inner `Arc<Mutex<HashMap>>`, so multiple
+    /// operators built for the same policy share the same underlying vault
+    /// state.
     fn pseudonym_vault_for(
         &self,
         policy_id: Uuid,
@@ -117,22 +107,21 @@ impl TextOperatorContext {
 
 /// Type-erased shared handle to a modality-`M` operator.
 ///
-/// `Arc<dyn DynOperator<M>>`: [`Arc`] rather than [`Box`] so the
-/// same handle can seed a [`Fake`] fallback and still attach as
-/// its own operator. [`Operator`] returns `impl Future`, so it is
-/// not a trait object; [`DynOperator`] is its boxed-future form,
-/// and an `Arc` of one is an [`Operator`] again, so the shared
-/// handle drops directly into [`Rule::label`] with no unwrap.
+/// `Arc<dyn DynOperator<M>>`: [`Arc`] rather than [`Box`] so the same handle
+/// can seed a [`Fake`] fallback and still attach as its own operator.
+/// [`Operator`] returns `impl Future`, so it is not a trait object;
+/// [`DynOperator`] is its boxed-future form, and an `Arc` of one is an
+/// [`Operator`] again, so the shared handle drops directly into [`Rule::label`]
+/// with no unwrap.
 ///
 /// [`Rule::label`]: elide::redaction::Rule::label
 pub(in crate::redact) type SharedTextOp<M> = Arc<dyn DynOperator<M>>;
 
 /// Compile `spec` into a boxed operator and attach it to `target`.
 ///
-/// Thin wrapper over [`build`] that immediately hands the built
-/// operator to [`Target::attach_with`]. Split so callers that
-/// want the operator without attaching (future test hooks, etc.)
-/// can reach for `build` directly.
+/// Thin wrapper over [`build`] that immediately hands the built operator to
+/// [`Target::attach_with`]. Split so callers that want the operator without
+/// attaching (future test hooks, etc.) can reach for `build` directly.
 pub(in crate::redact) fn compile_and_attach<M>(
     spec: &TextRedaction,
     ctx: &TextOperatorContext,
@@ -159,19 +148,16 @@ where
 
 /// Build the concrete elide operator for `spec` and box it.
 ///
-/// One match arm per wire variant. Each arm constructs the
-/// concrete elide operator (or the concrete
-/// `WithFallback<primary, fallback>` for a declinable primary
-/// with an explicit fallback) and returns it boxed. Consumers
-/// treat the result as an opaque `impl Operator<M>`; the
-/// concrete type lives only on the stack for the duration of the
-/// arm's `Arc::new`.
+/// One match arm per wire variant. Each arm constructs the concrete elide
+/// operator (or the concrete `WithFallback<primary, fallback>` for a declinable
+/// primary with an explicit fallback) and returns it boxed. Consumers treat the
+/// result as an opaque `impl Operator<M>`; the concrete type lives only on the
+/// stack for the duration of the arm's `Arc::new`.
 ///
-/// The where clause names every concrete elide operator this
-/// function might construct. Rust trait aliases don't propagate
-/// where-clauses to callers (RFC 1733 is unstable), so the list
-/// lives inline on each function that needs it rather than
-/// behind a supertrait. Text and tabular both satisfy it.
+/// The where clause names every concrete elide operator this function might
+/// construct. Rust trait aliases don't propagate where-clauses to callers (RFC
+/// 1733 is unstable), so the list lives inline on each function that needs it
+/// rather than behind a supertrait. Text and tabular both satisfy it.
 pub(in crate::redact) fn build<M>(
     spec: &TextRedaction,
     ctx: &TextOperatorContext,
@@ -270,10 +256,9 @@ where
     })
 }
 
-/// Box `primary` bare, or box `WithFallback::new(primary, terminal)`
-/// when a fallback is set. One inner match over the 4 terminal
-/// variants: the concrete `WithFallback<primary, terminal>` never
-/// escapes this function.
+/// Box `primary` bare, or box `WithFallback::new(primary, terminal)` when a
+/// fallback is set. One inner match over the 4 terminal variants: the concrete
+/// `WithFallback<primary, terminal>` never escapes this function.
 fn box_with_optional_fallback<M, P>(
     primary: P,
     fallback: Option<&TerminalFallback>,
@@ -312,8 +297,8 @@ fn build_mask(mask_char: char, keep_prefix: usize, keep_suffix: usize) -> Mask {
 
 /// Build a [`Clamp`] from wire fields.
 ///
-/// A side applies only with both its threshold and its bucket;
-/// governance refuses a policy setting one without the other.
+/// A side applies only with both its threshold and its bucket; governance
+/// refuses a policy setting one without the other.
 fn build_clamp(
     ceiling: Option<f64>,
     ceiling_bucket: Option<&ClampBucket>,

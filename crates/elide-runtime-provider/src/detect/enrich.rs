@@ -1,11 +1,10 @@
 //! Per-enricher compile helpers: language, OCR, STT.
 //!
-//! Symmetric with the recognizer helpers ([`super::ner`],
-//! [`super::pattern`], [`super::llm`], [`super::custom`]).
-//! Enrichers run before recognition and stamp side-channel data
-//! (language hint, OCR'd text layout, audio transcript segments)
-//! onto the per-request context so downstream recognizers pick it
-//! up transparently.
+//! Symmetric with the recognizer helpers ([`super::ner`], [`super::pattern`],
+//! [`super::llm`], [`super::custom`]). Enrichers run before recognition and
+//! stamp side-channel data (language hint, OCR'd text layout, audio transcript
+//! segments) onto the per-request context so downstream recognizers pick it up
+//! transparently.
 //!
 //! Each enricher is at-most-one per analyzer.
 
@@ -34,15 +33,14 @@ use crate::detect::{OcrBackend, SttBackend};
 
 /// Attach the lingua language-detection enricher.
 ///
-/// Writes the detected language into the per-request recognizer
-/// context, so pattern/NER/LLM downstream see what it wrote. The
-/// detector considers every language lingua was compiled with.
+/// Writes the detected language into the per-request recognizer context, so
+/// pattern/NER/LLM downstream see what it wrote. The detector considers every
+/// language lingua was compiled with.
 ///
-/// Generic over [`TextRecognizable`], the modalities whose payload
-/// is recognizable text: [`Text`] reads its body directly, and
-/// tabular reads each cell. A caller-asserted language on the
-/// request scope wins; the enricher skips detection entirely when
-/// one is present.
+/// Generic over [`TextRecognizable`], the modalities whose payload is
+/// recognizable text: [`Text`] reads its body directly, and tabular reads each
+/// cell. A caller-asserted language on the request scope wins; the enricher
+/// skips detection entirely when one is present.
 ///
 /// [`TextRecognizable`]: elide::modality::TextRecognizable
 /// [`Text`]: elide::modality::text::Text
@@ -62,8 +60,7 @@ pub(super) fn attach_language<M: TextRecognizable>(
 
 /// Attach an [`OcrEnricher`] for the image modality.
 ///
-/// The deployment's `Bento` backend wraps elide-bentoml's
-/// `BentoOcr` client.
+/// The deployment's `Bento` backend wraps elide-bentoml's `BentoOcr` client.
 #[cfg_attr(
     not(feature = "google-document-ai"),
     expect(
@@ -140,16 +137,16 @@ built before a request arrives. Build the provider with \
     })
 }
 
-/// Build the Deepgram backend, going through the SDK client only
-/// when the deployment overrode the base URL.
+/// Build the Deepgram backend, going through the SDK client only when the
+/// deployment overrode the base URL.
 ///
-/// `DeepgramStt::new` builds its own client against Deepgram's
-/// public endpoint, which is the common case; a regional endpoint
-/// or a local stand-in needs the client built explicitly.
+/// `DeepgramStt::new` builds its own client against Deepgram's public endpoint,
+/// which is the common case; a regional endpoint or a local stand-in needs the
+/// client built explicitly.
 ///
-/// The `map_err` names the rejected URL: a bare conversion would
-/// report only that a client could not be built, leaving the
-/// operator to guess which setting was at fault.
+/// The `map_err` names the rejected URL: a bare conversion would report only
+/// that a client could not be built, leaving the operator to guess which
+/// setting was at fault.
 #[cfg(feature = "deepgram")]
 fn deepgram_backend(api_key: &str, base_url: Option<&str>, diarize: bool) -> Result<DeepgramStt> {
     let backend = match base_url {
@@ -178,8 +175,8 @@ fn deepgram_backend(api_key: &str, base_url: Option<&str>, diarize: bool) -> Res
 
 /// Attach an [`SttEnricher`] for the audio modality.
 ///
-/// The deployment's `Bento` backend wraps elide-bentoml's
-/// `BentoStt` client; `Deepgram` wraps elide-deepgram's hosted one.
+/// The deployment's `Bento` backend wraps elide-bentoml's `BentoStt` client;
+/// `Deepgram` wraps elide-deepgram's hosted one.
 ///
 /// [`SttEnricher`]: elide::enrichment::stt::SttEnricher
 pub(super) fn attach_stt(

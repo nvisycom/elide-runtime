@@ -11,19 +11,19 @@ use uuid::Uuid;
 
 /// One pass over one document: its policies, context, and label catalog.
 ///
-/// The policies are what it applies, the context what the caller
-/// asserted about the document, and the catalog the labels those
-/// compile to.
+/// The policies are what it applies, the context what the caller asserted about
+/// the document, and the catalog the labels those compile to.
 ///
-/// What every per-request [`Provider`](super::Provider) method
-/// compiles against. Analyze builds one from the request; anonymize
-/// from the audit analyze wrote, so both passes compile the same
-/// vocabulary.
+/// What every per-request [`Provider`] method compiles against. Analyze builds
+/// one from the request; anonymize from the audit analyze wrote, so both passes
+/// compile the same vocabulary.
 ///
-/// Validated by construction: [`new`](Self::new) compiles the
-/// catalog, so a pass that exists is one whose policies and
-/// vocabularies were accepted, and every method reading it shares
-/// the one catalog rather than compiling its own.
+/// Validated by construction: [`new`] compiles the catalog, so a pass that
+/// exists is one whose policies and vocabularies were accepted, and every
+/// method reading it shares the one catalog rather than compiling its own.
+///
+/// [`Provider`]: super::Provider
+/// [`new`]: Self::new
 #[derive(Debug, Clone)]
 pub struct Pass<'a> {
     policies: &'a [Policy],
@@ -34,17 +34,18 @@ pub struct Pass<'a> {
 }
 
 impl<'a> Pass<'a> {
-    /// A pass applying `policies` to a document the caller describes
-    /// by `context`.
+    /// A pass applying `policies` to a document the caller describes by
+    /// `context`.
     ///
-    /// It detects the labels `recognition` introduces as well as
-    /// elide's own, and is traced under `correlation_id`.
+    /// It detects the labels `recognition` introduces as well as elide's own,
+    /// and is traced under `correlation_id`.
     ///
     /// # Errors
     ///
-    /// Returns [`Configuration`](elide::ErrorKind::Configuration) if
-    /// the policies or vocabularies are refused; see
-    /// [`compile_catalog`].
+    /// Returns [`Configuration`] if the policies or vocabularies are refused;
+    /// see [`compile_catalog`].
+    ///
+    /// [`Configuration`]: elide::ErrorKind::Configuration
     pub fn new(
         policies: &'a [Policy],
         context: &'a DocumentContext,
@@ -66,8 +67,8 @@ impl<'a> Pass<'a> {
         self.policies
     }
 
-    /// What the caller asserts about the document: languages,
-    /// jurisdictions, free-form classification.
+    /// What the caller asserts about the document: languages, jurisdictions,
+    /// free-form classification.
     #[must_use]
     pub fn context(&self) -> &'a DocumentContext {
         self.context
@@ -87,15 +88,15 @@ impl<'a> Pass<'a> {
 
     /// The label catalog this pass detects and selects against.
     ///
-    /// It holds every policy's scopes and every vocabulary's labels,
-    /// compiled once when the pass was made.
+    /// It holds every policy's scopes and every vocabulary's labels, compiled
+    /// once when the pass was made.
     #[must_use]
     pub fn catalog(&self) -> &LabelCatalog {
         &self.catalog
     }
 
-    /// The elide [`Scope`] this pass runs under: the caller's
-    /// assertions, the catalog, and the correlation id.
+    /// The elide [`Scope`] this pass runs under: the caller's assertions, the
+    /// catalog, and the correlation id.
     pub(crate) fn scope(&self) -> Scope {
         let context = self.context;
         Scope::new()

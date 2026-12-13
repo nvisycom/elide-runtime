@@ -1,16 +1,15 @@
-//! Per-request policy compilation: turning a policy set into the
-//! orchestrator that runs it.
+//! Per-request policy compilation: turning a policy set into the orchestrator
+//! that runs it.
 //!
-//! This is the cost the runtime adds over the toolkit. elide's own
-//! benches time detection and redaction; none of that work starts
-//! until the policies have been validated, flattened into a label
-//! catalog, and compiled into rules — and that happens on *every*
-//! request, since governance is re-derived rather than cached.
+//! This is the cost the runtime adds over the toolkit. elide's own benches time
+//! detection and redaction; none of that work starts until the policies have
+//! been validated, flattened into a label catalog, and compiled into rules —
+//! and that happens on *every* request, since governance is re-derived rather
+//! than cached.
 //!
-//! The `Provider` is built once, as a deployment would. Only the
-//! compile is timed, over the regulatory templates a real request
-//! carries rather than a synthetic policy, so the numbers track
-//! what the templates actually cost.
+//! The `Provider` is built once, as a deployment would. Only the compile is
+//! timed, over the regulatory templates a real request carries rather than a
+//! synthetic policy, so the numbers track what the templates actually cost.
 
 use std::hint::black_box;
 
@@ -47,9 +46,8 @@ fn templates() -> Vec<(&'static str, Vec<Policy>)> {
     ]
 }
 
-/// Every template at once: the stacked posture a regulated
-/// deployment actually runs, and the case where cross-policy
-/// catalog merging does the most work.
+/// Every template at once: the stacked posture a regulated deployment actually
+/// runs, and the case where cross-policy catalog merging does the most work.
 fn stacked() -> Vec<Policy> {
     templates().into_iter().flat_map(|(_, p)| p).collect()
 }

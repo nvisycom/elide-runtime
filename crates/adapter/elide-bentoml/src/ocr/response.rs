@@ -1,8 +1,8 @@
 //! Incoming wire types for the OCR `/recognize` endpoint.
 //!
-//! The wire types are generated from `elide_core.ocr.v1.OcrResponse`. The wire tree is `Page -> Block -> Line -> Word`;
-//! elide's [`Layout`] is a flat list of regions, so
-//! [`WireOcrResponse::decode`] keeps the words and discards the
+//! The wire types are generated from `elide_core.ocr.v1.OcrResponse`. The wire
+//! tree is `Page -> Block -> Line -> Word`; elide's [`Layout`] is a flat list
+//! of regions, so [`WireOcrResponse::decode`] keeps the words and discards the
 //! groupings above them. The response-level `model_id`, per-page
 //! `width`/`height`, per-block `kind`, and any rotated polygons are
 //! deserialized-and-discarded for now.
@@ -32,17 +32,16 @@ impl From<WireBoundingBox> for BoundingBox<f64> {
 impl WireOcrResponse {
     /// Translate into the elide [`OcrResponse`] the backend trait expects.
     ///
-    /// [`Layout`] is a flat list of regions, so the wire's
-    /// pages → blocks → lines → words nesting collapses into one.
+    /// [`Layout`] is a flat list of regions, so the wire's pages → blocks →
+    /// lines → words nesting collapses into one.
     ///
-    /// Emits at the deepest level that has content: words where they
-    /// exist, since they are the finest granularity the service reports
-    /// and the only level carrying a confidence, which a redaction
-    /// pipeline wants per span rather than per paragraph. A block or line
-    /// whose children are empty is emitted itself — the contract defaults
-    /// both `lines` and `words` to empty while requiring `text`, so a
-    /// conforming service can report text with no words, and discarding
-    /// it would lose recognized content.
+    /// Emits at the deepest level that has content: words where they exist,
+    /// since they are the finest granularity the service reports and the only
+    /// level carrying a confidence, which a redaction pipeline wants per span
+    /// rather than per paragraph. A block or line whose children are empty is
+    /// emitted itself — the contract defaults both `lines` and `words` to empty
+    /// while requiring `text`, so a conforming service can report text with no
+    /// words, and discarding it would lose recognized content.
     ///
     /// [`Layout`]: elide_image::modality::Layout
     pub(super) fn decode(self, model: ModelId) -> Result<OcrResponse, BentoError> {

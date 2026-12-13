@@ -9,28 +9,27 @@ use super::{EFFECTIVE_DATE, HipaaAccountNumbers, Template, template_id};
 /// Name of the scope the Limited Data Set declares.
 const LDS_SCOPE_NAME: &str = "hipaa_limited_data_set";
 
-/// Machine key for the Limited Data Set template, before the
-/// account tier is folded in.
+/// Machine key for the Limited Data Set template, before the account tier is
+/// folded in.
 const LDS_ID: &str = "hipaa_deid_limited_data_set";
 
-/// Every label the Limited Data Set bulk-erase rule targets.
-/// The sixteen direct-identifier categories §164.514(e)(2)
-/// enumerates: dates, ages, town/city, state, and ZIP survive
-/// (dropped from this list vs. Safe Harbor's).
+/// Every label the Limited Data Set bulk-erase rule targets. The sixteen
+/// direct-identifier categories §164.514(e)(2) enumerates: dates, ages,
+/// town/city, state, and ZIP survive (dropped from this list vs. Safe
+/// Harbor's).
 ///
-/// §(e)(2)(ii) excludes "postal address information, other than
-/// town or city, State, and zip code", so both `street_address`
-/// and the coarser `address` blob erase. Erasing the blob costs
-/// the town/city and ZIP inside it, which §(e)(2)(ii) would have
-/// let survive: the conservative trade, since letting it through
-/// would leak a full street address under a policy claiming
-/// §(e)(2) compliance. Enable elide's address-split patterns to
-/// recover the survivors.
+/// §(e)(2)(ii) excludes "postal address information, other than town or city,
+/// State, and zip code", so both `street_address` and the coarser `address`
+/// blob erase. Erasing the blob costs the town/city and ZIP inside it, which
+/// §(e)(2)(ii) would have let survive: the conservative trade, since letting it
+/// through would leak a full street address under a policy claiming §(e)(2)
+/// compliance. Enable elide's address-split patterns to recover the survivors.
 ///
-/// `bank_account`, `iban`, `payment_card`, and (with the
-/// Extended tier) `crypto_address` are appended per-request from
+/// `bank_account`, `iban`, `payment_card`, and (with the Extended tier)
+/// `crypto_address` are appended per-request from treats account numbers the
+/// same as Safe Harbor's §(J).
+///
 /// [`HipaaAccountNumbers::labels`]: §164.514(e)(2)(x)
-/// treats account numbers the same as Safe Harbor's §(J).
 pub(super) const LDS_LABELS: &[LabelRef] = &[
     LabelRef::from_static("person_name"),
     LabelRef::from_static("street_address"),

@@ -1,7 +1,6 @@
-//! End-to-end at the engine layer over a DOCX (text body +
-//! embedded PNG): analyze, override one entity, anonymize,
-//! assert the body changed and the image part round-tripped
-//! unchanged.
+//! End-to-end at the engine layer over a DOCX (text body + embedded PNG):
+//! analyze, override one entity, anonymize, assert the body changed and the
+//! image part round-tripped unchanged.
 
 mod support;
 
@@ -25,8 +24,8 @@ use self::support::write_artefact;
 
 const SAMPLE_DOCX: &[u8] = include_bytes!("testdata/sample.docx");
 const IMAGE_PART_ID: &str = "word/media/image1.png";
-/// The name the fixture is analyzed under: since elide unified the
-/// body into the part tree, it roots every part path in the report.
+/// The name the fixture is analyzed under: since elide unified the body into
+/// the part tree, it roots every part path in the report.
 const DOCUMENT: &str = "sample.docx";
 
 fn raw_docx() -> Document {
@@ -42,9 +41,9 @@ fn engine() -> Engine {
     Engine::new(Provider::new(deployment))
 }
 
-/// Detect the fixture's contact labels without redacting them.
-/// A request names the labels to find; these tests assert on what
-/// detection produced and on part round-tripping.
+/// Detect the fixture's contact labels without redacting them. A request names
+/// the labels to find; these tests assert on what detection produced and on
+/// part round-tripping.
 fn detect_only() -> Policy {
     scoped(
         "detect-contacts",
@@ -240,11 +239,10 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
     );
 }
 
-/// Artifacts ride beside the audit, not on it: an image body's OCR
-/// enrichment reaches the caller through [`Analyzed::artifacts`],
-/// survives a JSON round trip through `Schema::read`, and seeds
-/// `re_analyze` — while the serialized audit itself carries no
-/// document content.
+/// Artifacts ride beside the audit, not on it: an image body's OCR enrichment
+/// reaches the caller through [`Analyzed::artifacts`], survives a JSON round
+/// trip through `Schema::read`, and seeds `re_analyze` — while the serialized
+/// audit itself carries no document content.
 #[tokio::test]
 async fn artifacts_round_trip_beside_the_audit_and_seed_a_re_run() {
     let engine = engine();

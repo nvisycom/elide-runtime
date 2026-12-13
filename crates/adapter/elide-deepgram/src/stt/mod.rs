@@ -1,5 +1,5 @@
-//! [`DeepgramStt`]: a [`Backend`] backed by Deepgram's hosted
-//! transcription API.
+//! [`DeepgramStt`]: a [`Backend`] backed by Deepgram's hosted transcription
+//! API.
 //!
 //! [`Backend`]: elide_core::backend::Backend
 
@@ -20,19 +20,19 @@ use crate::error::DeepgramBackendError;
 ///
 /// # Where the audio goes
 ///
-/// Unlike the self-hosted backends, **this sends raw audio to a third
-/// party**. In a redaction pipeline that means un-redacted audio leaves
-/// your infrastructure before anything is redacted — personal data, and
-/// biometric data under GDPR Article 4(14) where it is processed to
-/// identify or authenticate a speaker. Whether that is acceptable is a
-/// deployment policy question, not a technical one; see the crate README.
+/// Unlike the self-hosted backends, **this sends raw audio to a third party**.
+/// In a redaction pipeline that means un-redacted audio leaves your
+/// infrastructure before anything is redacted — personal data, and biometric
+/// data under GDPR Article 4(14) where it is processed to identify or
+/// authenticate a speaker. Whether that is acceptable is a deployment policy
+/// question, not a technical one; see the crate README.
 ///
 /// # Diarization
 ///
 /// Off unless [`with_diarization`] is called. A segment carries the label
-/// Deepgram assigned its utterance. Deepgram also labels each word, but
-/// elide models speaker attribution on the segment alone, so those are
-/// dropped rather than surfaced.
+/// Deepgram assigned its utterance. Deepgram also labels each word, but elide
+/// models speaker attribution on the segment alone, so those are dropped rather
+/// than surfaced.
 ///
 /// [`with_diarization`]: Self::with_diarization
 #[derive(Debug, Clone)]
@@ -57,8 +57,8 @@ impl DeepgramStt {
     /// Build from a pre-configured [`Deepgram`] client.
     ///
     /// For a regional or self-hosted endpoint. The SDK is re-exported as
-    /// [`deepgram`], so a caller configuring the client does not need to
-    /// depend on it separately:
+    /// [`deepgram`], so a caller configuring the client does not need to depend
+    /// on it separately:
     ///
     /// ```no_run
     /// use elide_deepgram::{DeepgramStt, deepgram};
@@ -105,9 +105,8 @@ impl DeepgramStt {
 impl DeepgramStt {
     /// The model each transcript names.
     ///
-    /// The Deepgram model is the deployment's choice and is worth
-    /// recording: Nova-3 and Whisper-via-Deepgram are different
-    /// transcribers.
+    /// The Deepgram model is the deployment's choice and is worth recording:
+    /// Nova-3 and Whisper-via-Deepgram are different transcribers.
     fn model_id(&self) -> ModelId {
         ModelId::new("deepgram").with_version(self.model.as_ref().to_owned())
     }

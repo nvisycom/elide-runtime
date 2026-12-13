@@ -1,22 +1,20 @@
-//! CCPA / CPRA: "personal information" categories per
-//! Cal. Civ. Code §1798.140(v)(1).
+//! CCPA / CPRA: "personal information" categories per Cal. Civ. Code
+//! §1798.140(v)(1).
 //!
-//! The statute enumerates eleven categories of personal
-//! information (subsections (A)–(K)). The shipped template
-//! rolls the elide-builtin labels that map onto those categories
-//! into a `ccpa_personal_information` [`LabelScope`], and ships
-//! a single [`Predicated`] rule that erases every match.
+//! The statute enumerates eleven categories of personal information
+//! (subsections (A)–(K)). The shipped template rolls the elide-builtin labels
+//! that map onto those categories into a `ccpa_personal_information`
+//! [`LabelScope`], and ships a single [`Predicated`] rule that erases every
+//! match.
 //!
-//! Consumer requests under CCPA fall into two large buckets:
-//! disclosure (right to know) and deletion (right to delete). The
-//! shipped template targets the deletion posture: a workflow
-//! that surfaces PI and hands the caller a redacted copy on
-//! request. Callers whose posture retains PI under a
-//! §1798.145 exception (fraud detection, security incident,
-//! transactional necessity, ...) override the operator on the
-//! returned [`Policy`]: commonly to [`Pseudonymize`]
-//! for retained analytics that keep coreference without exposing
-//! the underlying identifier.
+//! Consumer requests under CCPA fall into two large buckets: disclosure (right
+//! to know) and deletion (right to delete). The shipped template targets the
+//! deletion posture: a workflow that surfaces PI and hands the caller a
+//! redacted copy on request. Callers whose posture retains PI under a §1798.145
+//! exception (fraud detection, security incident, transactional necessity, ...)
+//! override the operator on the returned [`Policy`]: commonly to
+//! [`Pseudonymize`] for retained analytics that keep coreference without
+//! exposing the underlying identifier.
 //!
 //! [`LabelScope`]: elide_runtime_governance::policy::LabelScope
 //! [`Policy`]: elide_runtime_governance::policy::Policy
@@ -34,8 +32,8 @@ use super::{Template, cited, policy_id};
 /// Name of the scope this template declares.
 pub(crate) const CCPA_SCOPE_NAME: &str = "ccpa_personal_information";
 
-/// Elide-builtin labels the scope covers, mapped from
-/// §1798.140(v)(1) categories.
+/// Elide-builtin labels the scope covers, mapped from §1798.140(v)(1)
+/// categories.
 const CCPA_LABELS: &[LabelRef] = &[
     // (A) Identifiers: the enumerated list: real name, alias,
     // postal address, unique/online identifier, IP address, email,

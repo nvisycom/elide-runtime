@@ -1,11 +1,10 @@
 //! End-to-end tests for the templates shipped in [`elide_runtime_template`].
 //!
-//! Each test submits a template through the full analyze →
-//! anonymize pipeline against the plaintext sample and asserts
-//! on the redacted output bytes. That's the strongest form of
-//! coverage: proves the template's rule dispatch, the group
-//! synthesis, and the operator wiring all agree end-to-end,
-//! rather than any one layer in isolation.
+//! Each test submits a template through the full analyze → anonymize pipeline
+//! against the plaintext sample and asserts on the redacted output bytes.
+//! That's the strongest form of coverage: proves the template's rule dispatch,
+//! the group synthesis, and the operator wiring all agree end-to-end, rather
+//! than any one layer in isolation.
 
 mod support;
 
@@ -28,16 +27,16 @@ const PHONE: &str = "415-555-0142";
 /// The sample's SSN.
 const SSN: &str = "123-45-6789";
 
-/// The key a keyed-operator template redacts with. Supplied per
-/// request, so the engine itself carries none.
+/// The key a keyed-operator template redacts with. Supplied per request, so the
+/// engine itself carries none.
 fn key() -> KeyConfig {
     KeyConfig::Static {
         key: Zeroizing::new(b"elide-runtime-template-test-key-32bytes!".to_vec()),
     }
 }
 
-/// Run `template` through analyze + anonymize against the sample
-/// and return the redacted body as a UTF-8 string.
+/// Run `template` through analyze + anonymize against the sample and return the
+/// redacted body as a UTF-8 string.
 async fn apply(engine: &Engine, template: Template, key: Option<&KeyConfig>) -> String {
     let policies = std::slice::from_ref(&template.policy);
     let analyzed = analyze(engine, sample(), policies).await;
@@ -55,8 +54,7 @@ async fn apply(engine: &Engine, template: Template, key: Option<&KeyConfig>) -> 
     body(&redacted)
 }
 
-/// Assert none of `gone` (each a `(value, why)` pair) survives in
-/// `body`.
+/// Assert none of `gone` (each a `(value, why)` pair) survives in `body`.
 #[track_caller]
 fn assert_gone(body: &str, gone: &[(&str, &str)]) {
     for (value, why) in gone {
@@ -64,8 +62,7 @@ fn assert_gone(body: &str, gone: &[(&str, &str)]) {
     }
 }
 
-/// Assert every one of `kept` (each a `(value, why)` pair) survives
-/// in `body`.
+/// Assert every one of `kept` (each a `(value, why)` pair) survives in `body`.
 #[track_caller]
 fn assert_kept(body: &str, kept: &[(&str, &str)]) {
     for (value, why) in kept {

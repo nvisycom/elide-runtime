@@ -1,13 +1,13 @@
-//! [`each_modality!`]: one walk over every modality the runtime
-//! handles.
+//! [`each_modality!`]: one walk over every modality the runtime handles.
+//!
+//! [`each_modality!`]: crate::each_modality!
 
-/// Run `$body` once per modality the runtime handles, binding `$m`
-/// to the modality type.
+/// Run `$body` once per modality the runtime handles, binding `$m` to the
+/// modality type.
 ///
-/// A report keeps entities per modality and hands them back only
-/// through typed accessors, so a walk over "every entity" is one
-/// probe per modality. Every such walk goes through this, so adding
-/// a modality means adding it here:
+/// A report keeps entities per modality and hands them back only through typed
+/// accessors, so a walk over "every entity" is one probe per modality. Every
+/// such walk goes through this, so adding a modality means adding it here:
 ///
 /// ```
 /// use elide::modality::Modality;

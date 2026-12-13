@@ -1,10 +1,9 @@
 //! A request's enricher lineup must settle to one component.
 //!
-//! How availability and selection resolve a lineup is the
-//! deployment's `Resolver`, tested there. What this pins is the
-//! provider's side: compiling a request whose selection leaves two
-//! OCR engines is refused, naming both, rather than one picked for
-//! it.
+//! How availability and selection resolve a lineup is the deployment's
+//! `Resolver`, tested there. What this pins is the provider's side: compiling a
+//! request whose selection leaves two OCR engines is refused, naming both,
+//! rather than one picked for it.
 
 use elide::ErrorKind;
 use elide::entity::LabelRef;

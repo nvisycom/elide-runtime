@@ -1,26 +1,22 @@
-//! [`HiddenContentEdits`]: what a reviewer decides about hidden
-//! content.
+//! [`HiddenContentEdits`]: what a reviewer decides about hidden content.
 //!
-//! Analyze makes every metadata field and collaboration item
-//! (comment, comment author, tracked change) an entity, and marks
-//! the sensitive ones: a label the request declares, or a finding
-//! in the value. Anonymize removes those and keeps the rest. A
-//! reviewer changes that by entity id, whatever the item's
+//! Analyze makes every metadata field and collaboration item (comment, comment
+//! author, tracked change) an entity, and marks the sensitive ones: a label the
+//! request declares, or a finding in the value. Anonymize removes those and
+//! keeps the rest. A reviewer changes that by entity id, whatever the item's
 //! modality:
 //!
 //! - **remove** an item that would be kept,
 //! - **keep** an item that would be removed,
 //! - **remove all**, the nuclear option: every item goes.
 //!
-//! Item-by-item decisions and a remove-all are two shapes, not a
-//! flag beside a list: a remove-all decides every item, so a set
-//! cannot also keep one.
+//! Item-by-item decisions and a remove-all are two shapes, not a flag beside a
+//! list: a remove-all decides every item, so a set cannot also keep one.
 //!
-//! Each lands as a `Manual` event on the item, so who decided and
-//! why is auditable: a remove (and each item a remove-all reaches)
-//! as a `Confirm`, and a keep as a `Suppress` of everything within
-//! the item, which elide's redaction pass skips. The latest verdict
-//! on the item wins.
+//! Each lands as a `Manual` event on the item, so who decided and why is
+//! auditable: a remove (and each item a remove-all reaches) as a `Confirm`, and
+//! a keep as a `Suppress` of everything within the item, which elide's
+//! redaction pass skips. The latest verdict on the item wins.
 
 use std::collections::HashMap;
 
@@ -33,12 +29,12 @@ use crate::index::HiddenItems;
 
 /// A reviewer's decisions about one document's hidden content.
 ///
-/// On the wire either `{"choose": {"remove": [...], "keep": [...]}}`
-/// or `{"remove_all": {...}}`, never both: removing every item and
-/// keeping one answer the same question differently.
+/// On the wire either `{"choose": {"remove": [...], "keep": [...]}}` or
+/// `{"remove_all": {...}}`, never both: removing every item and keeping one
+/// answer the same question differently.
 ///
-/// Empty by default: with no decision, anonymize removes exactly
-/// the items analyze marked sensitive.
+/// Empty by default: with no decision, anonymize removes exactly the items
+/// analyze marked sensitive.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum HiddenContentEdits {
@@ -100,16 +96,14 @@ pub struct HiddenChoices {
 }
 
 impl HiddenChoices {
-    /// Also remove the item `choice` names, which would otherwise be
-    /// kept.
+    /// Also remove the item `choice` names, which would otherwise be kept.
     #[must_use]
     pub fn remove(mut self, choice: HiddenChoice) -> Self {
         self.remove.push(choice);
         self
     }
 
-    /// Also keep the item `choice` names, which would otherwise be
-    /// removed.
+    /// Also keep the item `choice` names, which would otherwise be removed.
     #[must_use]
     pub fn keep(mut self, choice: HiddenChoice) -> Self {
         self.keep.push(choice);
@@ -123,11 +117,11 @@ impl HiddenChoices {
 pub struct HiddenChoice {
     /// The item's entity id, as analyze reported it.
     pub id: Uuid,
-    /// Why the reviewer decided so, when they said, shown on the
-    /// certificate as written.
+    /// Why the reviewer decided so, when they said, shown on the certificate as
+    /// written.
     ///
-    /// The certificate goes to whoever the redacted document is
-    /// handed, so this should say why, never quote what was withheld.
+    /// The certificate goes to whoever the redacted document is handed, so this
+    /// should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
@@ -139,8 +133,8 @@ impl HiddenChoice {
         Self { id, reason: None }
     }
 
-    /// Give the reason for the decision, which the certificate shows
-    /// as written.
+    /// Give the reason for the decision, which the certificate shows as
+    /// written.
     #[must_use]
     pub fn because(mut self, reason: impl Into<String>) -> Self {
         self.reason = Some(reason.into());
@@ -152,18 +146,18 @@ impl HiddenChoice {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RemoveAll {
-    /// Why the reviewer decided so, when they said, shown on the
-    /// certificate as written.
+    /// Why the reviewer decided so, when they said, shown on the certificate as
+    /// written.
     ///
-    /// The certificate goes to whoever the redacted document is
-    /// handed, so this should say why, never quote what was withheld.
+    /// The certificate goes to whoever the redacted document is handed, so this
+    /// should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
 
 impl RemoveAll {
-    /// Remove every hidden-content item, giving `reason` for the
-    /// certificate to show.
+    /// Remove every hidden-content item, giving `reason` for the certificate to
+    /// show.
     #[must_use]
     pub fn because(reason: impl Into<String>) -> Self {
         Self {
@@ -172,8 +166,8 @@ impl RemoveAll {
     }
 }
 
-/// What a reviewer decided about one item: checked against the
-/// other choices here, and recorded onto the review when applied.
+/// What a reviewer decided about one item: checked against the other choices
+/// here, and recorded onto the review when applied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Decision {
     Remove,
@@ -190,9 +184,8 @@ impl Decision {
     }
 }
 
-/// Reject decisions this report cannot take: an id naming no
-/// hidden-content item, or two decisions answering the same item
-/// differently.
+/// Reject decisions this report cannot take: an id naming no hidden-content
+/// item, or two decisions answering the same item differently.
 pub(crate) fn validate(edits: &HiddenContentEdits, items: &HiddenItems) -> Result<(), EditError> {
     let HiddenContentEdits::Choose(choices) = edits else {
         return Ok(());
@@ -232,8 +225,8 @@ mod tests {
         serde_json::from_value(value)
     }
 
-    /// The schema is a choice between two closed shapes, so it
-    /// refuses what reading refuses.
+    /// The schema is a choice between two closed shapes, so it refuses what
+    /// reading refuses.
     #[test]
     fn the_schema_is_one_of_two_closed_shapes() {
         let schema = schemars::schema_for!(HiddenContentEdits).to_value();

@@ -1,9 +1,9 @@
-//! Loading a deployment from TOML: that the file reaches the
-//! config types intact, and that a missing variable fails loudly
-//! rather than becoming an empty credential.
+//! Loading a deployment from TOML: that the file reaches the config types
+//! intact, and that a missing variable fails loudly rather than becoming an
+//! empty credential.
 //!
-//! Each document lives in `tests/testdata/`, so a fixture reads as
-//! the file an operator would actually write.
+//! Each document lives in `tests/testdata/`, so a fixture reads as the file an
+//! operator would actually write.
 
 use elide::ErrorKind;
 use elide::primitive::LanguageTag;
@@ -17,12 +17,11 @@ macro_rules! testdata {
     };
 }
 
-/// The whole file reaches the config types: both recognizer
-/// lineups, the enricher lineup, and the language candidates.
+/// The whole file reaches the config types: both recognizer lineups, the
+/// enricher lineup, and the language candidates.
 ///
-/// Asserted field by field rather than on a debug string, so a
-/// field silently dropped by `flatten` is caught rather than
-/// hidden in formatting.
+/// Asserted field by field rather than on a debug string, so a field silently
+/// dropped by `flatten` is caught rather than hidden in formatting.
 #[test]
 fn a_full_document_round_trips_into_the_config_types() {
     let deployment = Deployment::from_toml_resolved(testdata!("full.toml"), |key| {
@@ -62,9 +61,9 @@ fn a_full_document_round_trips_into_the_config_types() {
     );
 }
 
-/// An unset variable fails the load. The alternative — expanding to
-/// `""` — would send an empty credential to the backend and
-/// surface as an authentication error far from its cause.
+/// An unset variable fails the load. The alternative — expanding to `""` —
+/// would send an empty credential to the backend and surface as an
+/// authentication error far from its cause.
 #[test]
 fn an_unset_variable_fails_rather_than_becoming_empty() {
     let err = Deployment::from_toml_resolved(testdata!("full.toml"), |_| None)
@@ -77,10 +76,10 @@ fn an_unset_variable_fails_rather_than_becoming_empty() {
     );
 }
 
-/// A document that configures nothing is a valid deployment: the
-/// built-in pattern recognizers and language detection need no
-/// configuration, so a host wanting only those writes an empty
-/// file rather than being forced to name every empty lineup.
+/// A document that configures nothing is a valid deployment: the built-in
+/// pattern recognizers and language detection need no configuration, so a host
+/// wanting only those writes an empty file rather than being forced to name
+/// every empty lineup.
 #[test]
 fn an_empty_document_is_a_valid_deployment() {
     let deployment =
@@ -95,9 +94,9 @@ fn an_empty_document_is_a_valid_deployment() {
     );
 }
 
-/// A key the schema does not know is refused rather than ignored.
-/// A typo'd `candidate` that silently did nothing would leave
-/// detection unrestricted with no diagnostic.
+/// A key the schema does not know is refused rather than ignored. A typo'd
+/// `candidate` that silently did nothing would leave detection unrestricted
+/// with no diagnostic.
 #[test]
 fn an_unknown_key_is_refused() {
     let err = Deployment::from_toml_resolved(testdata!("unknown_key.toml"), |_| None)
@@ -110,8 +109,8 @@ fn an_unknown_key_is_refused() {
     );
 }
 
-/// `$${VAR}` is the literal text, never a lookup. Without the
-/// escape there is no way to write a value that contains `${`.
+/// `$${VAR}` is the literal text, never a lookup. Without the escape there is
+/// no way to write a value that contains `${`.
 #[test]
 fn a_doubled_dollar_escapes_the_interpolation() {
     let deployment =
@@ -126,8 +125,8 @@ fn a_doubled_dollar_escapes_the_interpolation() {
     );
 }
 
-/// Both rate limits reach the config, with `interval_seconds`
-/// defaulting so `requests` alone reads as per-minute.
+/// Both rate limits reach the config, with `interval_seconds` defaulting so
+/// `requests` alone reads as per-minute.
 #[test]
 fn a_rate_limit_reaches_the_component() {
     let deployment =
@@ -144,8 +143,8 @@ fn a_rate_limit_reaches_the_component() {
 }
 
 /// A zero batch size is refused for the same reason as a zero rate:
-/// `BatchChunked::new` panics on it, so a typo would surface as a
-/// panic from inside a request rather than a load error.
+/// `BatchChunked::new` panics on it, so a typo would surface as a panic from
+/// inside a request rather than a load error.
 #[test]
 fn a_zero_batch_size_is_refused_at_load() {
     let err = Deployment::from_toml_resolved(testdata!("zero_batch_size.toml"), |_| None)
@@ -158,9 +157,9 @@ fn a_zero_batch_size_is_refused_at_load() {
     );
 }
 
-/// A zero rate is refused at load. The decorators it configures
-/// panic on zero, so accepting it would turn a typo in a config
-/// file into a panic from inside a request.
+/// A zero rate is refused at load. The decorators it configures panic on zero,
+/// so accepting it would turn a typo in a config file into a panic from inside
+/// a request.
 #[test]
 fn a_zero_rate_limit_is_refused_at_load() {
     let err = Deployment::from_toml_resolved(testdata!("zero_rate_limit.toml"), |_| None)
@@ -173,9 +172,9 @@ fn a_zero_rate_limit_is_refused_at_load() {
     );
 }
 
-/// Two components sharing a name is refused. A request selects by
-/// name, so the duplicate is unreachable and every detection from
-/// either would be attributed to the same name.
+/// Two components sharing a name is refused. A request selects by name, so the
+/// duplicate is unreachable and every detection from either would be attributed
+/// to the same name.
 #[test]
 fn a_duplicated_component_name_is_refused() {
     let err = Deployment::from_toml_resolved(testdata!("duplicate_names.toml"), |_| None)
@@ -188,9 +187,9 @@ fn a_duplicated_component_name_is_refused() {
     );
 }
 
-/// The hosted OCR backend names its cloud in the wire `kind`, so a
-/// deployment file says whose infrastructure the document goes to.
-/// `document_ai` alone would not.
+/// The hosted OCR backend names its cloud in the wire `kind`, so a deployment
+/// file says whose infrastructure the document goes to. `document_ai` alone
+/// would not.
 #[cfg(feature = "google-document-ai")]
 #[test]
 fn the_cloud_ocr_backend_names_its_vendor() {
@@ -209,13 +208,13 @@ fn the_cloud_ocr_backend_names_its_vendor() {
     );
 }
 
-/// An unterminated `$${` is refused, and does not consume the next
-/// real reference.
+/// An unterminated `$${` is refused, and does not consume the next real
+/// reference.
 ///
-/// An escape that ran on to the next `}` would emit the reference
-/// after it literally: `${REAL_URL}` would become those characters,
-/// never looked up and with no error, which is the literal-credential
-/// version of the empty-credential failure expansion refuses.
+/// An escape that ran on to the next `}` would emit the reference after it
+/// literally: `${REAL_URL}` would become those characters, never looked up and
+/// with no error, which is the literal-credential version of the
+/// empty-credential failure expansion refuses.
 #[test]
 fn an_unterminated_escape_cannot_swallow_the_next_reference() {
     let mut looked_up = Vec::new();
@@ -234,8 +233,8 @@ fn an_unterminated_escape_cannot_swallow_the_next_reference() {
     assert!(looked_up.is_empty(), "nothing was looked up: {looked_up:?}");
 }
 
-/// A comment is not a value, so a `${VAR}` in one is never expanded
-/// and an unset variable there fails nothing.
+/// A comment is not a value, so a `${VAR}` in one is never expanded and an
+/// unset variable there fails nothing.
 #[test]
 fn a_reference_in_a_comment_is_left_alone() {
     Deployment::from_toml_resolved(testdata!("commented_reference.toml"), |key| {
@@ -246,12 +245,11 @@ fn a_reference_in_a_comment_is_left_alone() {
 
 /// `validate` runs on the environment-backed loader too.
 ///
-/// Regression: `from_toml` had its own body that parsed and
-/// returned without validating, while `from_toml_resolved`
-/// validated. A `requests = 0` therefore loaded through the path
-/// real hosts use, and panicked later from inside a request —
-/// `RateLimited::new` asserts the rate is non-zero. The two
-/// loaders document identical error behavior, so this pins it.
+/// Regression: `from_toml` had its own body that parsed and returned without
+/// validating, while `from_toml_resolved` validated. A `requests = 0` therefore
+/// loaded through the path real hosts use, and panicked later from inside a
+/// request — `RateLimited::new` asserts the rate is non-zero. The two loaders
+/// document identical error behavior, so this pins it.
 #[test]
 fn the_environment_loader_validates_too() {
     let err = Deployment::from_toml(include_str!("testdata/zero_rate_limit.toml"))
@@ -264,13 +262,13 @@ fn the_environment_loader_validates_too() {
     );
 }
 
-/// Every way in validates: deserializing directly refuses what the
-/// loaders refuse, so no `Deployment` value can describe a limiter
-/// that never admits a call.
+/// Every way in validates: deserializing directly refuses what the loaders
+/// refuse, so no `Deployment` value can describe a limiter that never admits a
+/// call.
 ///
-/// A loader reports the check's own message as a configuration
-/// error. Deserializing directly reports it through the
-/// deserializer's error, with the same message.
+/// A loader reports the check's own message as a configuration error.
+/// Deserializing directly reports it through the deserializer's error, with the
+/// same message.
 #[test]
 fn deserializing_directly_validates_too() {
     let direct = toml::from_str::<Deployment>(testdata!("zero_rate_limit.toml"))
@@ -291,12 +289,11 @@ fn deserializing_directly_validates_too() {
 
 /// A misspelled lineup key is refused, not ignored.
 ///
-/// Regression: `Recognizers` and `Enrichers` lacked
-/// `deny_unknown_fields`, so `[[enrichers.ocrr]]` parsed to an
-/// empty deployment and reported success. A deployment believing
-/// it had OCR configured would have had none, and every image
-/// would come back with no text found — indistinguishable from an
-/// image holding no text.
+/// Regression: `Recognizers` and `Enrichers` lacked `deny_unknown_fields`, so
+/// `[[enrichers.ocrr]]` parsed to an empty deployment and reported success. A
+/// deployment believing it had OCR configured would have had none, and every
+/// image would come back with no text found — indistinguishable from an image
+/// holding no text.
 #[test]
 fn a_misspelled_lineup_key_is_refused() {
     let err = Deployment::from_toml_resolved(testdata!("unknown_lineup.toml"), |_| None)
@@ -311,9 +308,9 @@ fn a_misspelled_lineup_key_is_refused() {
 
 /// A syntax error keeps its detail and its location.
 ///
-/// The document is parsed before anything is expanded, so a syntax
-/// error can quote only the operator's own text, and nothing is
-/// looked up for a document that does not parse.
+/// The document is parsed before anything is expanded, so a syntax error can
+/// quote only the operator's own text, and nothing is looked up for a document
+/// that does not parse.
 #[test]
 fn a_syntax_error_keeps_its_detail_and_location() {
     let err = Deployment::from_toml_resolved(
@@ -345,15 +342,14 @@ fn a_malformed_language_tag_is_refused_at_load() {
 
 /// A misspelled *backend* key is refused, not ignored.
 ///
-/// Regression: `Component` flattens its backend, and
-/// `deny_unknown_fields` is rejected on the outer struct — the
-/// flattened fields reach it first and look unknown. But the
-/// attribute works on the enum itself, which is where a backend's
-/// own keys are declared.
+/// Regression: `Component` flattens its backend, and `deny_unknown_fields` is
+/// rejected on the outer struct — the flattened fields reach it first and look
+/// unknown. But the attribute works on the enum itself, which is where a
+/// backend's own keys are declared.
 ///
 /// This one has privacy consequences: a deployment writing
-/// `zero_retenton = true` believes it asked Pioneer not to retain
-/// document text, and silently got the default.
+/// `zero_retenton = true` believes it asked Pioneer not to retain document
+/// text, and silently got the default.
 #[cfg(feature = "pioneer")]
 #[test]
 fn a_misspelled_backend_key_is_refused() {
@@ -371,8 +367,8 @@ fn a_misspelled_backend_key_is_refused() {
     );
 }
 
-/// A backend without options refuses one, through the component's
-/// flattened fields as a backend with options does.
+/// A backend without options refuses one, through the component's flattened
+/// fields as a backend with options does.
 #[cfg(feature = "mocks")]
 #[test]
 fn a_key_on_a_backend_without_options_is_refused() {
@@ -388,11 +384,10 @@ fn a_key_on_a_backend_without_options_is_refused() {
 
 /// A misspelled key on an LLM component is refused, not ignored.
 ///
-/// Regression: the LLM backend flattens a provider config from elide,
-/// which accepted unknown keys, so `modalitiez` loaded and the
-/// component silently attached to text only. The component's own
-/// `modalities` is consumed first, so it still loads beside a provider
-/// that now refuses whatever is left over.
+/// Regression: the LLM backend flattens a provider config from elide, which
+/// accepted unknown keys, so `modalitiez` loaded and the component silently
+/// attached to text only. The component's own `modalities` is consumed first,
+/// so it still loads beside a provider that now refuses whatever is left over.
 #[test]
 fn a_misspelled_llm_key_is_refused() {
     let llm = |extra: &str| {
@@ -412,8 +407,8 @@ fn a_misspelled_llm_key_is_refused() {
     );
 }
 
-/// An LLM recognizer attached to no modality is refused at load: it
-/// would never run, and read as configured.
+/// An LLM recognizer attached to no modality is refused at load: it would never
+/// run, and read as configured.
 #[test]
 fn an_llm_recognizer_with_no_modality_is_refused() {
     let err = Deployment::from_toml_resolved(
@@ -428,15 +423,14 @@ fn an_llm_recognizer_with_no_modality_is_refused() {
     );
 }
 
-/// A rate-limited STT enricher loads, keeping both the backend's
-/// own fields and the component's.
+/// A rate-limited STT enricher loads, keeping both the backend's own fields and
+/// the component's.
 ///
-/// `Component` consumes `name` and `rate_limit` before the
-/// flattened `SttBackend` deserializes the rest, and the backend
-/// enum now denies unknown fields — so this pins that the two
-/// halves still agree on the enricher side. Every other rate-limit
-/// fixture is a recognizer, and the only STT assertion elsewhere is
-/// that the lineup is *empty*.
+/// `Component` consumes `name` and `rate_limit` before the flattened
+/// `SttBackend` deserializes the rest, and the backend enum now denies unknown
+/// fields — so this pins that the two halves still agree on the enricher side.
+/// Every other rate-limit fixture is a recognizer, and the only STT assertion
+/// elsewhere is that the lineup is *empty*.
 #[test]
 fn a_rate_limited_stt_enricher_loads() {
     let deployment = Deployment::from_toml_resolved(testdata!("stt_rate_limited.toml"), |_| None)

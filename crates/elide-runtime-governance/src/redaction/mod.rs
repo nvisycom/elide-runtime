@@ -1,23 +1,20 @@
 //! Per-modality redaction operator specs, and the map a rule carries.
 //!
-//! The closed wire vocabulary a policy author picks from in a rule's
-//! `action`, plus the [`ModalityRedactions`] map that wires one
-//! operator per modality.
+//! The closed wire vocabulary a policy author picks from in a rule's `action`,
+//! plus the [`ModalityRedactions`] map that wires one operator per modality.
 //!
-//! Each modality has its own enum because the operator catalog
-//! differs by modality. Text carries the full elide built-in set
-//! ([`Remove`], [`Keep`], [`Mask`], [`Replace`], [`Hash`], `Fake`,
-//! [`Pseudonymize`], `Encrypt`, `HmacHash`, [`Truncate`],
-//! [`Clamp`], [`GeneralizeDate`], and the [`WithFallback`] wrapper).
-//! Image, audio, and tabular each carry their own operator sets
-//! (blur/pixelate/blackbox for image, silence/beep for audio,
+//! Each modality has its own enum because the operator catalog differs by
+//! modality. Text carries the full elide built-in set ([`Remove`], [`Keep`],
+//! [`Mask`], [`Replace`], [`Hash`], `Fake`, [`Pseudonymize`], `Encrypt`,
+//! `HmacHash`, [`Truncate`], [`Clamp`], [`GeneralizeDate`], and the
+//! [`WithFallback`] wrapper). Image, audio, and tabular each carry their own
+//! operator sets (blur/pixelate/blackbox for image, silence/beep for audio,
 //! drop-row/drop-column plus cell-level text ops for tabular).
 //!
-//! The split between these enums (the spec) and elide's
-//! [`Operator<M>`] trait is intentional: the spec is the
-//! serializable, author-facing wire shape; the engine compiles each
-//! variant into the matching runtime operator instance at apply
-//! time.
+//! The split between these enums (the spec) and elide's [`Operator<M>`] trait
+//! is intentional: the spec is the serializable, author-facing wire shape; the
+//! engine compiles each variant into the matching runtime operator instance at
+//! apply time.
 //!
 //! [`Remove`]: elide::redaction::operators::Remove
 //! [`Keep`]: elide::redaction::operators::Keep
@@ -46,13 +43,12 @@ pub use self::text::{ClampBucket, TerminalFallback, TextRedaction};
 
 /// Per-modality operator specs carried by a rule's `action`.
 ///
-/// A single rule can name an operator for every modality the
-/// workspace supports. At apply time the redaction phase picks the
-/// operator matching the entity's modality (engine reads the right
-/// field directly via `redactions.text.as_ref()` etc.). A modality
-/// a rule leaves out falls to the remaining rules, this policy's and
-/// the later policies', then to each policy's fallback in policy
-/// order; an entity nothing covers is left visible.
+/// A single rule can name an operator for every modality the workspace
+/// supports. At apply time the redaction phase picks the operator matching the
+/// entity's modality (engine reads the right field directly via
+/// `redactions.text.as_ref()` etc.). A modality a rule leaves out falls to the
+/// remaining rules, this policy's and the later policies', then to each
+/// policy's fallback in policy order; an entity nothing covers is left visible.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(
@@ -78,14 +74,13 @@ pub struct ModalityRedactions {
 }
 
 impl ModalityRedactions {
-    /// An action that runs `spec` on text entities and leaves every
-    /// other modality untouched.
+    /// An action that runs `spec` on text entities and leaves every other
+    /// modality untouched.
     ///
     /// A shortcut for the common "text-only" case, as in
-    /// `ModalityRedactions::text(TextRedaction::Remove)`. Every
-    /// regulatory template constructor uses this shape; expressing it
-    /// as a builder saves the `..Default::default()` boilerplate at
-    /// every call site.
+    /// `ModalityRedactions::text(TextRedaction::Remove)`. Every regulatory
+    /// template constructor uses this shape; expressing it as a builder saves
+    /// the `..Default::default()` boilerplate at every call site.
     #[must_use]
     pub fn text(spec: TextRedaction) -> Self {
         Self {
@@ -94,20 +89,19 @@ impl ModalityRedactions {
         }
     }
 
-    /// A text operator applied wherever text lives: text and tabular
-    /// cells.
+    /// A text operator applied wherever text lives: text and tabular cells.
     ///
-    /// Tabular cells count because elide backs them with text. The shape
-    /// a records-oriented policy wants. A rule built with
-    /// [`text`](Self::text) alone matches a tabular entity and
-    /// attaches nothing, so the cell passes through unredacted with
-    /// no error — this closes that gap for the operators tabular
-    /// shares.
+    /// Tabular cells count because elide backs them with text. The shape a
+    /// records-oriented policy wants. A rule built with [`text`] alone matches
+    /// a tabular entity and attaches nothing, so the cell passes through
+    /// unredacted with no error — this closes that gap for the operators
+    /// tabular shares.
     ///
-    /// Image and audio are deliberately absent: their vocabularies
-    /// are regions and spans, so a `GeneralizeDate` or a `Clamp` has
-    /// no counterpart there. A policy covering those media names
-    /// their operators explicitly.
+    /// Image and audio are deliberately absent: their vocabularies are regions
+    /// and spans, so a `GeneralizeDate` or a `Clamp` has no counterpart there.
+    /// A policy covering those media names their operators explicitly.
+    ///
+    /// [`text`]: Self::text
     #[must_use]
     pub fn text_and_cells(spec: TextRedaction) -> Self {
         Self {
@@ -117,8 +111,8 @@ impl ModalityRedactions {
         }
     }
 
-    /// An action that runs `spec` on tabular entities and leaves the
-    /// rest untouched.
+    /// An action that runs `spec` on tabular entities and leaves the rest
+    /// untouched.
     ///
     /// The same shortcut as [`Self::text`], for the tabular slot.
     #[must_use]
@@ -153,11 +147,11 @@ impl ModalityRedactions {
         }
     }
 
-    /// `true` when no operator is set for any modality, so the action
-    /// does nothing.
+    /// `true` when no operator is set for any modality, so the action does
+    /// nothing.
     ///
-    /// A rule whose `action` is empty after deserialization is an
-    /// author error, and the request validator rejects it.
+    /// A rule whose `action` is empty after deserialization is an author error,
+    /// and the request validator rejects it.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.text.is_none()

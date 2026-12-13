@@ -1,11 +1,10 @@
 //! Incoming wire types for the STT `/transcribe` endpoint.
 //!
-//! Generated from `elide_core.stt.v1.SttResponse`: ordered `segments`, each with millisecond timings,
-//! the recognized text, and optional diarization / language /
-//! confidence / per-word breakdowns. Fields the service emits but
-//! elide's [`TranscriptSegment`] does not model yet
-//! (response-level `model_id`, language, and duration) are
-//! deserialized-and-discarded.
+//! Generated from `elide_core.stt.v1.SttResponse`: ordered `segments`, each
+//! with millisecond timings, the recognized text, and optional diarization /
+//! language / confidence / per-word breakdowns. Fields the service emits but
+//! elide's [`TranscriptSegment`] does not model yet (response-level `model_id`,
+//! language, and duration) are deserialized-and-discarded.
 //!
 //! [`TranscriptSegment`]: elide_audio::modality::TranscriptSegment
 
@@ -19,8 +18,7 @@ use super::wire::{Segment as WireSegment, SttResponse as WireSttResponse, Word a
 use crate::error::BentoError;
 
 impl WireSttResponse {
-    /// Translate into the elide [`SttResponse`] the backend trait
-    /// expects.
+    /// Translate into the elide [`SttResponse`] the backend trait expects.
     pub(super) fn decode(self, model: ModelId) -> Result<SttResponse, BentoError> {
         for segment in &self.segments {
             if segment.end_ms < segment.start_ms

@@ -1,15 +1,15 @@
 //! Strict deserialization where serde's derive is not.
 //!
-//! `deny_unknown_fields` on an internally tagged enum reaches its
-//! struct variants but not its unit ones: serde reads the tag of
-//! `{"kind": "keep", "sigma": 4}` and discards the rest. A stray field
-//! on an authored value is usually a misplaced intent, so it is
-//! refused like any other unknown field.
+//! `deny_unknown_fields` on an internally tagged enum reaches its struct
+//! variants but not its unit ones: serde reads the tag of
+//! `{"kind": "keep", "sigma": 4}` and discards the rest. A stray field on an
+//! authored value is usually a misplaced intent, so it is refused like any
+//! other unknown field.
 
 use serde::{Deserialize, Deserializer};
 
-/// Deserialize a unit variant of an internally tagged enum, refusing
-/// any field besides the tag.
+/// Deserialize a unit variant of an internally tagged enum, refusing any field
+/// besides the tag.
 ///
 /// Attach it to each unit variant:
 ///

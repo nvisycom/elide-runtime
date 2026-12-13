@@ -1,7 +1,7 @@
 //! Error translation: [`deepgram::DeepgramError`] → [`elide_core::Error`].
 //!
-//! Crate-private — the public API reports [`elide_core::Error`]; this is
-//! the internal seam the backend uses before bubbling up.
+//! Crate-private — the public API reports [`elide_core::Error`]; this is the
+//! internal seam the backend uses before bubbling up.
 
 use deepgram::DeepgramError;
 use elide_core::{Error, ErrorKind};
@@ -18,8 +18,8 @@ pub(crate) enum DeepgramBackendError {
 }
 
 impl From<DeepgramBackendError> for Error {
-    /// Map anything the network did onto [`ErrorKind::Transport`], and
-    /// anything the provider actually answered onto [`ErrorKind::Provider`].
+    /// Map anything the network did onto [`ErrorKind::Transport`], and anything
+    /// the provider actually answered onto [`ErrorKind::Provider`].
     fn from(err: DeepgramBackendError) -> Self {
         let kind = match &err {
             DeepgramBackendError::Sdk(inner) => match inner {

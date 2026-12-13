@@ -1,17 +1,15 @@
-//! [`ImageRedaction`]: the operator spec an image-modality policy
-//! rule carries.
+//! [`ImageRedaction`]: the operator spec an image-modality policy rule carries.
 //!
-//! Each variant mirrors an elide built-in operator the engine
-//! constructs at apply time:
+//! Each variant mirrors an elide built-in operator the engine constructs at
+//! apply time:
 //!
 //! - [`ImageRedaction::Cover`] → `elide::redaction::operators::Cover`
 //! - [`ImageRedaction::Keep`] → `elide::redaction::operators::Keep`
 //! - [`ImageRedaction::Blur`] → `elide::redaction::operators::Blur`
-//! - [`ImageRedaction::Pixelate`] →
-//!   `elide::redaction::operators::Pixelate`
+//! - [`ImageRedaction::Pixelate`] → `elide::redaction::operators::Pixelate`
 //!
-//! There is no `Remove`: an image cannot lose its pixels, so the way
-//! to hide a region outright is to cover it.
+//! There is no `Remove`: an image cannot lose its pixels, so the way to hide a
+//! region outright is to cover it.
 
 use elide::primitive::Color;
 use schemars::JsonSchema;

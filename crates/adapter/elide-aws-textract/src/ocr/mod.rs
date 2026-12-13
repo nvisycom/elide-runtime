@@ -18,11 +18,11 @@ use crate::error::TextractError;
 /// # Where the image goes
 ///
 /// **This sends document images to a third party**, which for a redaction
-/// pipeline is the un-redacted original. Textract's default data posture
-/// is the weakest of the hosted OCR providers — AWS may use content for
-/// service improvement or model training, and may store it outside the
-/// region in use — so an AWS Organizations opt-out policy is day-one
-/// work, not a setting. See the crate README.
+/// pipeline is the un-redacted original. Textract's default data posture is the
+/// weakest of the hosted OCR providers — AWS may use content for service
+/// improvement or model training, and may store it outside the region in use —
+/// so an AWS Organizations opt-out policy is day-one work, not a setting. See
+/// the crate README.
 #[derive(Debug, Clone)]
 pub struct TextractOcr {
     client: Client,
@@ -31,16 +31,15 @@ pub struct TextractOcr {
 impl TextractOcr {
     /// Build a Textract OCR backend from a configured [`Client`].
     ///
-    /// The client carries the region, credentials and retry policy. The
-    /// SDK is re-exported as [`textract`], so a caller configuring one
-    /// does not need to depend on it separately.
+    /// The client carries the region, credentials and retry policy. The SDK is
+    /// re-exported as [`textract`], so a caller configuring one does not need
+    /// to depend on it separately.
     ///
-    /// Give it a bounded operation timeout: the SDK leaves both the
-    /// operation and per-attempt timeouts unset, and [`call`] is a
-    /// single `await` with no deadline of its own.
+    /// Give it a bounded operation timeout: the SDK leaves both the operation
+    /// and per-attempt timeouts unset, and [`call`] is a single `await` with no
+    /// deadline of its own.
     ///
     /// [`call`]: Backend::call
-    ///
     /// [`textract`]: crate::textract
     #[must_use]
     pub fn new(client: Client) -> Self {

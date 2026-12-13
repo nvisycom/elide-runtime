@@ -8,7 +8,8 @@ use super::wire::NerResponse as WireNerResponse;
 use crate::error::BentoError;
 
 impl WireNerResponse {
-    /// Resolve the localized wire names against this request's canonical labels.
+    /// Resolve the localized wire names against this request's canonical
+    /// labels.
     pub(super) fn decode_request(
         self,
         model: ModelId,

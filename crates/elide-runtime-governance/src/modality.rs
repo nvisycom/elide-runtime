@@ -1,24 +1,20 @@
 //! Content modalities and the redaction vocabulary each one admits.
 //!
-//! Adds [`RedactableModality`] to elide's modality markers: the
-//! type-level pairing of a marker with the redaction spec that is
-//! meaningful for it.
+//! Adds [`RedactableModality`] to elide's modality markers: the type-level
+//! pairing of a marker with the redaction spec that is meaningful for it.
 //!
-//! [`ModalityRedactions`] carries one optional slot per modality,
-//! which is the right shape for a policy *rule*: one rule can span
-//! a container document whose parts span several modalities. It is
-//! the wrong shape wherever the modality is already pinned by an
-//! `M: Modality` type parameter, because three of its four slots
-//! are then unreachable. A rule targeting a text entity that names
-//! only [`ImageRedaction`] type-checks against that shape and then
-//! silently does nothing: the text compile path reads
-//! `redactions.text`, finds `None`, and passes the entity through
-//! to whatever policy rule matches next.
+//! [`ModalityRedactions`] carries one optional slot per modality, which is the
+//! right shape for a policy *rule*: one rule can span a container document
+//! whose parts span several modalities. It is the wrong shape wherever the
+//! modality is already pinned by an `M: Modality` type parameter, because three
+//! of its four slots are then unreachable. A rule targeting a text entity that
+//! names only [`ImageRedaction`] type-checks against that shape and then
+//! silently does nothing: the text compile path reads `redactions.text`, finds
+//! `None`, and passes the entity through to whatever policy rule matches next.
 //!
-//! [`RedactableModality`] closes that gap. Each marker maps to the
-//! single redaction enum meaningful for it, so a generic holder
-//! stores `M::Redaction` instead of the four-slot map and the
-//! mismatch stops being representable.
+//! [`RedactableModality`] closes that gap. Each marker maps to the single
+//! redaction enum meaningful for it, so a generic holder stores `M::Redaction`
+//! instead of the four-slot map and the mismatch stops being representable.
 //!
 //! [`ModalityRedactions`]: crate::redaction::ModalityRedactions
 //! [`ImageRedaction`]: crate::redaction::ImageRedaction
@@ -35,20 +31,20 @@ use serde::{Deserialize, Serialize};
 
 use crate::redaction::{AudioRedaction, ImageRedaction, TabularRedaction, TextRedaction};
 
-/// A [`Modality`] whose entities a policy author can declare a
-/// redaction operator for.
+/// A [`Modality`] whose entities a policy author can declare a redaction
+/// operator for.
 ///
-/// Implemented for the four modalities elide ships. An out-of-tree
-/// medium implements it against its own redaction enum.
+/// Implemented for the four modalities elide ships. An out-of-tree medium
+/// implements it against its own redaction enum.
 pub trait RedactableModality: Modality {
     /// The redaction operator spec meaningful for this medium.
     ///
-    /// Exactly one enum, not a map: pinning `M` pins the operator
-    /// vocabulary, so there is nothing left to select at runtime.
+    /// Exactly one enum, not a map: pinning `M` pins the operator vocabulary,
+    /// so there is nothing left to select at runtime.
     ///
-    /// The bounds are what a holder generic over this type needs to
-    /// keep deriving `Debug`, serde, and `JsonSchema` the way the
-    /// concrete per-modality enums already do.
+    /// The bounds are what a holder generic over this type needs to keep
+    /// deriving `Debug`, serde, and `JsonSchema` the way the concrete
+    /// per-modality enums already do.
     type Redaction: Clone
         + Debug
         + PartialEq

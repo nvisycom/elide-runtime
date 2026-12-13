@@ -1,10 +1,9 @@
 //! The checks a request must pass before its label catalog compiles.
 //!
-//! For each policy: every scope a rule references is one the policy
-//! declares, none is declared twice, none is left empty, and every
-//! operator is one that can be built. For the request's own
-//! vocabulary: every matcher detects a label the request introduces,
-//! within the limits on what it may declare.
+//! For each policy: every scope a rule references is one the policy declares,
+//! none is declared twice, none is left empty, and every operator is one that
+//! can be built. For the request's own vocabulary: every matcher detects a
+//! label the request introduces, within the limits on what it may declare.
 
 use std::collections::HashSet;
 
@@ -15,20 +14,19 @@ use crate::policy::{Policy, PolicyRule, Predicate};
 use crate::recognition::{CustomMatcher, MAX_MATCHERS, MAX_TERMS, MatchOn, Recognition};
 use crate::redaction::{ModalityRedactions, TabularRedaction, TextRedaction};
 
-/// Reject a request whose rule references a [`LabelScope`] name
-/// its own policy didn't declare.
+/// Reject a request whose rule references a [`LabelScope`] name its own policy
+/// didn't declare.
 ///
-/// Scopes are local to the policy that owns them (strict
-/// per-policy namespace). A rule inside policy A can reference
-/// only scopes declared in policy A's own [`scopes`]: not scopes
-/// declared by policy B. Also rejects a policy declaring the same
-/// scope name twice. Runs before catalog compilation
-/// so an authoring typo (`"gdpr_arcticle_9"`) surfaces as a
-/// [`Configuration`](ErrorKind::Configuration) error at request
+/// Scopes are local to the policy that owns them (strict per-policy namespace).
+/// A rule inside policy A can reference only scopes declared in policy A's own
+/// [`scopes`]: not scopes declared by policy B. Also rejects a policy declaring
+/// the same scope name twice. Runs before catalog compilation so an authoring
+/// typo (`"gdpr_arcticle_9"`) surfaces as a [`Configuration`] error at request
 /// validation time, not as a silent underfire at apply time.
 ///
 /// [`LabelScope`]: crate::policy::LabelScope
 /// [`scopes`]: crate::policy::Policy::scopes
+/// [`Configuration`]: ErrorKind::Configuration
 pub(crate) fn validate_policies(policies: &[Policy]) -> Result<()> {
     for policy in policies {
         let mut known: HashSet<&str> = HashSet::new();
@@ -77,10 +75,9 @@ pub(crate) fn validate_policies(policies: &[Policy]) -> Result<()> {
     Ok(())
 }
 
-/// Walk a predicate tree; every [`Predicate::LabelInScope`] leaf
-/// must name a scope declared by the enclosing policy. Returns
-/// the first unknown reference with policy + rule context for the
-/// error message.
+/// Walk a predicate tree; every [`Predicate::LabelInScope`] leaf must name a
+/// scope declared by the enclosing policy. Returns the first unknown reference
+/// with policy + rule context for the error message.
 fn check_predicate_scopes(
     predicate: &Predicate,
     known: &HashSet<&str>,
@@ -106,11 +103,10 @@ fn check_predicate_scopes(
 
 /// Reject a request whose matchers could not run as declared.
 ///
-/// A request may declare at most [`MAX_MATCHERS`]; each must detect a
-/// label the request introduces in its own `custom` list, not one
-/// elide ships, and a term list must hold between one and
-/// [`MAX_TERMS`] terms. Compiling a pattern is the provider's, which
-/// bounds what each one may compile to.
+/// A request may declare at most [`MAX_MATCHERS`]; each must detect a label the
+/// request introduces in its own `custom` list, not one elide ships, and a term
+/// list must hold between one and [`MAX_TERMS`] terms. Compiling a pattern is
+/// the provider's, which bounds what each one may compile to.
 pub(crate) fn validate_matchers(
     recognition: &[Recognition],
     builtins: &LabelCatalog,
@@ -178,8 +174,8 @@ fn refused(matcher: &CustomMatcher, why: &str) -> Error {
     )
 }
 
-/// Reject an operator that cannot be built as declared: a clamp
-/// side whose threshold and bucket are not set together.
+/// Reject an operator that cannot be built as declared: a clamp side whose
+/// threshold and bucket are not set together.
 fn check_redactions(redactions: &ModalityRedactions, policy: &Policy) -> Result<()> {
     let cell = match &redactions.tabular {
         Some(TabularRedaction::Cell { spec }) => Some(spec),

@@ -1,10 +1,9 @@
-//! Translation from a Document AI `Document` into elide's image
-//! vocabulary.
+//! Translation from a Document AI `Document` into elide's image vocabulary.
 //!
-//! Document AI returns text once, on the document, and every layout
-//! element points into it by byte offset. Geometry arrives twice — as
-//! pixel `vertices` and as `normalized_vertices` — and this reads the
-//! pixel form, which is what [`ImageLocation`] holds.
+//! Document AI returns text once, on the document, and every layout element
+//! points into it by byte offset. Geometry arrives twice — as pixel `vertices`
+//! and as `normalized_vertices` — and this reads the pixel form, which is what
+//! [`ImageLocation`] holds.
 
 use std::num::NonZeroU32;
 
@@ -21,10 +20,10 @@ const MODEL: &str = "google/document-ai";
 
 /// The transcript of a processed document.
 ///
-/// Emits one region per **token** — Document AI's word level, and the
-/// finest granularity it reports. Blocks, paragraphs and lines are
-/// discarded: elide's [`Layout`] is a flat list, and the token level is
-/// where a redaction pipeline wants its spans.
+/// Emits one region per **token** — Document AI's word level, and the finest
+/// granularity it reports. Blocks, paragraphs and lines are discarded: elide's
+/// [`Layout`] is a flat list, and the token level is where a redaction pipeline
+/// wants its spans.
 ///
 /// [`Layout`]: elide_image::modality::Layout
 pub(super) fn decode(document: &Document) -> OcrResponse {
@@ -50,8 +49,8 @@ pub(super) fn decode(document: &Document) -> OcrResponse {
     OcrResponse::new(ModelId::new(MODEL), regions)
 }
 
-/// One region from a layout element, or `None` when it has no usable
-/// geometry or resolves to no text.
+/// One region from a layout element, or `None` when it has no usable geometry
+/// or resolves to no text.
 fn region(layout: &Layout, text: &str, page_number: Option<NonZeroU32>) -> Option<LayoutRegion> {
     let bounding_box = layout.bounding_poly.as_ref().and_then(self::bounding_box)?;
     let content = self::text(layout, text)?;
@@ -70,11 +69,10 @@ fn region(layout: &Layout, text: &str, page_number: Option<NonZeroU32>) -> Optio
 
 /// The axis-aligned extent of a polygon's pixel vertices.
 ///
-/// Reads `vertices`, not `normalized_vertices`: [`ImageLocation`] holds
-/// pixels, and the response carries both, so no page dimensions are
-/// needed to convert. A polygon with no pixel vertices yields `None`
-/// rather than a box at the origin — a region placed at (0,0) would
-/// redact the wrong part of the image.
+/// Reads `vertices`, not `normalized_vertices`: [`ImageLocation`] holds pixels,
+/// and the response carries both, so no page dimensions are needed to convert.
+/// A polygon with no pixel vertices yields `None` rather than a box at the
+/// origin — a region placed at (0,0) would redact the wrong part of the image.
 fn bounding_box(poly: &BoundingPoly) -> Option<BoundingBox<f64>> {
     let xs: Vec<f64> = poly.vertices.iter().map(|v| f64::from(v.x)).collect();
     let ys: Vec<f64> = poly.vertices.iter().map(|v| f64::from(v.y)).collect();
@@ -92,8 +90,8 @@ fn bounding_box(poly: &BoundingPoly) -> Option<BoundingBox<f64>> {
 
 /// The smallest and largest of `values`, or `None` when any is not finite.
 ///
-/// `f64` has no total order, so this avoids `partial_cmp().unwrap()`: a
-/// NaN coordinate would panic there.
+/// `f64` has no total order, so this avoids `partial_cmp().unwrap()`: a NaN
+/// coordinate would panic there.
 fn extent(values: &[f64]) -> Option<(f64, f64)> {
     if values.iter().any(|v| !v.is_finite()) {
         return None;
@@ -106,10 +104,10 @@ fn extent(values: &[f64]) -> Option<(f64, f64)> {
 /// The text a layout's anchors point at, trimmed.
 ///
 /// Document AI carries text once on the document and addresses it by byte
-/// offset. An anchor outside the text, or one whose end precedes its
-/// start, is skipped rather than clamped: a mis-sliced span in a redaction
-/// pipeline redacts the wrong bytes. Multi-byte boundaries are honoured,
-/// so a slice landing mid-character is dropped rather than panicking.
+/// offset. An anchor outside the text, or one whose end precedes its start, is
+/// skipped rather than clamped: a mis-sliced span in a redaction pipeline
+/// redacts the wrong bytes. Multi-byte boundaries are honoured, so a slice
+/// landing mid-character is dropped rather than panicking.
 fn text(layout: &Layout, document_text: &str) -> Option<String> {
     let anchor = layout.text_anchor.as_ref()?;
     let mut content = String::new();
@@ -156,8 +154,8 @@ mod tests {
             ]))
     }
 
-    /// Pixel vertices become an axis-aligned box, and the anchor's byte
-    /// range slices the document text.
+    /// Pixel vertices become an axis-aligned box, and the anchor's byte range
+    /// slices the document text.
     #[test]
     fn maps_pixel_vertices_and_anchored_text() {
         let text = "hello world";
@@ -191,8 +189,8 @@ mod tests {
 
     /// A slice landing mid-character is dropped rather than panicking.
     ///
-    /// Document AI indexes bytes, and "é" is two of them, so an offset of
-    /// 1 is not a character boundary.
+    /// Document AI indexes bytes, and "é" is two of them, so an offset of 1 is
+    /// not a character boundary.
     #[test]
     fn drops_slices_inside_a_multibyte_character() {
         assert!(region(&layout(&[(0, 0), (10, 10)], 0, 1), "éclair", None).is_none());
@@ -201,8 +199,8 @@ mod tests {
         assert_eq!(decoded.text, "é");
     }
 
-    /// A layout with no pixel vertices yields nothing rather than a box at
-    /// the origin, which would redact the wrong part of the image.
+    /// A layout with no pixel vertices yields nothing rather than a box at the
+    /// origin, which would redact the wrong part of the image.
     #[test]
     fn drops_layouts_without_pixel_vertices() {
         let bare = Layout::new().set_confidence(0.9_f32).set_text_anchor(
@@ -212,8 +210,8 @@ mod tests {
         assert!(region(&bare, "hello", None).is_none());
     }
 
-    /// `f64` has no total order, so a non-finite coordinate is rejected
-    /// rather than reached via `partial_cmp().unwrap()`.
+    /// `f64` has no total order, so a non-finite coordinate is rejected rather
+    /// than reached via `partial_cmp().unwrap()`.
     #[test]
     fn extent_rejects_non_finite_values() {
         assert_eq!(extent(&[1.0, 5.0, 3.0]), Some((1.0, 5.0)));

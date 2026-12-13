@@ -1,20 +1,19 @@
 //! Backend clients that cannot be built when a request compiles.
 //!
-//! Most backends are built per request, inside the synchronous
-//! orchestrator compile: a base URL and a model name are enough, so
-//! constructing one costs nothing worth caching.
+//! Most backends are built per request, inside the synchronous orchestrator
+//! compile: a base URL and a model name are enough, so constructing one costs
+//! nothing worth caching.
 //!
-//! Google Cloud Document AI is not like that. Its client builder is
-//! `async` — it resolves Application Default Credentials, which may
-//! mean a metadata-server round trip — and returns a `Result`. That
-//! cannot happen inside a synchronous per-request compile, and it
-//! should not happen per request even if it could.
+//! Google Cloud Document AI is not like that. Its client builder is `async` —
+//! it resolves Application Default Credentials, which may mean a
+//! metadata-server round trip — and returns a `Result`. That cannot happen
+//! inside a synchronous per-request compile, and it should not happen per
+//! request even if it could.
 //!
-//! So a deployment naming one of these is built through
-//! [`Provider::try_new`], which awaits each client once at startup
-//! and holds them here, keyed by the component name the deployment
-//! gave. The per-request compile then looks one up instead of
-//! building it.
+//! So a deployment naming one of these is built through [`Provider::try_new`],
+//! which awaits each client once at startup and holds them here, keyed by the
+//! component name the deployment gave. The per-request compile then looks one
+//! up instead of building it.
 //!
 //! [`Provider::try_new`]: super::Provider::try_new
 
@@ -33,21 +32,20 @@ use elide_runtime_deployment::component::OcrBackend;
 
 /// The pre-built clients a provider holds, by component name.
 ///
-/// Empty for every deployment that names no such backend, which is
-/// the common case: the map is allocated but never populated, and
-/// the per-request lookup never runs.
+/// Empty for every deployment that names no such backend, which is the common
+/// case: the map is allocated but never populated, and the per-request lookup
+/// never runs.
 ///
-/// `Debug` is written by hand rather than derived: the SDK clients
-/// held here do not implement it, and a deployment's debug output
-/// wants the component names anyway, not a client's internals.
+/// `Debug` is written by hand rather than derived: the SDK clients held here do
+/// not implement it, and a deployment's debug output wants the component names
+/// anyway, not a client's internals.
 #[derive(Default)]
 pub(crate) struct Clients {
-    /// Document AI enrichers, by the component name that configured
-    /// them.
+    /// Document AI enrichers, by the component name that configured them.
     #[cfg(feature = "google-document-ai")]
     pub(crate) document_ai: BTreeMap<String, DocumentAiOcr>,
-    /// Keeps the struct inhabited when no such backend is compiled
-    /// in, so the field list is never empty.
+    /// Keeps the struct inhabited when no such backend is compiled in, so the
+    /// field list is never empty.
     #[cfg(not(feature = "google-document-ai"))]
     pub(crate) _empty: BTreeMap<String, ()>,
 }
@@ -66,11 +64,12 @@ impl Clients {
     ///
     /// # Errors
     ///
-    /// Returns [`Configuration`](elide::ErrorKind::Configuration) if
-    /// a client cannot be built — bad credentials, an unreachable
-    /// metadata server, a malformed processor name. Failing at
-    /// startup is the point: the alternative is a deployment that
-    /// accepts documents and then fails every one that needs OCR.
+    /// Returns [`Configuration`] if a client cannot be built — bad credentials,
+    /// an unreachable metadata server, a malformed processor name. Failing at
+    /// startup is the point: the alternative is a deployment that accepts
+    /// documents and then fails every one that needs OCR.
+    ///
+    /// [`Configuration`]: elide::ErrorKind::Configuration
     #[cfg_attr(
         not(feature = "google-document-ai"),
         expect(

@@ -1,53 +1,45 @@
-//! [`TextRedaction`]: the operator spec a text-modality policy rule
-//! carries.
+//! [`TextRedaction`]: the operator spec a text-modality policy rule carries.
 //!
-//! Each variant mirrors an elide built-in operator the engine
-//! constructs at apply time:
+//! Each variant mirrors an elide built-in operator the engine constructs at
+//! apply time:
 //!
 //! - [`TextRedaction::Remove`] → `elide::redaction::operators::Remove`
 //! - [`TextRedaction::Keep`] → `elide::redaction::operators::Keep`
 //! - [`TextRedaction::Mask`] → `elide::redaction::operators::Mask`
 //! - [`TextRedaction::Replace`] → `elide::redaction::operators::Replace`
 //! - [`TextRedaction::Hash`] → `elide::redaction::operators::Sha2Hash`
-//! - [`TextRedaction::Fake`] → `elide_fake::Fake` (locale-aware
-//!   surrogate values; the engine wires a `Replace`-with-default-
-//!   template fallback for labels outside the core PII catalog)
+//! - [`TextRedaction::Fake`] → `elide_fake::Fake` (locale-aware surrogate
+//!   values; the engine wires a `Replace`-with-default-template fallback for
+//!   labels outside the core PII catalog)
 //! - [`TextRedaction::Pseudonymize`] →
-//!   `elide::redaction::operators::Pseudonymize` (engine wires a
-//!   per-request in-memory [`Vault`] and the default [`RandomToken`]
-//!   `Generator`)
-//! - [`TextRedaction::Encrypt`] →
-//!   `elide::redaction::operators::AesEncrypt` (engine wires the
-//!   per-tenant AES `KeyProvider`)
-//! - [`TextRedaction::HmacHash`] →
-//!   `elide::redaction::operators::HmacHash` (engine wires the
-//!   per-tenant `KeyProvider`; distinct from [`Hash`] because the
-//!   HMAC key stays secret, blocking offline dictionary attacks a
-//!   public salt does not: the PCI DSS v4.0.1 §3.5.1 "keyed hash"
+//!   `elide::redaction::operators::Pseudonymize` (engine wires a per-request
+//!   in-memory [`Vault`] and the default [`RandomToken`] `Generator`)
+//! - [`TextRedaction::Encrypt`] → `elide::redaction::operators::AesEncrypt`
+//!   (engine wires the per-tenant AES `KeyProvider`)
+//! - [`TextRedaction::HmacHash`] → `elide::redaction::operators::HmacHash`
+//!   (engine wires the per-tenant `KeyProvider`; distinct from [`Hash`] because
+//!   the HMAC key stays secret, blocking offline dictionary attacks a public
+//!   salt does not: the PCI DSS v4.0.1 §3.5.1 "keyed hash" posture)
+//! - [`TextRedaction::Truncate`] → `elide::redaction::operators::Truncate`
+//!   (physically drop the middle of the value; distinct from [`Mask`] which
+//!   preserves length: the PCI DSS §3.5.1 truncation posture for stored PAN)
+//! - [`TextRedaction::Clamp`] → `elide::redaction::operators::Clamp` (numeric
+//!   ceiling/floor → bucket label; the HIPAA §164.514(b)(2)(i)(C) age-cap
 //!   posture)
-//! - [`TextRedaction::Truncate`] →
-//!   `elide::redaction::operators::Truncate` (physically drop the
-//!   middle of the value; distinct from [`Mask`] which preserves
-//!   length: the PCI DSS §3.5.1 truncation posture for stored PAN)
-//! - [`TextRedaction::Clamp`] →
-//!   `elide::redaction::operators::Clamp` (numeric ceiling/floor →
-//!   bucket label; the HIPAA §164.514(b)(2)(i)(C) age-cap posture)
 //! - [`TextRedaction::GeneralizeDate`] →
-//!   `elide::redaction::operators::GeneralizeDate` (reduce date
-//!   granularity; the HIPAA §164.514(b)(2)(i)(C) date-generalization
-//!   posture)
+//!   `elide::redaction::operators::GeneralizeDate` (reduce date granularity;
+//!   the HIPAA §164.514(b)(2)(i)(C) date-generalization posture)
 //!
-//! [`Clamp`] and [`GeneralizeDate`] each carry an optional
-//! `fallback` field that runs when the entity value isn't the
-//! operator's shape (a non-numeric age, a free-text date). The
-//! fallback is one of the four terminal operators: [`Remove`],
-//! [`Keep`], [`Replace`], [`Mask`]: so the engine builds a
-//! concrete `elide::WithFallback<primary, fallback>` without
-//! type erasure. `None` removes (elide's baked-in default).
+//! [`Clamp`] and [`GeneralizeDate`] each carry an optional `fallback` field
+//! that runs when the entity value isn't the operator's shape (a non-numeric
+//! age, a free-text date). The fallback is one of the four terminal operators:
+//! [`Remove`], [`Keep`], [`Replace`], [`Mask`]: so the engine builds a concrete
+//! `elide::WithFallback<primary, fallback>` without type erasure. `None`
+//! removes (elide's baked-in default).
 //!
-//! No `Custom` escape hatch: every operator the wire format admits
-//! is predefined. New built-ins land in elide first, then surface
-//! here as new variants.
+//! No `Custom` escape hatch: every operator the wire format admits is
+//! predefined. New built-ins land in elide first, then surface here as new
+//! variants.
 //!
 //! [`Clamp`]: TextRedaction::Clamp
 //! [`Remove`]: TextRedaction::Remove
@@ -66,28 +58,27 @@ use elide::redaction::operators::{DateGranularity, DateStyle, Sha2Algorithm};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Text a [`clamp`](TextRedaction::Clamp) redaction emits for
-/// out-of-range values.
+/// Text a [`clamp`] redaction emits for out-of-range values.
 ///
-/// Three forms, deserialized untagged so callers can pick the
-/// terser one for the case at hand:
+/// Three forms, deserialized untagged so callers can pick the terser one for
+/// the case at hand:
 ///
 /// - **Plain string** (`"90 or older"`): English-only shorthand.
-/// - **Localized map** (`{"en": "90 or older", "fr": "90 ou plus"}`):
-///   one entry per language the deployment ships; a missing locale
-///   falls back to English at render time, or to another entry
-///   when there is no English one.
-/// - **Format template** (`{"format": "{n} or older"}`): the
-///   engine substitutes `{n}` for the threshold, so a ceiling of
-///   `90` renders `"90 or older"` without the caller repeating the
-///   number. Same rendering in every language.
+/// - **Localized map** (`{"en": "90 or older", "fr": "90 ou plus"}`): one entry
+///   per language the deployment ships; a missing locale falls back to English
+///   at render time, or to another entry when there is no English one.
+/// - **Format template** (`{"format": "{n} or older"}`): the engine substitutes
+///   `{n}` for the threshold, so a ceiling of `90` renders `"90 or older"`
+///   without the caller repeating the number. Same rendering in every language.
 ///
 /// Round-trips through serde as whichever form the caller wrote.
 ///
-/// Read strictly: an object holding `format` is a format template
-/// and holds nothing else, so `{"format": "{n}+", "french": "…"}` is
-/// refused rather than read as a template that drops `french`, or as
-/// a two-language map keyed `format` and `french`.
+/// Read strictly: an object holding `format` is a format template and holds
+/// nothing else, so `{"format": "{n}+", "french": "…"}` is refused rather than
+/// read as a template that drops `french`, or as a two-language map keyed
+/// `format` and `french`.
+///
+/// [`clamp`]: TextRedaction::Clamp
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(
@@ -105,13 +96,11 @@ use serde::{Deserialize, Serialize};
 pub enum ClampBucket {
     /// Plain English-only string.
     Plain(String),
-    /// Format template whose `{n}` the engine replaces with the
-    /// threshold.
+    /// Format template whose `{n}` the engine replaces with the threshold.
     ///
     /// The rendering is the same in every language.
     Format {
-        /// The template string. `{n}` is substituted; other text
-        /// is literal.
+        /// The template string. `{n}` is substituted; other text is literal.
         format: String,
     },
     /// Localized map, keyed by BCP-47 language tag.
@@ -152,21 +141,19 @@ impl<'de> Deserialize<'de> for ClampBucket {
     }
 }
 
-/// Fallback operator for a value a declinable primary operator doesn't
-/// apply to.
+/// Fallback operator for a value a declinable primary operator doesn't apply
+/// to.
 ///
 /// The declinable primaries are [`clamp`] and [`generalize_date`].
 ///
-/// The four operators that always apply and produce a deterministic
-/// output without needing engine-side infrastructure (no key
-/// provider, no vault). Enough to satisfy every regulatory
-/// pattern the shipped templates need: [`remove`] (the safe
-/// default), [`replace`] with a template (an explicit placeholder),
-/// or [`mask`] / [`keep`] on the rare occasion those fit.
+/// The four operators that always apply and produce a deterministic output
+/// without needing engine-side infrastructure (no key provider, no vault).
+/// Enough to satisfy every regulatory pattern the shipped templates need:
+/// [`remove`] (the safe default), [`replace`] with a template (an explicit
+/// placeholder), or [`mask`] / [`keep`] on the rare occasion those fit.
 ///
-/// Absent from the primary's spec, elide's baked-in default is
-/// [`remove`]: a bare [`clamp`] without a `fallback` removes values
-/// that aren't numeric.
+/// Absent from the primary's spec, elide's baked-in default is [`remove`]: a
+/// bare [`clamp`] without a `fallback` removes values that aren't numeric.
 ///
 /// [`clamp`]: TextRedaction::Clamp
 /// [`generalize_date`]: TextRedaction::GeneralizeDate
@@ -177,19 +164,27 @@ impl<'de> Deserialize<'de> for ClampBucket {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TerminalFallback {
-    /// The [`remove`](TextRedaction::Remove) redaction.
+    /// The [`remove`] redaction.
+    ///
+    /// [`remove`]: TextRedaction::Remove
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Remove,
-    /// The [`keep`](TextRedaction::Keep) redaction.
+    /// The [`keep`] redaction.
+    ///
+    /// [`keep`]: TextRedaction::Keep
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Keep,
-    /// The [`replace`](TextRedaction::Replace) redaction.
+    /// The [`replace`] redaction.
+    ///
+    /// [`replace`]: TextRedaction::Replace
     Replace {
         /// Template string, by default `[{label}]`.
         #[serde(default = "default_replace_template")]
         template: String,
     },
-    /// The [`mask`](TextRedaction::Mask) redaction.
+    /// The [`mask`] redaction.
+    ///
+    /// [`mask`]: TextRedaction::Mask
     Mask {
         /// The character that replaces masked positions.
         #[serde(default = "default_mask_char")]
@@ -217,23 +212,23 @@ pub enum TextRedaction {
     /// Character-replacement masking, keeping some leading and trailing
     /// characters.
     ///
-    /// Leaves `keep_prefix` leading and `keep_suffix` trailing
-    /// characters visible; masks the rest with `mask_char`.
+    /// Leaves `keep_prefix` leading and `keep_suffix` trailing characters
+    /// visible; masks the rest with `mask_char`.
     Mask {
         /// The character that replaces masked positions.
         #[serde(default = "default_mask_char")]
         mask_char: char,
-        /// Characters to leave unmasked at the start of the value.
-        /// `0` (the default) masks from the start.
+        /// Characters to leave unmasked at the start of the value. `0` (the
+        /// default) masks from the start.
         #[serde(default, skip_serializing_if = "is_zero")]
         keep_prefix: usize,
-        /// Characters to leave unmasked at the end of the value.
-        /// `0` (the default) masks through to the end.
+        /// Characters to leave unmasked at the end of the value. `0` (the
+        /// default) masks through to the end.
         #[serde(default, skip_serializing_if = "is_zero")]
         keep_suffix: usize,
     },
-    /// Substitute the span with a fixed template that may use `{label}`
-    /// / `{value}` / `{coref}`.
+    /// Substitute the span with a fixed template that may use `{label}` /
+    /// `{value}` / `{coref}`.
     Replace {
         /// Template string, by default `[{label}]`.
         #[serde(default = "default_replace_template")]
@@ -248,61 +243,61 @@ pub enum TextRedaction {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         salt: Option<String>,
     },
-    /// Swap the matched span for a locale-aware fake value, consistent
-    /// across a run.
+    /// Swap the matched span for a locale-aware fake value, consistent across a
+    /// run.
     ///
-    /// Picks the locale from the entity's BCP-47 `language` tag,
-    /// falling back to `default_language` (English unless overridden)
-    /// when the entity carries none. Coreferent mentions of the same
-    /// real-world entity collapse to the same surrogate within a run.
-    /// Labels outside the built-in PII catalog fall through to
-    /// [`replace`] with `fallback_template`.
+    /// Picks the locale from the entity's BCP-47 `language` tag, falling back
+    /// to `default_language` (English unless overridden) when the entity
+    /// carries none. Coreferent mentions of the same real-world entity collapse
+    /// to the same surrogate within a run. Labels outside the built-in PII
+    /// catalog fall through to [`replace`] with `fallback_template`.
     ///
     /// [`replace`]: TextRedaction::Replace
     Fake {
-        /// BCP-47 tag for an entity carrying no language of its own, by
-        /// default English (`"en"`).
+        /// BCP-47 tag for an entity carrying no language of its own, by default
+        /// English (`"en"`).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         default_language: Option<LanguageTag>,
         /// Seed mixed into per-entity RNG state, which makes surrogates
         /// reproducible.
         ///
-        /// Two runs with the same seed and the same input entities
-        /// produce the same surrogates. Defaults to `0`.
+        /// Two runs with the same seed and the same input entities produce the
+        /// same surrogates. Defaults to `0`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seed: Option<u64>,
-        /// Template for entity labels outside the built-in PII
-        /// catalog, which [`fake`](Self::Fake) can't generate.
+        /// Template for entity labels outside the built-in PII catalog, which
+        /// [`fake`] can't generate.
         ///
-        /// Supports the same `{label}` / `{value}` / `{coref}`
-        /// placeholders as [`replace`]. Defaults to `[{label}]`.
+        /// Supports the same `{label}` / `{value}` / `{coref}` placeholders as
+        /// [`replace`]. Defaults to `[{label}]`.
         ///
         /// [`replace`]: TextRedaction::Replace
+        /// [`fake`]: Self::Fake
         #[serde(default = "default_replace_template")]
         fallback_template: String,
     },
-    /// Vault-backed pseudonym: every mention of the same entity reads
-    /// the same surrogate.
+    /// Vault-backed pseudonym: every mention of the same entity reads the same
+    /// surrogate.
     ///
-    /// The engine wires a per-request vault and the default
-    /// [random-token generator](elide::redaction::generator::RandomToken).
+    /// The engine wires a per-request vault and the default [random-token
+    /// generator].
+    ///
+    /// [random-token generator]: elide::redaction::generator::RandomToken
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Pseudonymize,
-    /// Reversible AES-256-GCM ciphertext, under a key supplied with
-    /// each anonymize call.
+    /// Reversible AES-256-GCM ciphertext, under a key supplied with each
+    /// anonymize call.
     ///
-    /// Raw key material therefore never lives in a policy's JSON,
-    /// and without a key the policy fails to compile.
+    /// Raw key material therefore never lives in a policy's JSON, and without a
+    /// key the policy fails to compile.
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Encrypt,
-    /// Keyed HMAC-SHA-2 digest, under a key supplied with the anonymize
-    /// call.
+    /// Keyed HMAC-SHA-2 digest, under a key supplied with the anonymize call.
     ///
-    /// The key stays secret, so an attacker who obtains the redacted
-    /// output cannot enumerate a small input space without the key: the
-    /// PCI DSS v4.0.1 §3.5.1 "keyed hash" posture. Distinct from
-    /// [`hash`], whose salt is public. Without a key the policy fails
-    /// to compile.
+    /// The key stays secret, so an attacker who obtains the redacted output
+    /// cannot enumerate a small input space without the key: the PCI DSS v4.0.1
+    /// §3.5.1 "keyed hash" posture. Distinct from [`hash`], whose salt is
+    /// public. Without a key the policy fails to compile.
     ///
     /// [`hash`]: TextRedaction::Hash
     HmacHash {
@@ -310,20 +305,19 @@ pub enum TextRedaction {
         #[serde(default)]
         algorithm: Sha2Algorithm,
     },
-    /// Physically remove the middle of the value, keeping its leading
-    /// and/or trailing run.
+    /// Physically remove the middle of the value, keeping its leading and/or
+    /// trailing run.
     ///
-    /// Unlike [`mask`] this *shortens* the string: the dropped
-    /// characters leave no placeholder. The PCI DSS §3.5.1 truncation
-    /// posture for stored PAN:
+    /// Unlike [`mask`] this *shortens* the string: the dropped characters leave
+    /// no placeholder. The PCI DSS §3.5.1 truncation posture for stored PAN:
     /// `{"kind": "truncate", "keep_prefix": 6, "keep_suffix": 4}` on
     /// `"4111111111111234"` yields `"4111111234"` (10 chars), where the
-    /// analogous [`mask`] would yield `"411111******1234"` (16 chars,
-    /// length preserved).
+    /// analogous [`mask`] would yield `"411111******1234"` (16 chars, length
+    /// preserved).
     ///
-    /// A configuration whose kept regions cover (or overlap) the
-    /// whole value is rejected at apply time; the operator errors
-    /// rather than silently pass through.
+    /// A configuration whose kept regions cover (or overlap) the whole value is
+    /// rejected at apply time; the operator errors rather than silently pass
+    /// through.
     ///
     /// [`mask`]: TextRedaction::Mask
     Truncate {
@@ -334,43 +328,42 @@ pub enum TextRedaction {
         #[serde(default, skip_serializing_if = "is_zero")]
         keep_suffix: usize,
     },
-    /// Collapse a numeric value beyond a ceiling or floor into a bucket
-    /// label.
+    /// Collapse a numeric value beyond a ceiling or floor into a bucket label.
     ///
-    /// A value at or above `ceiling` (or at or below `floor`)
-    /// collapses; values in the middle pass through unchanged. The
-    /// HIPAA §164.514(b)(2)(i)(C) age posture: everyone ≥90 aggregates
-    /// into `"90 or older"`, while a 73-year-old stays `"73"`.
+    /// A value at or above `ceiling` (or at or below `floor`) collapses; values
+    /// in the middle pass through unchanged. The HIPAA §164.514(b)(2)(i)(C) age
+    /// posture: everyone ≥90 aggregates into `"90 or older"`, while a
+    /// 73-year-old stays `"73"`.
     ///
-    /// Values that don't parse as finite numbers are *declined*.
-    /// `fallback` names what runs on a declined value; when
-    /// absent, elide's baked-in default is [`remove`] (the safe
-    /// posture: a non-numeric age never survives redaction).
+    /// Values that don't parse as finite numbers are *declined*. `fallback`
+    /// names what runs on a declined value; when absent, elide's baked-in
+    /// default is [`remove`] (the safe posture: a non-numeric age never
+    /// survives redaction).
     ///
     /// [`remove`]: TextRedaction::Remove
     Clamp {
-        /// Threshold at or above which values collapse to
-        /// `ceiling_bucket`; `None` disables it.
+        /// Threshold at or above which values collapse to `ceiling_bucket`;
+        /// `None` disables it.
         #[schemars(description = "Threshold at or above which values collapse to \
             `ceiling_bucket`. Absent or `null` disables it.")]
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ceiling: Option<f64>,
-        /// Bucket label for values at or above `ceiling`: required when
-        /// it is set, else ignored.
+        /// Bucket label for values at or above `ceiling`: required when it is
+        /// set, else ignored.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ceiling_bucket: Option<ClampBucket>,
-        /// Threshold at or below which values collapse to
-        /// `floor_bucket`; `None` disables it.
+        /// Threshold at or below which values collapse to `floor_bucket`;
+        /// `None` disables it.
         #[schemars(description = "Threshold at or below which values collapse to \
             `floor_bucket`. Absent or `null` disables it.")]
         #[serde(default, skip_serializing_if = "Option::is_none")]
         floor: Option<f64>,
-        /// Bucket label for values at or below `floor`: required when
-        /// it is set, else ignored.
+        /// Bucket label for values at or below `floor`: required when it is
+        /// set, else ignored.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         floor_bucket: Option<ClampBucket>,
-        /// Operator for a value that isn't a finite number; `None`
-        /// removes it, elide's default.
+        /// Operator for a value that isn't a finite number; `None` removes it,
+        /// elide's default.
         #[schemars(
             description = "Operator for a value that isn't a finite number. Absent \
             or `null` removes it, elide's default."
@@ -378,16 +371,15 @@ pub enum TextRedaction {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fallback: Option<TerminalFallback>,
     },
-    /// Reduce a date or timestamp to a coarser granularity, such as its
-    /// year.
+    /// Reduce a date or timestamp to a coarser granularity, such as its year.
     ///
-    /// The HIPAA §164.514(b)(2)(i)(C) date-generalization posture:
-    /// dates directly related to an individual reduced to the year,
-    /// preserving cohort-level analytics.
+    /// The HIPAA §164.514(b)(2)(i)(C) date-generalization posture: dates
+    /// directly related to an individual reduced to the year, preserving
+    /// cohort-level analytics.
     ///
-    /// Values that don't parse as dates are *declined*. `fallback`
-    /// names what runs on a declined value; when absent, elide's
-    /// baked-in default is [`remove`].
+    /// Values that don't parse as dates are *declined*. `fallback` names what
+    /// runs on a declined value; when absent, elide's baked-in default is
+    /// [`remove`].
     ///
     /// [`remove`]: TextRedaction::Remove
     GeneralizeDate {
@@ -397,8 +389,8 @@ pub enum TextRedaction {
         /// Which input convention to accept, by default `iso`.
         #[serde(default)]
         style: DateStyle,
-        /// Operator for a value that isn't a parseable date; `None`
-        /// removes it, elide's default.
+        /// Operator for a value that isn't a parseable date; `None` removes it,
+        /// elide's default.
         #[schemars(
             description = "Operator for a value that isn't a parseable date. Absent \
             or `null` removes it, elide's default."
@@ -446,8 +438,8 @@ mod tests {
         ));
     }
 
-    /// A formatted bucket holds `format` alone: an extra key is
-    /// refused rather than dropped, or misread as a language map.
+    /// A formatted bucket holds `format` alone: an extra key is refused rather
+    /// than dropped, or misread as a language map.
     #[test]
     fn a_formatted_bucket_refuses_another_key() {
         let err = read(json!({ "format": "{n}+", "french": "90 ou plus" })).expect_err("refused");

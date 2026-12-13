@@ -8,14 +8,13 @@ use super::super::{cited, derived_id, policy_id};
 use super::safe_harbor::{SAFE_HARBOR_TABLE_LABELS, labels as safe_harbor_labels};
 use super::{EFFECTIVE_DATE, HipaaAccountNumbers, Template, template_id};
 
-/// Group name Expert Determination's bulk-pseudonymize rule
-/// references. Same label membership as Safe Harbor; the
-/// separate scope name lets audits distinguish the two postures
-/// by the scope name alone.
+/// Group name Expert Determination's bulk-pseudonymize rule references. Same
+/// label membership as Safe Harbor; the separate scope name lets audits
+/// distinguish the two postures by the scope name alone.
 const ED_SCOPE_NAME: &str = "hipaa_expert_determination";
 
-/// Machine key for the Expert Determination scaffold, before the
-/// account tier is folded in.
+/// Machine key for the Expert Determination scaffold, before the account tier
+/// is folded in.
 const ED_ID: &str = "hipaa_deid_expert_determination";
 
 pub(super) fn expert_determination_template(accounts: HipaaAccountNumbers) -> Template {
@@ -85,10 +84,9 @@ fn ed_scope(accounts: HipaaAccountNumbers) -> LabelScope {
     }
 }
 
-/// Same table dispatch as Safe Harbor: ages ≥ 90 collapse to
-/// the bucket, dates reduce to the year: carried into the
-/// Expert Determination scaffold as sensible defaults the
-/// statistician can override.
+/// Same table dispatch as Safe Harbor: ages ≥ 90 collapse to the bucket, dates
+/// reduce to the year: carried into the Expert Determination scaffold as
+/// sensible defaults the statistician can override.
 fn ed_table_rule(accounts: HipaaAccountNumbers) -> PolicyRule {
     PolicyRule {
         id: derived_id(&format!(

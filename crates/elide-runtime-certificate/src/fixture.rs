@@ -2,8 +2,8 @@
 
 use crate::DocumentCertificate;
 
-/// A certificate withholding `findings` email addresses, one per
-/// page of a paged document, under a cited rule.
+/// A certificate withholding `findings` email addresses, one per page of a
+/// paged document, under a cited rule.
 pub(crate) fn certificate(findings: u32) -> DocumentCertificate {
     let sha = "0".repeat(64);
     let withheld: Vec<_> = (1..=findings)
@@ -45,10 +45,9 @@ pub(crate) fn certificate(findings: u32) -> DocumentCertificate {
     .expect("a well-formed certificate")
 }
 
-/// A certificate exercising every part of the page: one paged
-/// document with a finding in an embedded part, findings withheld
-/// and left visible for each reason, two reviewers, and hidden
-/// content removed.
+/// A certificate exercising every part of the page: one paged document with a
+/// finding in an embedded part, findings withheld and left visible for each
+/// reason, two reviewers, and hidden content removed.
 pub(crate) fn every_section() -> DocumentCertificate {
     let selection = serde_json::json!({
         "operator": { "name": "keep", "version": "1.0.0" },

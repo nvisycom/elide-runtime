@@ -1,11 +1,10 @@
-//! [`HiddenItems`]: every hidden-content item a report holds, and
-//! where.
+//! [`HiddenItems`]: every hidden-content item a report holds, and where.
 //!
-//! An item is an entity whose trail records its format flagging it
-//! (a metadata field, a comment, its author, a tracked change). That
-//! definition lives here alone: the runtime's hidden-content plan,
-//! edit validation, and review recording all read items through this
-//! index, so they cannot disagree about which ids are items.
+//! An item is an entity whose trail records its format flagging it (a metadata
+//! field, a comment, its author, a tracked change). That definition lives here
+//! alone: the runtime's hidden-content plan, edit validation, and review
+//! recording all read items through this index, so they cannot disagree about
+//! which ids are items.
 
 use std::collections::HashMap;
 
@@ -14,8 +13,8 @@ use elide::modality::Modality;
 use elide::report::{Parts, Report};
 use uuid::Uuid;
 
-/// One hidden-content item: its entity id, and the part and modality
-/// holding it.
+/// One hidden-content item: its entity id, and the part and modality holding
+/// it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HiddenRef {
     /// The item's entity id.
@@ -26,8 +25,8 @@ pub struct HiddenRef {
     pub modality: &'static str,
 }
 
-/// Every hidden-content item of a report, in part order, each
-/// part's in entity order.
+/// Every hidden-content item of a report, in part order, each part's in entity
+/// order.
 #[derive(Debug, Clone, Default)]
 pub struct HiddenItems {
     items: Vec<HiddenRef>,
@@ -52,15 +51,14 @@ impl HiddenItems {
         Self { items, by_id }
     }
 
-    /// The item `id`, or `None` when `id` names no hidden-content
-    /// item.
+    /// The item `id`, or `None` when `id` names no hidden-content item.
     #[must_use]
     pub fn get(&self, id: Uuid) -> Option<&HiddenRef> {
         self.by_id.get(&id).map(|&index| &self.items[index])
     }
 
-    /// Whether `id` names a hidden-content item, rather than a
-    /// detection or nothing.
+    /// Whether `id` names a hidden-content item, rather than a detection or
+    /// nothing.
     #[must_use]
     pub fn contains(&self, id: Uuid) -> bool {
         self.by_id.contains_key(&id)

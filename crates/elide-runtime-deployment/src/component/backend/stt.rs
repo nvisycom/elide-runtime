@@ -1,21 +1,19 @@
 //! STT deployment configuration.
 //!
-//! Symmetric with the recognizer backends: the deployment operator
-//! owns backend choice, connection details, and (future)
-//! credentials. The request wire holds nothing about STT: every
-//! audio-modality analyzer picks up the operator's STT enricher
-//! automatically.
+//! Symmetric with the recognizer backends: the deployment operator owns backend
+//! choice, connection details, and (future) credentials. The request wire holds
+//! nothing about STT: every audio-modality analyzer picks up the operator's STT
+//! enricher automatically.
 //!
 //! ## Layout
 //!
-//! - [`Enrichers`] is the top-level bag, holding this lineup beside
-//!   the OCR one.
-//! - [`Component<SttBackend>`] declares one enricher instance: name
-//!   (for the list-enrichers accessor) + backend selection with its
-//!   per-kind fields flattened onto the wire.
-//! - [`SttBackend`] is the discriminated backend enum: a
-//!   BentoML service, or Deepgram's hosted API under
-//!   the `deepgram` feature.
+//! - [`Enrichers`] is the top-level bag, holding this lineup beside the OCR
+//!   one.
+//! - [`Component<SttBackend>`] declares one enricher instance: name (for the
+//!   list-enrichers accessor) + backend selection with its per-kind fields
+//!   flattened onto the wire.
+//! - [`SttBackend`] is the discriminated backend enum: a BentoML service, or
+//!   Deepgram's hosted API under the `deepgram` feature.
 //!
 //! [`Component<SttBackend>`]: crate::component::Component
 //! [`Enrichers`]: crate::component::Enrichers
@@ -29,10 +27,9 @@ use crate::component::Backend;
 
 /// How a configured enricher talks to its STT backend.
 ///
-/// A BentoML service, or Deepgram's hosted API when the consuming
-/// crate enables the `deepgram` feature. The `Mock` variant exists
-/// only under `mocks`, so the wire rejects `kind = "mock"` in
-/// production builds.
+/// A BentoML service, or Deepgram's hosted API when the consuming crate enables
+/// the `deepgram` feature. The `Mock` variant exists only under `mocks`, so the
+/// wire rejects `kind = "mock"` in production builds.
 #[derive(Clone, PartialEq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 // Denies unknown fields even though `Component` flattens this:
@@ -49,8 +46,8 @@ use crate::component::Backend;
 pub enum SttBackend {
     /// A BentoML-hosted STT service, through the shared `elide-bentoml` client.
     ///
-    /// The engine wires that client; each enricher's URL and model
-    /// come from this variant.
+    /// The engine wires that client; each enricher's URL and model come from
+    /// this variant.
     #[schemars(description = "A BentoML-hosted STT service, at the URL and with the \
         model given here.")]
     Bento {
@@ -63,59 +60,57 @@ pub enum SttBackend {
     ///
     /// # Audio leaves your infrastructure
     ///
-    /// Deepgram is a third-party service, and this enricher runs
-    /// *before* redaction: it uploads the audio as received. Voice
-    /// is biometric personal data, so for a recording carrying PHI
-    /// or PII this is a disclosure to a processor, whatever the
-    /// pipeline does downstream. Whether that is acceptable is a
-    /// deployment policy question. Prefer [`Bento`] when it is not.
+    /// Deepgram is a third-party service, and this enricher runs *before*
+    /// redaction: it uploads the audio as received. Voice is biometric personal
+    /// data, so for a recording carrying PHI or PII this is a disclosure to a
+    /// processor, whatever the pipeline does downstream. Whether that is
+    /// acceptable is a deployment policy question. Prefer [`Bento`] when it is
+    /// not.
     ///
-    /// A run that used this backend says so: its enricher stamps a
-    /// `deepgram` model event onto the audit's usage, so a trail
-    /// shows which transcriber saw the audio.
+    /// A run that used this backend says so: its enricher stamps a `deepgram`
+    /// model event onto the audit's usage, so a trail shows which transcriber
+    /// saw the audio.
     ///
     /// [`Bento`]: Self::Bento
     #[cfg(feature = "deepgram")]
     #[cfg_attr(docsrs, doc(cfg(feature = "deepgram")))]
     Deepgram {
-        /// Deepgram API key, held in the deployment's own config, never
-        /// on the request wire.
+        /// Deepgram API key, held in the deployment's own config, never on the
+        /// request wire.
         ///
-        /// Read from configuration but never written back: the
-        /// config type is `Serialize`, and a host that dumps its
-        /// effective settings — a debug endpoint, a startup log, a
-        /// crash report — would otherwise put the key in plaintext
-        /// wherever that lands. Serializing a config therefore
-        /// yields one that cannot be loaded as-is, which is the
-        /// intended trade: a secret is supplied, not round-tripped.
+        /// Read from configuration but never written back: the config type is
+        /// `Serialize`, and a host that dumps its effective settings — a debug
+        /// endpoint, a startup log, a crash report — would otherwise put the
+        /// key in plaintext wherever that lands. Serializing a config therefore
+        /// yields one that cannot be loaded as-is, which is the intended trade:
+        /// a secret is supplied, not round-tripped.
         ///
-        /// Wiped when the config drops. The backend built from it
-        /// keeps its own copy.
+        /// Wiped when the config drops. The backend built from it keeps its own
+        /// copy.
         #[serde(skip_serializing)]
         #[schemars(with = "String")]
         api_key: zeroize::Zeroizing<String>,
-        /// Base URL of the Deepgram API, overriding the SDK's
-        /// default (`https://api.deepgram.com`).
+        /// Base URL of the Deepgram API, overriding the SDK's default
+        /// (`https://api.deepgram.com`).
         ///
-        /// For a regional endpoint, or to point a test deployment
-        /// at a local stand-in rather than the live service.
+        /// For a regional endpoint, or to point a test deployment at a local
+        /// stand-in rather than the live service.
         ///
-        /// Read from configuration but never written back, like
-        /// [`api_key`](Self::Deepgram::api_key) beside it. A URL can
-        /// carry its own credential — `https://user:pw@host` — and
-        /// this type is `Serialize`, so a host dumping its
-        /// effective settings would put that password wherever the
-        /// dump lands. Not serializing it costs nothing: the key is
-        /// already skipped, so a serialized config was never
-        /// loadable as-is.
+        /// Read from configuration but never written back, like [`api_key`]
+        /// beside it. A URL can carry its own credential —
+        /// `https://user:pw@host` — and this type is `Serialize`, so a host
+        /// dumping its effective settings would put that password wherever the
+        /// dump lands. Not serializing it costs nothing: the key is already
+        /// skipped, so a serialized config was never loadable as-is.
+        ///
+        /// [`api_key`]: Self::Deepgram::api_key
         #[serde(default, skip_serializing)]
         base_url: Option<String>,
         /// Ask Deepgram to label speakers.
         ///
-        /// Off by default. A segment then carries the speaker
-        /// Deepgram assigned its utterance, which a reviewer can
-        /// use to tell participants apart — at the cost of one
-        /// more inference about the people recorded.
+        /// Off by default. A segment then carries the speaker Deepgram assigned
+        /// its utterance, which a reviewer can use to tell participants apart —
+        /// at the cost of one more inference about the people recorded.
         #[serde(default)]
         diarize: bool,
     },
@@ -126,8 +121,8 @@ pub enum SttBackend {
     Mock,
 }
 
-/// Hand-written so the Deepgram backend's API key never reaches
-/// a log. Everything else prints as the derive would.
+/// Hand-written so the Deepgram backend's API key never reaches a log.
+/// Everything else prints as the derive would.
 impl fmt::Debug for SttBackend {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -172,15 +167,14 @@ mod tests {
 
     use super::SttBackend;
 
-    /// A deployment names this backend on the wire as
-    /// `kind = "deepgram"`, and `diarize` is optional there.
+    /// A deployment names this backend on the wire as `kind = "deepgram"`, and
+    /// `diarize` is optional there.
     ///
-    /// The variant rename changed the tag a config must carry, and
-    /// the tag is the only thing that selects a backend — a stale
-    /// `"gladia"` has to be refused rather than silently matching
-    /// something else. `diarize` defaults off because asking
-    /// Deepgram to label speakers infers one more thing about the
-    /// people recorded, so a config that says nothing must not get
+    /// The variant rename changed the tag a config must carry, and the tag is
+    /// the only thing that selects a backend — a stale `"gladia"` has to be
+    /// refused rather than silently matching something else. `diarize` defaults
+    /// off because asking Deepgram to label speakers infers one more thing
+    /// about the people recorded, so a config that says nothing must not get
     /// it.
     #[test]
     fn the_wire_selects_deepgram_by_tag_and_defaults_diarize_off() {
@@ -211,11 +205,11 @@ mod tests {
         );
     }
 
-    /// The key must not escape through *either* rendering: the
-    /// hand-written `Debug` covers logs and panics, `skip_serializing`
-    /// covers a host dumping its effective config. Restoring
-    /// `#[derive(Debug)]` or dropping the attribute would silently
-    /// undo one, so both are pinned here rather than left to review.
+    /// The key must not escape through *either* rendering: the hand-written
+    /// `Debug` covers logs and panics, `skip_serializing` covers a host dumping
+    /// its effective config. Restoring `#[derive(Debug)]` or dropping the
+    /// attribute would silently undo one, so both are pinned here rather than
+    /// left to review.
     #[test]
     fn the_deepgram_api_key_never_escapes() {
         const SECRET: &str = "sk-super-secret-value";

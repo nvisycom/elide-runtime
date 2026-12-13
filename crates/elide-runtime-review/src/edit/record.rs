@@ -2,38 +2,36 @@
 //!
 //! Three operations, in two groups.
 //!
-//! [`Add`] records a detection recognition missed. It is not a
-//! judgement about a detection — it *is* one, sourced from a human
-//! instead of a recognizer, so it carries no entity id and lands on
-//! the report beside the automatic hits.
+//! [`Add`] records a detection recognition missed. It is not a judgement about
+//! a detection — it *is* one, sourced from a human instead of a recognizer, so
+//! it carries no entity id and lands on the report beside the automatic hits.
 //!
-//! [`Retag`] and [`Suppress`] each name an existing entity and
-//! correct what recognition said about it: a wrong label, a clipped
-//! span, or a false positive.
+//! [`Retag`] and [`Suppress`] each name an existing entity and correct what
+//! recognition said about it: a wrong label, a clipped span, or a false
+//! positive.
 //!
-//! Which operator runs is not among them. elide re-resolves
-//! operators from live policy at apply time, and the `ComponentId`
-//! a pick records carries a name and version but no configuration — so a reviewer's
-//! operator choice has nowhere to live on a report. Changing what
-//! redacts an entity means changing the policy.
+//! Which operator runs is not among them. elide re-resolves operators from live
+//! policy at apply time, and the `ComponentId` a pick records carries a name
+//! and version but no configuration — so a reviewer's operator choice has
+//! nowhere to live on a report. Changing what redacts an entity means changing
+//! the policy.
 //!
 //! # Composing
 //!
-//! Edits are a list rather than one-per-entity, because they feed
-//! independent channels: `Retag` corrects *what a detection is*,
-//! while `Suppress` decides *what happens to it*. Retagging an
-//! entity and suppressing it are both legitimate at once.
+//! Edits are a list rather than one-per-entity, because they feed independent
+//! channels: `Retag` corrects *what a detection is*, while `Suppress` decides
+//! *what happens to it*. Retagging an entity and suppressing it are both
+//! legitimate at once.
 //!
-//! Within one channel, two different answers are a contradiction
-//! rather than a refinement, so
-//! [`EditSet::validate`](crate::EditSet::validate) rejects them
-//! instead of letting one silently win. Composable pairs merge:
-//! two retags setting different fields become one, and a repeated
-//! suppress is a duplicate rather than a conflict.
+//! Within one channel, two different answers are a contradiction rather than a
+//! refinement, so [`EditSet::validate`] rejects them instead of letting one
+//! silently win. Composable pairs merge: two retags setting different fields
+//! become one, and a repeated suppress is a duplicate rather than a conflict.
 //!
 //! [`Add`]: Edit::Add
 //! [`Retag`]: Edit::Retag
 //! [`Suppress`]: Edit::Suppress
+//! [`EditSet::validate`]: crate::EditSet::validate
 
 use elide::entity::LabelRef;
 use elide_runtime_governance::modality::RedactableModality;
@@ -43,10 +41,11 @@ use uuid::Uuid;
 
 /// One change to an analyzed document: an add, a retag, or a suppress.
 ///
-/// An [`add`](Self::Add) carries no id because the entity does not
-/// exist yet; the engine mints one when the edit is applied, so a
-/// client cannot collide with a real detection or shadow an existing
-/// entity.
+/// An [`add`] carries no id because the entity does not exist yet; the engine
+/// mints one when the edit is applied, so a client cannot collide with a real
+/// detection or shadow an existing entity.
+///
+/// [`add`]: Self::Add
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[serde(bound = "M::Redaction: Serialize + for<'a> Deserialize<'a>, \
@@ -64,14 +63,13 @@ pub enum Edit<M: RedactableModality> {
 
 /// A detection recognition missed, which a reviewer adds to the report.
 ///
-/// Recorded on the report with human provenance, so it is never
-/// mistaken for an automatic hit, then redacted under the policy set
-/// like any other entity: an added label the policy does not cover
-/// is left alone.
+/// Recorded on the report with human provenance, so it is never mistaken for an
+/// automatic hit, then redacted under the policy set like any other entity: an
+/// added label the policy does not cover is left alone.
 ///
-/// Carries no entity id — the entity does not exist yet, and the
-/// engine mints one when the edit is applied, so a client cannot
-/// collide with a real detection or shadow an existing entity.
+/// Carries no entity id — the entity does not exist yet, and the engine mints
+/// one when the edit is applied, so a client cannot collide with a real
+/// detection or shadow an existing entity.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[serde(bound = "M::Location: Serialize + for<'a> Deserialize<'a>")]
@@ -82,24 +80,22 @@ pub struct Add<M: RedactableModality> {
     pub label: LabelRef,
     /// Where it sits, in the coordinates of the part it joins.
     ///
-    /// Each medium addresses its own way: text a span of UTF-8 byte
-    /// offsets into the decoded stream, images a bounding box, audio a
-    /// time span, tabular a row and column. A DOCX's
-    /// `word/document.xml` text belongs to the document part itself,
-    /// not to a nested one.
+    /// Each medium addresses its own way: text a span of UTF-8 byte offsets
+    /// into the decoded stream, images a bounding box, audio a time span,
+    /// tabular a row and column. A DOCX's `word/document.xml` text belongs to
+    /// the document part itself, not to a nested one.
     ///
-    /// Text makes that a choice between two shapes. A caller with a
-    /// decoded offset sends a [`Detected`] location, which always
-    /// carries a span; one holding only raw file bytes or a
-    /// rendered region — a reviewer selecting text in a PDF, say —
-    /// sends a [`Marked`] one, which carries no span and is
-    /// reverse-resolved by the engine. A location carrying neither a
-    /// span nor an anchor is unrepresentable, so there is no
-    /// names-nothing case to handle — a zero-length span is still a
-    /// span, and still reports [`is_empty`].
+    /// Text makes that a choice between two shapes. A caller with a decoded
+    /// offset sends a [`Detected`] location, which always carries a span; one
+    /// holding only raw file bytes or a rendered region — a reviewer selecting
+    /// text in a PDF, say — sends a [`Marked`] one, which carries no span and
+    /// is reverse-resolved by the engine. A location carrying neither a span
+    /// nor an anchor is unrepresentable, so there is no names-nothing case to
+    /// handle — a zero-length span is still a span, and still reports
+    /// [`is_empty`].
     ///
-    /// The other three media have no such choice: their
-    /// coordinates are the only way in.
+    /// The other three media have no such choice: their coordinates are the
+    /// only way in.
     ///
     /// [`Detected`]: elide::modality::text::Detected
     /// [`Marked`]: elide::modality::text::Marked
@@ -117,36 +113,35 @@ pub struct Add<M: RedactableModality> {
         is resolved by the engine. A zero-length span is still a span."
     )]
     pub location: M::Location,
-    /// The part this belongs to, as its path within the document;
-    /// empty for its own content.
+    /// The part this belongs to, as its path within the document; empty for its
+    /// own content.
     ///
-    /// `["word/media/image1.png"]` names media it embeds. Empty is the
-    /// common case, and is left out of the wire form.
+    /// `["word/media/image1.png"]` names media it embeds. Empty is the common
+    /// case, and is left out of the wire form.
     ///
-    /// Nested media needs this: the report holds an embedded image
-    /// as its own part, and an addition to one has nowhere to go
-    /// without naming it. Text usually does not — a source
-    /// reference already names the part it came from, alongside the
-    /// raw range.
+    /// Nested media needs this: the report holds an embedded image as its own
+    /// part, and an addition to one has nowhere to go without naming it. Text
+    /// usually does not — a source reference already names the part it came
+    /// from, alongside the raw range.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub part: Vec<String>,
     /// Why the reviewer made this edit, when they said, shown on the
     /// certificate as written.
     ///
-    /// The certificate goes to whoever the redacted document is
-    /// handed, so this should say why, never quote what was withheld.
+    /// The certificate goes to whoever the redacted document is handed, so this
+    /// should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
 
-/// Correct what an existing detection *is* or *covers*, then redact it
-/// as corrected.
+/// Correct what an existing detection *is* or *covers*, then redact it as
+/// corrected.
 ///
-/// The policy set decides that redaction, as for any entity: the
-/// reviewer fixes recognition's mistake rather than overriding its
-/// consequence. Retagging into a label the policy does not cover
-/// leaves the entity alone, exactly as if it had been detected that
-/// way — which is why it is auditable rather than a mutable field.
+/// The policy set decides that redaction, as for any entity: the reviewer fixes
+/// recognition's mistake rather than overriding its consequence. Retagging into
+/// a label the policy does not cover leaves the entity alone, exactly as if it
+/// had been detected that way — which is why it is auditable rather than a
+/// mutable field.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[serde(bound = "M::Location: Serialize + for<'a> Deserialize<'a>")]
@@ -158,24 +153,23 @@ pub struct Retag<M: RedactableModality> {
     /// The corrected label, when recognition got it wrong.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<LabelRef>,
-    /// The corrected location, when the span clipped the value or
-    /// ran past it.
+    /// The corrected location, when the span clipped the value or ran past it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<M::Location>,
     /// Why the reviewer made this edit, when they said, shown on the
     /// certificate as written.
     ///
-    /// The certificate goes to whoever the redacted document is
-    /// handed, so this should say why, never quote what was withheld.
+    /// The certificate goes to whoever the redacted document is handed, so this
+    /// should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
 
 /// Leave this entity alone: a reviewer calling it a false positive.
 ///
-/// It keeps its place and its provenance; the redaction pass skips
-/// it. Recorded as a `Manual` event, so *who* decided and *why* is
-/// auditable rather than the detection silently disappearing.
+/// It keeps its place and its provenance; the redaction pass skips it. Recorded
+/// as a `Manual` event, so *who* decided and *why* is auditable rather than the
+/// detection silently disappearing.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Suppress {
@@ -184,15 +178,15 @@ pub struct Suppress {
     /// Why the reviewer made this edit, when they said, shown on the
     /// certificate as written.
     ///
-    /// The certificate goes to whoever the redacted document is
-    /// handed, so this should say why, never quote what was withheld.
+    /// The certificate goes to whoever the redacted document is handed, so this
+    /// should say why, never quote what was withheld.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
 
 impl<M: RedactableModality> Edit<M> {
-    /// The entity this edit names, or `None` for an [`Add`], whose
-    /// entity does not exist yet.
+    /// The entity this edit names, or `None` for an [`Add`], whose entity does
+    /// not exist yet.
     ///
     /// [`Add`]: Edit::Add
     #[must_use]
@@ -204,8 +198,7 @@ impl<M: RedactableModality> Edit<M> {
         }
     }
 
-    /// The wire name of this edit's operation: `add`, `retag`, or
-    /// `suppress`.
+    /// The wire name of this edit's operation: `add`, `retag`, or `suppress`.
     #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
@@ -217,8 +210,8 @@ impl<M: RedactableModality> Edit<M> {
 
     /// Which channel this edit writes to.
     ///
-    /// Two edits sharing a channel are two answers to one question;
-    /// two on different channels compose.
+    /// Two edits sharing a channel are two answers to one question; two on
+    /// different channels compose.
     #[must_use]
     pub(crate) fn channel(&self) -> Channel {
         match self {
@@ -228,8 +221,7 @@ impl<M: RedactableModality> Edit<M> {
         }
     }
 
-    /// Why the reviewer made this edit, or `None` when they did not
-    /// say.
+    /// Why the reviewer made this edit, or `None` when they did not say.
     #[must_use]
     pub fn reason(&self) -> Option<&str> {
         match self {
@@ -242,12 +234,11 @@ impl<M: RedactableModality> Edit<M> {
 
 /// What an edit decides about an entity.
 ///
-/// Edits on different channels compose; two on the same channel are
-/// a contradiction unless they merge cleanly.
+/// Edits on different channels compose; two on the same channel are a
+/// contradiction unless they merge cleanly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Channel {
-    /// Records a new detection. Never conflicts: each names its own
-    /// entity.
+    /// Records a new detection. Never conflicts: each names its own entity.
     Add,
     /// What the detection *is*: its label and span.
     Identity,
@@ -256,11 +247,10 @@ pub(crate) enum Channel {
 }
 
 impl<M: RedactableModality> Edit<M> {
-    /// Whether `later` refines this edit rather than disagreeing
-    /// with it.
+    /// Whether `later` refines this edit rather than disagreeing with it.
     ///
-    /// Only asked of two edits on the same channel and entity;
-    /// different channels always compose.
+    /// Only asked of two edits on the same channel and entity; different
+    /// channels always compose.
     pub(crate) fn merges_with(&self, later: &Self) -> bool {
         match (self, later) {
             // Two retags compose when they set disjoint fields: one

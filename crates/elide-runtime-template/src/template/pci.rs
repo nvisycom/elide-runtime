@@ -1,52 +1,47 @@
-//! PCI DSS: Primary Account Number (PAN) and Sensitive
-//! Authentication Data (SAV) postures.
+//! PCI DSS: Primary Account Number (PAN) and Sensitive Authentication Data
+//! (SAV) postures.
 //!
 //! Two families ship from this module:
 //!
 //! ## §3.5.1: render stored PAN unreadable
 //!
-//! §3.5.1 lists four acceptable render approaches: one-way hashes
-//! based on strong cryptography, truncation, index tokens with
-//! securely stored pads, and strong cryptography with associated
-//! key-management processes. This module ships four render
-//! variants covering (a) and (b):
+//! §3.5.1 lists four acceptable render approaches: one-way hashes based on
+//! strong cryptography, truncation, index tokens with securely stored pads, and
+//! strong cryptography with associated key-management processes. This module
+//! ships four render variants covering (a) and (b):
 //!
 //! - [`PciPanRender::Truncate`] → `Truncate { keep_prefix: 6, keep_suffix: 4 }`
-//!   is the historical PCI truncation posture. Keeps BIN and
-//!   last-four for downstream lookups. No key material involved.
-//! - [`PciPanRender::TruncateLastFour`] → `Truncate { keep_prefix: 0, keep_suffix: 4 }`
-//!   is the conservative truncation posture for environments that
-//!   also store a hashed version of the same PAN. §3.5.1 requires
-//!   controls preventing correlation between the hashed and
-//!   truncated representations; dropping the BIN shrinks that
+//!   is the historical PCI truncation posture. Keeps BIN and last-four for
+//!   downstream lookups. No key material involved.
+//! - [`PciPanRender::TruncateLastFour`] →
+//!   `Truncate { keep_prefix: 0, keep_suffix: 4 }` is the conservative
+//!   truncation posture for environments that also store a hashed version of
+//!   the same PAN. §3.5.1 requires controls preventing correlation between the
+//!   hashed and truncated representations; dropping the BIN shrinks that
 //!   correlation surface. Not itself a named requirement.
-//! - [`PciPanRender::HmacSha256`] → `HmacHash { algorithm: Sha256 }`
-//!   is the keyed-hash posture §3.5.1.1 mandates (effective
-//!   2025-03-31): hashes rendering PAN unreadable must be keyed
-//!   cryptographic hashes of the entire PAN, so an unkeyed digest
-//!   no longer satisfies §3.5.1. Requires a key supplied with each
-//!   anonymize call.
-//! - [`PciPanRender::HmacSha512`] → `HmacHash { algorithm: Sha512 }`
-//!   is the same posture with SHA-512. PCI DSS's "strong cryptography"
-//!   glossary definition covers the SHA-2 family; both qualify.
+//! - [`PciPanRender::HmacSha256`] → `HmacHash { algorithm: Sha256 }` is the
+//!   keyed-hash posture §3.5.1.1 mandates (effective 2025-03-31): hashes
+//!   rendering PAN unreadable must be keyed cryptographic hashes of the entire
+//!   PAN, so an unkeyed digest no longer satisfies §3.5.1. Requires a key
+//!   supplied with each anonymize call.
+//! - [`PciPanRender::HmacSha512`] → `HmacHash { algorithm: Sha512 }` is the
+//!   same posture with SHA-512. PCI DSS's "strong cryptography" glossary
+//!   definition covers the SHA-2 family; both qualify.
 //!
-//! All render variants target the elide-builtin `payment_card`
-//! label. Each template declares its own local [`LabelScope`].
-//! Callers wanting more than one dispatched from one policy
-//! compose the [`Policy`]s themselves.
+//! All render variants target the elide-builtin `payment_card` label. Each
+//! template declares its own local [`LabelScope`]. Callers wanting more than
+//! one dispatched from one policy compose the [`Policy`]s themselves.
 //!
 //! ## §3.3.1: never store Sensitive Authentication Data
 //!
-//! §3.3.1 prohibits storage of SAV after authorization completes
-//! (CVV/CVC, track data, PIN blocks). Unlike PAN, the correct
-//! posture is not "render unreadable" but *erase*: SAV is never
-//! allowed to persist. [`sav_template`] ships a single-posture
-//! template targeting every elide-builtin SAV label
-//! (`card_security_code`, `card_track_data`, `pin_block`) with
-//! plain [`Remove`].
+//! §3.3.1 prohibits storage of SAV after authorization completes (CVV/CVC,
+//! track data, PIN blocks). Unlike PAN, the correct posture is not "render
+//! unreadable" but *erase*: SAV is never allowed to persist. [`sav_template`]
+//! ships a single-posture template targeting every elide-builtin SAV label
+//! (`card_security_code`, `card_track_data`, `pin_block`) with plain
+//! [`Remove`].
 //!
 //! [`Remove`]: elide_runtime_governance::redaction::TextRedaction::Remove
-//!
 //! [`LabelScope`]: elide_runtime_governance::policy::LabelScope
 //! [`Policy`]: elide_runtime_governance::policy::Policy
 
@@ -63,21 +58,22 @@ use super::{Template, cited, policy_id};
 
 /// Which PCI DSS subsection this template addresses.
 ///
-/// - [`pan_render`](Self::PanRender): §3.5.1 render posture for
-///   stored Primary Account Numbers. Carries a [`PciPanRender`]
-///   picking between the shipped render approaches.
-/// - [`sav_erase`](Self::SavErase): §3.3.1 prohibition on
-///   storing Sensitive Authentication Data (CVV/CVC, track data,
-///   PIN blocks) after authorization. No options: SAV has one
-///   posture: erase.
+/// - [`pan_render`][]: §3.5.1 render posture for stored Primary Account
+///   Numbers. Carries a [`PciPanRender`] picking between the shipped render
+///   approaches.
+/// - [`sav_erase`][]: §3.3.1 prohibition on storing Sensitive Authentication
+///   Data (CVV/CVC, track data, PIN blocks) after authorization. No options:
+///   SAV has one posture: erase.
+///
+/// [`pan_render`]: Self::PanRender
+/// [`sav_erase`]: Self::SavErase
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PciDssPart {
     /// §3.5.1 PAN render posture.
     PanRender {
-        /// Which of the §3.5.1-permitted render approaches to
-        /// apply.
+        /// Which of the §3.5.1-permitted render approaches to apply.
         render: PciPanRender,
     },
     /// §3.3.1 Sensitive Authentication Data erasure.
@@ -85,63 +81,57 @@ pub enum PciDssPart {
     SavErase,
 }
 
-/// Which PCI DSS §3.5.1-permitted render approach to apply to
-/// stored PAN.
+/// Which PCI DSS §3.5.1-permitted render approach to apply to stored PAN.
 ///
-/// The truncation / hash split is a real operational decision,
-/// not a style knob:
+/// The truncation / hash split is a real operational decision, not a style
+/// knob:
 ///
-/// - Truncation is irreversible with no key material to protect;
-///   destroys uniqueness (two PANs sharing the retained digits
-///   collapse to the same string), so unsuitable when downstream
-///   joins or dedup need per-row identity across a PAN column.
-/// - HMAC preserves 1:1 uniqueness (same PAN → same digest),
-///   enabling joins, dedup, and fraud-scoring on the digest. But
-///   the tenant owns a key, supplied with each anonymize call; a
-///   leaked key permits offline PAN enumeration against the
-///   shipped digests.
+/// - Truncation is irreversible with no key material to protect; destroys
+///   uniqueness (two PANs sharing the retained digits collapse to the same
+///   string), so unsuitable when downstream joins or dedup need per-row
+///   identity across a PAN column.
+/// - HMAC preserves 1:1 uniqueness (same PAN → same digest), enabling joins,
+///   dedup, and fraud-scoring on the digest. But the tenant owns a key,
+///   supplied with each anonymize call; a leaked key permits offline PAN
+///   enumeration against the shipped digests.
 ///
 /// The two axes inside truncation and inside HMAC are narrower.
 ///
-/// Callers wanting more than one dispatched from one policy
-/// compose multiple templates.
+/// Callers wanting more than one dispatched from one policy compose multiple
+/// templates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PciPanRender {
-    /// Truncate stored PAN to the first six (BIN) and last four
-    /// digits.
+    /// Truncate stored PAN to the first six (BIN) and last four digits.
     Truncate,
-    /// Truncate stored PAN to the last four digits only, dropping the
-    /// BIN.
+    /// Truncate stored PAN to the last four digits only, dropping the BIN.
     ///
-    /// The conservative posture where a hashed copy of the same PAN
-    /// coexists: §3.5.1 requires controls preventing the two
-    /// representations from being correlated back to the original,
-    /// and dropping the BIN shrinks that surface. Not a named
-    /// requirement: §3.5.1.1 governs hashing, not truncation.
+    /// The conservative posture where a hashed copy of the same PAN coexists:
+    /// §3.5.1 requires controls preventing the two representations from being
+    /// correlated back to the original, and dropping the BIN shrinks that
+    /// surface. Not a named requirement: §3.5.1.1 governs hashing, not
+    /// truncation.
     TruncateLastFour,
-    /// Replace stored PAN with an HMAC-SHA-256 digest under the call's
-    /// key.
+    /// Replace stored PAN with an HMAC-SHA-256 digest under the call's key.
     ///
-    /// The key is the one supplied with each anonymize call. Satisfies
-    /// §3.5.1.1 (effective 2025-03-31), which requires hashes rendering
-    /// PAN unreadable to be keyed cryptographic hashes of the entire
-    /// PAN.
+    /// The key is the one supplied with each anonymize call. Satisfies §3.5.1.1
+    /// (effective 2025-03-31), which requires hashes rendering PAN unreadable
+    /// to be keyed cryptographic hashes of the entire PAN.
     HmacSha256,
-    /// Replace stored PAN with an HMAC-SHA-512 digest under the call's
-    /// key.
+    /// Replace stored PAN with an HMAC-SHA-512 digest under the call's key.
     ///
-    /// The key is the one supplied with each anonymize call. Same
-    /// §3.5.1.1 posture as [`hmac_sha256`](Self::HmacSha256) with a
-    /// wider digest; PCI DSS's "strong cryptography" definition covers
-    /// the SHA-2 family.
+    /// The key is the one supplied with each anonymize call. Same §3.5.1.1
+    /// posture as [`hmac_sha256`] with a wider digest; PCI DSS's "strong
+    /// cryptography" definition covers the SHA-2 family.
+    ///
+    /// [`hmac_sha256`]: Self::HmacSha256
     HmacSha512,
 }
 
 impl PciPanRender {
-    /// Every shipped §3.5.1 render posture, from truncation to the
-    /// widest HMAC digest.
+    /// Every shipped §3.5.1 render posture, from truncation to the widest HMAC
+    /// digest.
     pub const ALL: &[Self] = &[
         Self::Truncate,
         Self::TruncateLastFour,
@@ -149,8 +139,9 @@ impl PciPanRender {
         Self::HmacSha512,
     ];
 
-    /// Compile-time proof that [`ALL`](Self::ALL) lists every
-    /// variant. Never called.
+    /// Compile-time proof that [`ALL`] lists every variant. Never called.
+    ///
+    /// [`ALL`]: Self::ALL
     const fn _exhaustive(self) {
         match self {
             Self::Truncate | Self::TruncateLastFour | Self::HmacSha256 | Self::HmacSha512 => {}
@@ -161,41 +152,40 @@ impl PciPanRender {
 /// The elide-builtin label PCI PAN templates dispatch on.
 const PAN_LABEL: LabelRef = LabelRef::from_static("payment_card");
 
-/// Elide-builtin labels PCI SAV templates dispatch on. Every
-/// category §3.3.1 prohibits from post-authorization storage:
-/// CVV/CVC (`card_security_code`), magnetic-stripe / chip
-/// contents (`card_track_data`), and PIN blocks (`pin_block`).
+/// Elide-builtin labels PCI SAV templates dispatch on. Every category §3.3.1
+/// prohibits from post-authorization storage: CVV/CVC (`card_security_code`),
+/// magnetic-stripe / chip contents (`card_track_data`), and PIN blocks
+/// (`pin_block`).
 const SAV_LABELS: &[LabelRef] = &[
     LabelRef::from_static("card_security_code"),
     LabelRef::from_static("card_track_data"),
     LabelRef::from_static("pin_block"),
 ];
 
-/// PCI DSS v4.0 effective date. The base for requirements that
-/// are not future-dated: §3.3.1's SAV prohibition (a core
-/// requirement since v1.0) and §3.5.1's truncation approaches.
+/// PCI DSS v4.0 effective date. The base for requirements that are not
+/// future-dated: §3.3.1's SAV prohibition (a core requirement since v1.0) and
+/// §3.5.1's truncation approaches.
 const V4_EFFECTIVE_DATE: Date = Date::constant(2022, 3, 31);
 
-/// §3.5.1.1 effective date: the keyed-hash mandate is
-/// future-dated and became mandatory on this day. Applies only to
-/// the HMAC render variants.
+/// §3.5.1.1 effective date: the keyed-hash mandate is future-dated and became
+/// mandatory on this day. Applies only to the HMAC render variants.
 const KEYED_HASH_EFFECTIVE_DATE: Date = Date::constant(2025, 3, 31);
 
 /// The §3.3.1 SAV template's id.
 const SAV_ID: &str = "pci_dss_sav_erase";
 
-/// Per-render specification collapsed into the shape [`template`]
-/// uses to fill in the shared shell.
+/// Per-render specification collapsed into the shape [`template`] uses to fill
+/// in the shared shell.
 struct RenderSpec {
     id: &'static str,
     name: &'static str,
     description: &'static str,
     policy_name: &'static str,
     policy_description: &'static str,
-    /// The scope this variant declares, carrying the provision that
-    /// makes *this* render posture compliant. Each variant cites a
-    /// different one, which is why the citation lives here rather
-    /// than on a shared `pci_pan` scope.
+    /// The scope this variant declares, carrying the provision that makes
+    /// *this* render posture compliant. Each variant cites a different one,
+    /// which is why the citation lives here rather than on a shared `pci_pan`
+    /// scope.
     scope: LabelScope,
     /// What to do with everything the scope detects.
     action: TextRedaction,
@@ -234,12 +224,11 @@ fn pan_template(render: PciPanRender) -> Template {
     .with_description(spec.description)
 }
 
-/// A PAN scope named `name`, citing the provision that makes this
-/// render posture compliant.
+/// A PAN scope named `name`, citing the provision that makes this render
+/// posture compliant.
 ///
-/// Every variant covers the same single label; only the citation
-/// differs, which is exactly why each declares its own scope rather
-/// than sharing one.
+/// Every variant covers the same single label; only the citation differs, which
+/// is exactly why each declares its own scope rather than sharing one.
 fn pan_scope(name: &'static str, citation: &'static str, rationale: &'static str) -> LabelScope {
     LabelScope::new(name, [PAN_LABEL.clone()])
         .with_description("Stored Primary Account Numbers.")
@@ -335,10 +324,9 @@ const HMAC_POLICY_DESCRIPTION: &str = "Replace stored PAN with a keyed HMAC dige
      supplied with each anonymize call. The key must stay secret; a leaked key permits \
      offline PAN enumeration against the shipped hash.";
 
-/// PCI DSS §3.3.1: erase stored Sensitive Authentication Data
-/// (SAV). Covers all three §3.3.1 categories: CVV/CVC
-/// (`card_security_code`), magnetic-stripe / chip track data
-/// (`card_track_data`), and PIN blocks (`pin_block`).
+/// PCI DSS §3.3.1: erase stored Sensitive Authentication Data (SAV). Covers all
+/// three §3.3.1 categories: CVV/CVC (`card_security_code`), magnetic-stripe /
+/// chip track data (`card_track_data`), and PIN blocks (`pin_block`).
 fn sav_template() -> Template {
     Template::new(
         SAV_ID,

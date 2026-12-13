@@ -1,23 +1,20 @@
 //! A [`DocumentCertificate`] rendered as a PDF/A-2b document, typeset with
 //! Typst.
 //!
-//! The layout is `certificate.typ`, compiled in with the fonts it
-//! sets, Inter and JetBrains Mono, which cover Latin, Greek, Cyrillic,
-//! and Vietnamese. The `noto` feature adds Noto Sans for Chinese,
-//! Japanese, Korean, Arabic, Hebrew, Devanagari, Bengali, Tamil, Thai,
-//! Armenian, and Georgian, which Typst falls back to for any character
-//! the first two lack. Everything the page shows is worded and
-//! formatted here and handed over as JSON, so the template only lays
-//! out, and no value a caller or a document supplied is ever read as
-//! markup.
+//! The layout is `certificate.typ`, compiled in with the fonts it sets, Inter
+//! and JetBrains Mono, which cover Latin, Greek, Cyrillic, and Vietnamese. The
+//! `noto` feature adds Noto Sans for Chinese, Japanese, Korean, Arabic, Hebrew,
+//! Devanagari, Bengali, Tamil, Thai, Armenian, and Georgian, which Typst falls
+//! back to for any character the first two lack. Everything the page shows is
+//! worded and formatted here and handed over as JSON, so the template only lays
+//! out, and no value a caller or a document supplied is ever read as markup.
 //!
-//! The page summarizes: findings are counted by label, not listed
-//! one by one. A reader who needs each finding follows the
-//! letterhead's verification link, drawn as a QR code.
+//! The page summarizes: findings are counted by label, not listed one by one. A
+//! reader who needs each finding follows the letterhead's verification link,
+//! drawn as a QR code.
 //!
-//! What only the host knows, such as who uploaded the document, its
-//! id for the certificate, and the host's name and logo, arrives on a
-//! [`Letterhead`].
+//! What only the host knows, such as who uploaded the document, its id for the
+//! certificate, and the host's name and logo, arrives on a [`Letterhead`].
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Display;
@@ -50,8 +47,8 @@ use crate::{
 /// The template, compiled in.
 const TEMPLATE: &str = include_str!("certificate.typ");
 
-/// The fonts the template sets, compiled in: Inter for text and
-/// JetBrains Mono for digests, both under the SIL Open Font License
+/// The fonts the template sets, compiled in: Inter for text and JetBrains Mono
+/// for digests, both under the SIL Open Font License
 /// (`assets/fonts/*-LICENSE.txt`).
 const FONT_FILES: [&[u8]; 4] = [
     include_bytes!("../assets/fonts/Inter-Regular.ttf"),
@@ -60,10 +57,10 @@ const FONT_FILES: [&[u8]; 4] = [
     include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
 ];
 
-/// The fallbacks for scripts the template's fonts lack, compiled in
-/// with the `noto` feature: Noto Sans, under the SIL Open Font License
-/// (`assets/fonts/noto/*-LICENSE.txt`). The CJK collection is most of
-/// the weight, so it stays opt-in.
+/// The fallbacks for scripts the template's fonts lack, compiled in with the
+/// `noto` feature: Noto Sans, under the SIL Open Font License
+/// (`assets/fonts/noto/*-LICENSE.txt`). The CJK collection is most of the
+/// weight, so it stays opt-in.
 #[cfg(feature = "noto")]
 const NOTO_FILES: &[&[u8]] = &[
     include_bytes!("../assets/fonts/noto/NotoSansCJK-Regular.ttc"),
@@ -87,45 +84,46 @@ const QR_INK: &str = "#282a30";
 
 /// What the host adds to a certificate's page, beside what elide recorded.
 ///
-/// The host gives its own name and logo, the certificate's id, and
-/// where to verify it.
+/// The host gives its own name and logo, the certificate's id, and where to
+/// verify it.
 #[derive(Debug, Clone)]
 pub struct Letterhead {
     /// Who issues the certificate, such as `nvisy.com`.
     ///
-    /// It is named at the top of the page, in its footer, and in its
-    /// PDF metadata.
+    /// It is named at the top of the page, in its footer, and in its PDF
+    /// metadata.
     pub issuer: String,
     /// The issuer's logo, drawn beside its name.
     ///
-    /// It is the elide mark unless the host gives its own, and none
-    /// when set to `None`.
+    /// It is the elide mark unless the host gives its own, and none when set to
+    /// `None`.
     pub logo: Option<Logo>,
-    /// The certificate's id in the issuer's records, such as
-    /// `CERT-01A2318A`.
+    /// The certificate's id in the issuer's records, such as `CERT-01A2318A`.
     pub reference: Option<String>,
     /// Where a reader checks the certificate and sees each finding.
     ///
-    /// It is drawn as a QR code beside the file name and linked above
-    /// the findings.
+    /// It is drawn as a QR code beside the file name and linked above the
+    /// findings.
     pub verify_url: Option<String>,
     /// The zone every time on the page is shown in.
     pub timezone: TimeZone,
     /// Display names, by the account id the certificate and history use.
     ///
-    /// They name who redacted the file, each reviewer, and each host
-    /// event's actor. An id with no name here prints as it is.
+    /// They name who redacted the file, each reviewer, and each host event's
+    /// actor. An id with no name here prints as it is.
     pub names: HashMap<String, String>,
-    /// Where the release stands in the host's review, which the
-    /// page's [status](DocumentCertificate::status) follows.
+    /// Where the release stands in the host's review, which the page's [status]
+    /// follows.
+    ///
+    /// [status]: DocumentCertificate::status
     pub approval: CertificateApproval,
 }
 
 impl Letterhead {
     /// A letterhead for `issuer`, with the elide mark and nothing else set.
     ///
-    /// It has no reference, no verification link, no display names,
-    /// times in UTC, and no review of the host's.
+    /// It has no reference, no verification link, no display names, times in
+    /// UTC, and no review of the host's.
     pub fn new(issuer: impl Into<String>) -> Self {
         Self {
             issuer: issuer.into(),
@@ -159,16 +157,15 @@ impl Letterhead {
         self
     }
 
-    /// The letterhead pointing readers to `url` to verify the
-    /// certificate.
+    /// The letterhead pointing readers to `url` to verify the certificate.
     #[must_use]
     pub fn with_verify_url(mut self, url: impl Into<String>) -> Self {
         self.verify_url = Some(url.into());
         self
     }
 
-    /// The letterhead for a release standing at `approval` in the
-    /// host's review.
+    /// The letterhead for a release standing at `approval` in the host's
+    /// review.
     #[must_use]
     pub fn with_approval(mut self, approval: CertificateApproval) -> Self {
         self.approval = approval;
@@ -189,8 +186,10 @@ impl Letterhead {
         self
     }
 
-    /// The letterhead printing each account in `names` as its name:
-    /// each pair as [`with_name`](Self::with_name) takes them.
+    /// The letterhead printing each account in `names` as its name: each pair
+    /// as [`with_name`] takes them.
+    ///
+    /// [`with_name`]: Self::with_name
     #[must_use]
     pub fn with_names(
         mut self,
@@ -212,8 +211,8 @@ impl Letterhead {
 
 /// An issuer's logo for the certificate's page, as SVG or PNG image bytes.
 ///
-/// The bytes are shared, not copied, into each render, so one logo
-/// can back every certificate a host issues.
+/// The bytes are shared, not copied, into each render, so one logo can back
+/// every certificate a host issues.
 #[derive(Debug, Clone)]
 pub enum Logo {
     /// An SVG image.
@@ -229,8 +228,8 @@ impl Logo {
         Self::Svg(bytes::Bytes::from_static(ELIDE_MARK))
     }
 
-    /// The path the template reads it from, whose extension tells
-    /// Typst the format.
+    /// The path the template reads it from, whose extension tells Typst the
+    /// format.
     const fn path(&self) -> &'static str {
         match self {
             Self::Svg(_) => "/logo.svg",
@@ -248,21 +247,22 @@ impl Logo {
 impl DocumentCertificate {
     /// The certificate as a PDF/A-2b document, on `letterhead`.
     ///
-    /// Its [activity](Self::activity) includes the host's `history`,
-    /// each action printed by its [`Display`] after its actor's name:
-    /// "uploaded the file".
+    /// Its [activity] includes the host's `history`, each action printed by its
+    /// [`Display`] after its actor's name: "uploaded the file".
     ///
-    /// The same certificate on the same letterhead, with the same
-    /// history, renders the same bytes: the PDF is dated when the
-    /// certificate was issued, not when it was rendered.
+    /// The same certificate on the same letterhead, with the same history,
+    /// renders the same bytes: the PDF is dated when the certificate was
+    /// issued, not when it was rendered.
     ///
     /// # Errors
     ///
-    /// Returns [`MalformedInput`](ErrorKind::MalformedInput) for a
-    /// verification link too long for a QR code, and
-    /// [`Processing`](ErrorKind::Processing) if the page cannot be
-    /// typeset, such as for a logo that is not a valid image of its
-    /// kind.
+    /// Returns [`MalformedInput`] for a verification link too long for a QR
+    /// code, and [`Processing`] if the page cannot be typeset, such as for a
+    /// logo that is not a valid image of its kind.
+    ///
+    /// [activity]: Self::activity
+    /// [`MalformedInput`]: ErrorKind::MalformedInput
+    /// [`Processing`]: ErrorKind::Processing
     pub fn to_pdf<A: Clone + Display>(
         &self,
         letterhead: &Letterhead,
@@ -296,8 +296,8 @@ impl DocumentCertificate {
     }
 }
 
-/// `url` as a QR code, drawn as SVG in the page's ink, without the
-/// quiet zone: the page's margin is one.
+/// `url` as a QR code, drawn as SVG in the page's ink, without the quiet zone:
+/// the page's margin is one.
 fn qr_code(url: &str) -> Result<String> {
     let code = QrCode::with_error_correction_level(url, EcLevel::M).map_err(|err| {
         Error::new(
@@ -335,14 +335,14 @@ struct View {
     activity: Vec<Event>,
     withheld: Group,
     visible: Group,
-    /// The hidden content removed, as a sentence: "3 comments and the
-    /// document properties".
+    /// The hidden content removed, as a sentence: "3 comments and the document
+    /// properties".
     removed: Option<String>,
     /// Which zone the page's times are in.
     zone: String,
-    /// The applied report's digest, the record the certificate was
-    /// read from: elide's BLAKE3 audit hash, unlike the files'
-    /// SHA-256, so the page names each algorithm where it applies.
+    /// The applied report's digest, the record the certificate was read from:
+    /// elide's BLAKE3 audit hash, unlike the files' SHA-256, so the page names
+    /// each algorithm where it applies.
     record: String,
 }
 
@@ -382,11 +382,10 @@ struct Group {
 struct Row {
     label: String,
     count: usize,
-    /// For a withheld label, the rule that withheld it; for a visible
-    /// one, why it is visible.
+    /// For a withheld label, the rule that withheld it; for a visible one, why
+    /// it is visible.
     note: String,
-    /// Visible because no rule matched: the row a reader must not
-    /// miss.
+    /// Visible because no rule matched: the row a reader must not miss.
     flag: bool,
 }
 
@@ -485,11 +484,11 @@ impl Group {
     }
 }
 
-/// The withheld findings by label, each with the rule that withheld
-/// it, and a count of any others.
+/// The withheld findings by label, each with the rule that withheld it, and a
+/// count of any others.
 ///
-/// Counted by [`DocumentCertificate::withheld_by_label`], so the
-/// page and a host's own count agree.
+/// Counted by [`DocumentCertificate::withheld_by_label`], so the page and a
+/// host's own count agree.
 fn withheld(certificate: &DocumentCertificate) -> Group {
     let mut rules: BTreeMap<&LabelRef, Vec<String>> = BTreeMap::new();
     for item in &certificate.redaction.withheld {
@@ -517,8 +516,8 @@ fn withheld(certificate: &DocumentCertificate) -> Group {
     )
 }
 
-/// The visible findings by label, with why: those no rule matched
-/// apart, flagged, and the rest by the decision that kept them.
+/// The visible findings by label, with why: those no rule matched apart,
+/// flagged, and the rest by the decision that kept them.
 fn visible(redaction: &Certificate) -> Group {
     #[derive(Default)]
     struct Why {
@@ -566,9 +565,10 @@ fn visible(redaction: &Certificate) -> Group {
     Group::new(rows)
 }
 
-/// The certificate's [activity](DocumentCertificate::activity), in
-/// words, each account by its letterhead name and each day's date on
-/// its first event.
+/// The certificate's [activity], in words, each account by its letterhead name
+/// and each day's date on its first event.
+///
+/// [activity]: DocumentCertificate::activity
 fn activity<A: Clone + Display>(
     certificate: &DocumentCertificate,
     letterhead: &Letterhead,
@@ -614,8 +614,8 @@ fn activity<A: Clone + Display>(
     events
 }
 
-/// The hidden content removed, as one sentence's object, or `None`
-/// when nothing was.
+/// The hidden content removed, as one sentence's object, or `None` when nothing
+/// was.
 fn removed(redaction: &Certificate) -> Option<String> {
     let phrases: Vec<String> = redaction
         .stripped
@@ -664,8 +664,7 @@ fn hidden(content: HiddenContent, n: usize) -> String {
     count(n, noun)
 }
 
-/// Why the rule that hid a finding fired: its citation, or its
-/// name.
+/// Why the rule that hid a finding fired: its citation, or its name.
 fn rule(selection: &Selected) -> String {
     match &selection.attribution {
         Some(Attribution::Cited(cited)) => format!("{} {}", cited.authority, cited.citation),
@@ -694,8 +693,8 @@ fn zoned(at: Timestamp, zone: &TimeZone, format: &str) -> String {
         .to_string()
 }
 
-/// Which zone the page's times are in, with its offset when the
-/// certificate was issued.
+/// Which zone the page's times are in, with its offset when the certificate was
+/// issued.
 fn zone_note(at: Timestamp, zone: &TimeZone) -> String {
     let offset = zoned(at, zone, "%:z");
     match zone.iana_name() {
@@ -734,8 +733,8 @@ fn diagnostics(errors: &[SourceDiagnostic]) -> Error {
     failed(&messages.join("; "))
 }
 
-/// The template's fonts and any fallbacks, loaded once. A collection
-/// file yields each of its faces.
+/// The template's fonts and any fallbacks, loaded once. A collection file
+/// yields each of its faces.
 static FONTS: LazyLock<(LazyHash<FontBook>, Vec<Font>)> = LazyLock::new(|| {
     let fonts: Vec<Font> = FONT_FILES
         .iter()
@@ -749,9 +748,8 @@ static FONTS: LazyLock<(LazyHash<FontBook>, Vec<Font>)> = LazyLock::new(|| {
 static LIBRARY: LazyLock<LazyHash<Library>> =
     LazyLock::new(|| LazyHash::new(Library::builder().build()));
 
-/// The world one certificate is typeset in: the template, its data,
-/// the logo, and the QR code, and nothing else. It reads no file
-/// system and no clock.
+/// The world one certificate is typeset in: the template, its data, the logo,
+/// and the QR code, and nothing else. It reads no file system and no clock.
 struct Page {
     main: Source,
     data: Bytes,
@@ -829,8 +827,8 @@ mod tests {
     /// No host history.
     const NONE: &[HistoryEvent] = &[];
 
-    /// The letterhead a host would add: its name, the certificate's
-    /// id and where to verify it.
+    /// The letterhead a host would add: its name, the certificate's id and
+    /// where to verify it.
     fn letterhead() -> Letterhead {
         Letterhead::new("nvisy.com")
             .with_reference("CERT-01A2318A")
@@ -979,8 +977,8 @@ mod tests {
         );
     }
 
-    /// Every character `document` draws, in order, without the
-    /// whitespace between runs.
+    /// Every character `document` draws, in order, without the whitespace
+    /// between runs.
     fn drawn(document: &PagedDocument) -> String {
         fn walk(frame: &typst::layout::Frame, out: &mut String) {
             for (_, item) in frame.items() {
@@ -1110,8 +1108,8 @@ mod tests {
             .expect("every value prints as written");
     }
 
-    /// A file named in each script the `noto` feature adds: every
-    /// character is in some loaded font, so none prints as a box.
+    /// A file named in each script the `noto` feature adds: every character is
+    /// in some loaded font, so none prints as a box.
     #[cfg(feature = "noto")]
     #[test]
     fn every_bundled_script_prints() {

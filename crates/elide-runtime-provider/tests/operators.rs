@@ -1,6 +1,6 @@
-//! A policy whose operator elide refuses is rejected when the
-//! request compiles, naming the policy, rather than redacting with
-//! an operator that would leave the region readable.
+//! A policy whose operator elide refuses is rejected when the request compiles,
+//! naming the policy, rather than redacting with an operator that would leave
+//! the region readable.
 
 use elide::entity::LabelRef;
 use elide_runtime_governance::policy::{LabelScope, Policy};

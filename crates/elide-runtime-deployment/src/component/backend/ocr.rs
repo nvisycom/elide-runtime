@@ -1,18 +1,17 @@
 //! OCR deployment configuration.
 //!
-//! Symmetric with the recognizer backends: the deployment operator
-//! owns backend choice, connection details, and (future)
-//! credentials. The request wire holds nothing about OCR: every
-//! image-modality analyzer picks up the operator's OCR enricher
-//! automatically.
+//! Symmetric with the recognizer backends: the deployment operator owns backend
+//! choice, connection details, and (future) credentials. The request wire holds
+//! nothing about OCR: every image-modality analyzer picks up the operator's OCR
+//! enricher automatically.
 //!
 //! ## Layout
 //!
-//! - [`Enrichers`] is the top-level bag, holding this lineup beside
-//!   the STT one.
-//! - [`Component<OcrBackend>`] declares one enricher instance: name
-//!   (for the list-enrichers accessor) + backend selection with its
-//!   per-kind fields flattened onto the wire.
+//! - [`Enrichers`] is the top-level bag, holding this lineup beside the STT
+//!   one.
+//! - [`Component<OcrBackend>`] declares one enricher instance: name (for the
+//!   list-enrichers accessor) + backend selection with its per-kind fields
+//!   flattened onto the wire.
 //! - [`OcrBackend`] is the discriminated backend enum: Bento today.
 //!
 //! [`Component<OcrBackend>`]: crate::component::Component
@@ -26,10 +25,9 @@ use crate::component::Backend;
 ///
 /// How a configured enricher talks to its OCR backend.
 ///
-/// One rig variant today (BentoML-hosted). The `Mock` variant
-/// exists only when the consuming crate enables the `mocks`
-/// feature, so the wire rejects `kind = "mock"` in production
-/// builds.
+/// One rig variant today (BentoML-hosted). The `Mock` variant exists only when
+/// the consuming crate enables the `mocks` feature, so the wire rejects
+/// `kind = "mock"` in production builds.
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 // Denies unknown fields even though `Component` flattens this:
@@ -46,8 +44,8 @@ use crate::component::Backend;
 pub enum OcrBackend {
     /// A BentoML-hosted OCR service, through the shared `elide-bentoml` client.
     ///
-    /// The engine wires that client; each enricher's URL and model
-    /// come from this variant.
+    /// The engine wires that client; each enricher's URL and model come from
+    /// this variant.
     #[schemars(description = "A BentoML-hosted OCR service, at the URL and with the \
         model given here.")]
     Bento {
@@ -58,17 +56,16 @@ pub enum OcrBackend {
     },
     /// Google Cloud Document AI.
     ///
-    /// Credentials come from Application Default Credentials, so a
-    /// deployment holds none here. The processor is the deployment's
-    /// own: Document AI bills and versions per processor.
+    /// Credentials come from Application Default Credentials, so a deployment
+    /// holds none here. The processor is the deployment's own: Document AI
+    /// bills and versions per processor.
     #[cfg(feature = "google-document-ai")]
     #[cfg_attr(docsrs, doc(cfg(feature = "google-document-ai")))]
     GoogleDocumentAi {
         /// Full resource name of the processor to call, as
         /// `projects/<p>/locations/<l>/processors/<id>`.
         processor: String,
-        /// Override the service endpoint, for a regional or private
-        /// deployment.
+        /// Override the service endpoint, for a regional or private deployment.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         endpoint: Option<String>,
     },
@@ -80,8 +77,7 @@ pub enum OcrBackend {
 }
 
 impl OcrBackend {
-    /// A BentoML-hosted OCR service at `base_url`, targeting
-    /// `model`.
+    /// A BentoML-hosted OCR service at `base_url`, targeting `model`.
     pub fn bento(base_url: impl Into<String>, model: impl Into<String>) -> Self {
         Self::Bento {
             base_url: base_url.into(),

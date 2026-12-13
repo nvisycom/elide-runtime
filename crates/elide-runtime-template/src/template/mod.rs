@@ -1,7 +1,6 @@
-//! The [`Template`] value every template constructor returns:
-//! the [`Policy`]s a caller submits, plus identity
-//! metadata the engine records on every run driven by this
-//! template.
+//! The [`Template`] value every template constructor returns: the [`Policy`]s a
+//! caller submits, plus identity metadata the engine records on every run
+//! driven by this template.
 
 pub(crate) mod ccpa;
 pub(crate) mod gdpr;
@@ -23,58 +22,53 @@ pub use self::pci::{PciDssPart, PciPanRender};
 
 /// A regulatory posture packaged as engine-ready data.
 ///
-/// Templates are plain data; a caller wanting to diverge from
-/// the shipped defaults mutates the returned [`policy`]
-/// before submitting. The engine never sees the [`Template`]
-/// itself: only its [`policy`], submitted with an analyze or
-/// anonymize call. The policy carries its own [`LabelScope`]s
-/// inline, in its [`scopes`].
+/// Templates are plain data; a caller wanting to diverge from the shipped
+/// defaults mutates the returned [`policy`] before submitting. The engine never
+/// sees the [`Template`] itself: only its [`policy`], submitted with an analyze
+/// or anonymize call. The policy carries its own [`LabelScope`]s inline, in its
+/// [`scopes`].
 ///
 /// # Identity
 ///
-/// Three separate identity fields, mirroring how elide's
-/// [`Label`] separates identity from display:
+/// Three separate identity fields, mirroring how elide's [`Label`] separates
+/// identity from display:
 ///
-/// - [`id`]: the machine key (`"hipaa_deid_safe_harbor"`,
-///   snake_case, ASCII, kebab-safe). Stable across template
-///   version bumps. What audits, registries, and API paths key
-///   on. Not a [`PolicyTemplate`] `kind`:
-///   `hipaa_deid_safe_harbor` is what `{"kind":
-///   "hipaa_deidentification", "method": "safe_harbor"}` builds.
+/// - [`id`]: the machine key (`"hipaa_deid_safe_harbor"`, snake_case, ASCII,
+///   kebab-safe). Stable across template version bumps. What audits,
+///   registries, and API paths key on. Not a [`PolicyTemplate`] `kind`:
+///   `hipaa_deid_safe_harbor` is what
+///   `{"kind": "hipaa_deidentification", "method": "safe_harbor"}` builds.
 /// - [`name`]: the short display string
-///   (`"HIPAA Safe Harbor de-identification"`). What a customer
-///   sees in a UI or a picker.
+///   (`"HIPAA Safe Harbor de-identification"`). What a customer sees in a UI or
+///   a picker.
 /// - [`description`]: optional longer prose for reviewers.
 ///
 /// Plus [`version`] and [`effective_date`]:
 ///
-/// - [`version`]: semver-tracked version of *this* template,
-///   distinct from the runtime's release version. A change to the
-///   shipped labelset or operator dispatch bumps this field.
-///   Multiple versions of the same [`id`] can coexist: a customer
-///   transitioning between regulatory revisions might hold `v1` and
-///   `v2` at once and pin per document class.
-/// - [`effective_date`]: the date the regulatory text this
-///   template encodes became effective (not the date the
-///   template was authored). Reviewers reading an audit trail
-///   check this against the run date to confirm the template
-///   that fired was the one in force at the time.
+/// - [`version`]: semver-tracked version of *this* template, distinct from the
+///   runtime's release version. A change to the shipped labelset or operator
+///   dispatch bumps this field. Multiple versions of the same [`id`] can
+///   coexist: a customer transitioning between regulatory revisions might hold
+///   `v1` and `v2` at once and pin per document class.
+/// - [`effective_date`]: the date the regulatory text this template encodes
+///   became effective (not the date the template was authored). Reviewers
+///   reading an audit trail check this against the run date to confirm the
+///   template that fired was the one in force at the time.
 ///
 /// [`Label`]: elide::entity::Label
 /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope
-/// [`Policy`]: elide_runtime_governance::policy::Policy
+/// [`policy`]: Self::policy
 /// [`scopes`]: elide_runtime_governance::policy::Policy::scopes
 /// [`PolicyTemplate`]: crate::PolicyTemplate
 /// [`description`]: Self::description
 /// [`effective_date`]: Self::effective_date
 /// [`id`]: Self::id
 /// [`name`]: Self::name
-/// [`policy`]: Self::policy
 /// [`version`]: Self::version
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Template {
-    /// Machine key: snake_case, ASCII, kebab-safe, and stable across
-    /// version bumps.
+    /// Machine key: snake_case, ASCII, kebab-safe, and stable across version
+    /// bumps.
     ///
     /// Audits and registries key on this.
     #[schemars(with = "String")]
@@ -82,24 +76,25 @@ pub struct Template {
     /// Short human-readable display string.
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
-    /// Semantic version, such as `1.0.0`, parsed and compared as
-    /// [semver](semver::Version) defines.
+    /// Semantic version, such as `1.0.0`, parsed and compared as [semver]
+    /// defines.
+    ///
+    /// [semver]: semver::Version
     #[schemars(with = "String")]
     pub version: Version,
-    /// The date the regulatory text this template encodes became
-    /// effective.
+    /// The date the regulatory text this template encodes became effective.
     #[schemars(with = "String")]
     pub effective_date: Date,
-    /// Optional longer prose for reviewers, left out when the short
-    /// `name` says enough.
+    /// Optional longer prose for reviewers, left out when the short `name` says
+    /// enough.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
     pub description: Option<HipStr<'static>>,
-    /// The [`Policy`] this template encodes, carrying its own
-    /// [`LabelScope`]s inline.
+    /// The [`Policy`] this template encodes, carrying its own [`LabelScope`]s
+    /// inline.
     ///
-    /// A caller composing several regulatory postures in one request
-    /// submits multiple templates and passes their policies together.
+    /// A caller composing several regulatory postures in one request submits
+    /// multiple templates and passes their policies together.
     ///
     /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope
     /// [`Policy`]: elide_runtime_governance::policy::Policy
@@ -108,9 +103,8 @@ pub struct Template {
 
 /// A [`Cited`] attribution for a rule or scope.
 ///
-/// Shorthand for the struct-variant literal, which every shipped
-/// template writes and which reads poorly inline at the call
-/// sites.
+/// Shorthand for the struct-variant literal, which every shipped template
+/// writes and which reads poorly inline at the call sites.
 ///
 /// [`Cited`]: Attribution::Cited
 pub(crate) fn cited(
@@ -124,14 +118,13 @@ pub(crate) fn cited(
 }
 
 impl Template {
-    /// The template `id` at `version`, effective from
-    /// `effective_date`, shipping `policy`.
+    /// The template `id` at `version`, effective from `effective_date`,
+    /// shipping `policy`.
     ///
-    /// Stamps `policy` with this template as its origin, from the same
-    /// `id` and `version`, so a policy taken out of its template still
-    /// names exactly the template it came from. A template's identity
-    /// is therefore written once: a variant's id cannot drift from the
-    /// origin its policy records.
+    /// Stamps `policy` with this template as its origin, from the same `id` and
+    /// `version`, so a policy taken out of its template still names exactly the
+    /// template it came from. A template's identity is therefore written once:
+    /// a variant's id cannot drift from the origin its policy records.
     pub(crate) fn new(
         id: impl Into<HipStr<'static>>,
         name: impl Into<HipStr<'static>>,
@@ -159,29 +152,28 @@ impl Template {
     }
 }
 
-/// The id of the policy the template `template` ships: derived from
-/// the template's own id, so every posture has a distinct,
-/// reproducible policy identity.
+/// The id of the policy the template `template` ships: derived from the
+/// template's own id, so every posture has a distinct, reproducible policy
+/// identity.
 pub(crate) fn policy_id(template: &str) -> Uuid {
     derived_id(&format!("{template}:policy"))
 }
 
 /// Namespace for every identity this crate derives.
 ///
-/// A fixed, arbitrary UUID: v5 guarantees that the same
-/// `(namespace, name)` always yields the same UUID, so ids stay
-/// stable across builds, and a private namespace keeps them from
-/// colliding with any other v5 scheme a deployment runs.
+/// A fixed, arbitrary UUID: v5 guarantees that the same `(namespace, name)`
+/// always yields the same UUID, so ids stay stable across builds, and a private
+/// namespace keeps them from colliding with any other v5 scheme a deployment
+/// runs.
 const TEMPLATE_NAMESPACE: Uuid = uuid!("018f5a2c-0000-7000-8000-000000000000");
 
 /// A stable UUID derived from `name`.
 ///
-/// Configuration axes that change a template's emitted labels must
-/// change its identity too: `accounts` and `scope` alter which
-/// labels a policy covers, and an audit keyed on a shared UUID
-/// could not tell the coverages apart. Feeding every axis into the
-/// name means each distinct posture gets a distinct, reproducible
-/// identity without hand-assigning a constant per combination.
+/// Configuration axes that change a template's emitted labels must change its
+/// identity too: `accounts` and `scope` alter which labels a policy covers, and
+/// an audit keyed on a shared UUID could not tell the coverages apart. Feeding
+/// every axis into the name means each distinct posture gets a distinct,
+/// reproducible identity without hand-assigning a constant per combination.
 pub(crate) fn derived_id(name: &str) -> Uuid {
     Uuid::new_v5(&TEMPLATE_NAMESPACE, name.as_bytes())
 }

@@ -9,10 +9,9 @@ use deepgram::common::options::{Language, Model, Options};
 /// absence in a response is treated as a protocol error for that reason.
 ///
 /// Deepgram's own `redact` option is deliberately not exposed: redaction is
-/// elide's job, and asking the provider to redact the same audio would
-/// produce two disagreeing views of it — and would corrupt the offsets
-/// elide needs, since the returned transcript would no longer match the
-/// audio it describes.
+/// elide's job, and asking the provider to redact the same audio would produce
+/// two disagreeing views of it — and would corrupt the offsets elide needs,
+/// since the returned transcript would no longer match the audio it describes.
 ///
 /// [`TranscriptSegment`]: elide_audio::modality::TranscriptSegment
 pub(super) fn options(model: &Model, diarize: bool, language: Option<&str>) -> Options {

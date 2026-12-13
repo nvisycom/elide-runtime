@@ -1,9 +1,9 @@
-//! Everything a consumer can do with this crate and `elide` alone:
-//! build a report, deserialize edits from a request body, validate
-//! them, and land them on the report.
+//! Everything a consumer can do with this crate and `elide` alone: build a
+//! report, deserialize edits from a request body, validate them, and land them
+//! on the report.
 //!
-//! No engine, no provider, no pipeline — if this file compiles, the
-//! crate stands on its own.
+//! No engine, no provider, no pipeline — if this file compiles, the crate
+//! stands on its own.
 
 use elide::PartId;
 use elide::audit::recognition::{Pattern, PatternRule};
@@ -43,8 +43,8 @@ fn entities(report: &Report) -> &[Entity<Text>] {
         .expect("text body")
 }
 
-/// An empty report on a document: its own content is the root part,
-/// and anything it embeds is a child of the root.
+/// An empty report on a document: its own content is the root part, and
+/// anything it embeds is a child of the root.
 fn new_report() -> Report {
     Report::new(["report.docx"].digest())
 }

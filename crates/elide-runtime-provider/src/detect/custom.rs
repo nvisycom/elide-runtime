@@ -1,10 +1,9 @@
-//! User-supplied patterns: compiling what a request declares into
-//! one recognizer.
+//! User-supplied patterns: compiling what a request declares into one
+//! recognizer.
 //!
-//! What a matcher may declare is governance's, checked when the
-//! request's catalog compiles. What is left here is the one bound
-//! only a compile can enforce: how large each caller-supplied regex
-//! may grow.
+//! What a matcher may declare is governance's, checked when the request's
+//! catalog compiles. What is left here is the one bound only a compile can
+//! enforce: how large each caller-supplied regex may grow.
 
 use std::sync::Arc;
 
@@ -22,32 +21,31 @@ use super::pattern::pattern_with_limits;
 
 /// Compiled-size budget for one caller-supplied regex.
 ///
-/// The `regex` crate does not backtrack, so a pathological pattern
-/// costs compile time and memory rather than match time. This bounds
-/// the compile.
+/// The `regex` crate does not backtrack, so a pathological pattern costs
+/// compile time and memory rather than match time. This bounds the compile.
 ///
-/// Applied as elide's per-variant NFA budget, not to the shared
-/// union: this is a bound on what one caller-supplied pattern may
-/// compile to.
+/// Applied as elide's per-variant NFA budget, not to the shared union: this is
+/// a bound on what one caller-supplied pattern may compile to.
 ///
-/// 256 KiB is not as generous as it reads. A compiled automaton has
-/// a fixed floor — `\d{3}-\d{4}`, about as simple as a useful
-/// pattern gets, needs roughly 64 KiB — so this allows perhaps 4x
-/// the simplest case rather than orders of magnitude. Lowering it
-/// much would start refusing ordinary patterns.
+/// 256 KiB is not as generous as it reads. A compiled automaton has a fixed
+/// floor — `\d{3}-\d{4}`, about as simple as a useful pattern gets, needs
+/// roughly 64 KiB — so this allows perhaps 4x the simplest case rather than
+/// orders of magnitude. Lowering it much would start refusing ordinary
+/// patterns.
 const MAX_REGEX_BYTES: usize = 256 * 1024;
 
-/// Compile every matcher `recognition` declares into one recognizer,
-/// or none when it declares no matchers.
+/// Compile every matcher `recognition` declares into one recognizer, or none
+/// when it declares no matchers.
 ///
-/// Once per request: every text-bearing analyzer attaches the same
-/// recognizer, so compiling it per modality would repeat the work.
+/// Once per request: every text-bearing analyzer attaches the same recognizer,
+/// so compiling it per modality would repeat the work.
 ///
 /// # Errors
 ///
-/// Returns [`Configuration`](ErrorKind::Configuration) if a regex is
-/// invalid or compiles past [`MAX_REGEX_BYTES`], or if a pattern or
-/// dictionary does not build.
+/// Returns [`Configuration`] if a regex is invalid or compiles past
+/// [`MAX_REGEX_BYTES`], or if a pattern or dictionary does not build.
+///
+/// [`Configuration`]: ErrorKind::Configuration
 pub(crate) fn compile_custom(
     recognition: &[Recognition],
 ) -> Result<Option<Arc<PatternRecognizer>>> {
@@ -145,8 +143,8 @@ mod tests {
         }]
     }
 
-    /// A caller-supplied regex that compiles past the budget is refused
-    /// before detection starts.
+    /// A caller-supplied regex that compiles past the budget is refused before
+    /// detection starts.
     ///
     /// This covers *our* wiring rather than elide's budget: elide tests that
     /// `with_variant_budget` bounds a compile, but nothing upstream notices if
@@ -171,8 +169,7 @@ mod tests {
         assert_eq!(err.kind(), ErrorKind::Configuration);
     }
 
-    /// An ordinary pattern compiles, so the budget is not refusing
-    /// everything.
+    /// An ordinary pattern compiles, so the budget is not refusing everything.
     #[test]
     fn an_ordinary_caller_pattern_compiles() {
         let recognition = request(r"\d{3}-\d{4}");

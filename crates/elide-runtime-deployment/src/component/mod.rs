@@ -2,13 +2,13 @@
 //!
 //! The vocabulary both sides of a request speak about components: a
 //! [`Component`] names one backend a deployment configured,
-//! [`Recognizers`]/[`Enrichers`] are the lineups it groups them
-//! into, and [`Availability`]/[`ComponentSelection`] say which of
-//! them a caller may reach and which this request asked for.
+//! [`Recognizers`]/[`Enrichers`] are the lineups it groups them into, and
+//! [`Availability`]/[`ComponentSelection`] say which of them a caller may reach
+//! and which this request asked for.
 //!
-//! Deployment-owned, so it lives beside the factories that build
-//! from it rather than in the request schema: these carry API keys
-//! and base URLs, which a request never sends.
+//! Deployment-owned, so it lives beside the factories that build from it rather
+//! than in the request schema: these carry API keys and base URLs, which a
+//! request never sends.
 
 mod availability;
 mod enrichers;
@@ -39,19 +39,17 @@ use crate::feature::RateLimit;
 
 /// One configured recognizer or enricher, generic over its backend.
 ///
-/// The wire shape is the backend's own fields plus `name`, `tags`
-/// and `rate_limit`, so a config reads as one flat object rather than a
-/// nested one.
+/// The wire shape is the backend's own fields plus `name`, `tags` and
+/// `rate_limit`, so a config reads as one flat object rather than a nested one.
 ///
-/// Deliberately *not* `deny_unknown_fields`, unlike the lineups
-/// that hold these: serde rejects that combination with
-/// `flatten`, because the flattened backend's own fields reach
-/// this struct first and would be refused as unknown. A valid
-/// document would fail to load.
+/// Deliberately *not* `deny_unknown_fields`, unlike the lineups that hold
+/// these: serde rejects that combination with `flatten`, because the flattened
+/// backend's own fields reach this struct first and would be refused as
+/// unknown. A valid document would fail to load.
 ///
-/// Nothing slips through for it: the keys this struct does not take
-/// reach the flattened backend, whose enum denies unknown fields, so
-/// a misspelled key — `tgas` for `tags` — is still refused.
+/// Nothing slips through for it: the keys this struct does not take reach the
+/// flattened backend, whose enum denies unknown fields, so a misspelled key —
+/// `tgas` for `tags` — is still refused.
 #[derive(Debug, Clone)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(bound = "B: Serialize + for<'a> Deserialize<'a>")]
@@ -62,50 +60,50 @@ use crate::feature::RateLimit;
     for `tags`, is refused."
 )]
 pub struct Component<B> {
-    /// Component name, unique across its lineup, that audits and
-    /// selections refer to.
+    /// Component name, unique across its lineup, that audits and selections
+    /// refer to.
     ///
-    /// It surfaces on the per-entity provenance trail so audits can
-    /// attribute detections to a specific configured component, and
-    /// is what a request's allowlist selects by.
+    /// It surfaces on the per-entity provenance trail so audits can attribute
+    /// detections to a specific configured component, and is what a request's
+    /// allowlist selects by.
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
     /// Deployment-defined groupings this component belongs to.
     ///
-    /// Free-form: `"general"`, `"medical"`, `"advanced"`,
-    /// `"eu-only"` — whatever a deployment sorts its lineups by.
-    /// The runtime matches on them and assigns them no meaning, so
-    /// a deployment can restrict or select a family of components
-    /// without naming each one, and adding a component to a family
-    /// needs no change anywhere else.
+    /// Free-form: `"general"`, `"medical"`, `"advanced"`, `"eu-only"` —
+    /// whatever a deployment sorts its lineups by. The runtime matches on them
+    /// and assigns them no meaning, so a deployment can restrict or select a
+    /// family of components without naming each one, and adding a component to
+    /// a family needs no change anywhere else.
     ///
-    /// Empty by default, which places a component in no family: it
-    /// is then reachable only by its own name.
+    /// Empty by default, which places a component in no family: it is then
+    /// reachable only by its own name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(with = "Vec<String>")]
     pub tags: Vec<HipStr<'static>>,
     /// How often this component's backend may be called.
     ///
-    /// Absent means unlimited: the backend's own quota is the one
-    /// that matters, and a second invisible limit would be harder
-    /// to diagnose than no limit at all.
+    /// Absent means unlimited: the backend's own quota is the one that matters,
+    /// and a second invisible limit would be harder to diagnose than no limit
+    /// at all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_limit: Option<RateLimit>,
-    /// Backend selection and its per-kind fields, flattened onto
-    /// this component's wire shape.
+    /// Backend selection and its per-kind fields, flattened onto this
+    /// component's wire shape.
     #[serde(flatten)]
     pub backend: B,
 }
 
 impl<B> Component<B> {
-    /// One component called `name`, running `backend`, in no
-    /// families and with no rate limit.
+    /// One component called `name`, running `backend`, in no families and with
+    /// no rate limit.
     ///
-    /// The optional parts are set with
-    /// [`with_tags`](Self::with_tags) and
-    /// [`with_rate_limit`](Self::with_rate_limit), so adding another
-    /// does not break every call site the way a struct literal
-    /// does.
+    /// The optional parts are set with [`with_tags`] and [`with_rate_limit`],
+    /// so adding another does not break every call site the way a struct
+    /// literal does.
+    ///
+    /// [`with_tags`]: Self::with_tags
+    /// [`with_rate_limit`]: Self::with_rate_limit
     pub fn new(name: impl Into<HipStr<'static>>, backend: B) -> Self {
         Self {
             name: name.into(),
@@ -115,8 +113,7 @@ impl<B> Component<B> {
         }
     }
 
-    /// Place this component in the given deployment-defined
-    /// families.
+    /// Place this component in the given deployment-defined families.
     #[must_use]
     pub fn with_tags<I, S>(mut self, tags: I) -> Self
     where
@@ -134,13 +131,12 @@ impl<B> Component<B> {
         self
     }
 
-    /// Whether this component answers to `key`, by its own name or
-    /// by one of its tags.
+    /// Whether this component answers to `key`, by its own name or by one of
+    /// its tags.
     ///
-    /// The question both [`Availability`] and [`ComponentSelection`]
-    /// ask, which is why it lives here rather than in either: a
-    /// component knows what it answers to, and neither of those
-    /// should reach into its fields to decide.
+    /// The question both [`Availability`] and [`ComponentSelection`] ask, which
+    /// is why it lives here rather than in either: a component knows what it
+    /// answers to, and neither of those should reach into its fields to decide.
     #[must_use]
     pub fn matches(&self, key: &str) -> bool {
         self.name == key || self.tags.iter().any(|tag| tag == key)
@@ -152,13 +148,13 @@ impl<B> Component<B> {
         keys.iter().any(|key| self.matches(key.as_ref()))
     }
 
-    /// Check this component describes something the runtime can
-    /// build.
+    /// Check this component describes something the runtime can build.
     ///
     /// # Errors
     ///
-    /// Returns [`Configuration`](elide::ErrorKind::Configuration) if the rate
-    /// limit would never admit a call.
+    /// Returns [`Configuration`] if the rate limit would never admit a call.
+    ///
+    /// [`Configuration`]: elide::ErrorKind::Configuration
     pub fn validate(&self) -> elide::Result<()> {
         if let Some(rate_limit) = &self.rate_limit {
             rate_limit.validate(self.name.as_str())?;
@@ -169,9 +165,9 @@ impl<B> Component<B> {
 
 /// A backend that can name the provider behind it.
 ///
-/// Implemented by every backend a [`Component`] can carry, so a
-/// caller listing what a deployment registered reads one slug per
-/// component without matching on the backend kind.
+/// Implemented by every backend a [`Component`] can carry, so a caller listing
+/// what a deployment registered reads one slug per component without matching
+/// on the backend kind.
 pub trait Backend {
     /// Provider slug: `"bento"`, `"openai"`, `"mock"`, and so on.
     fn provider(&self) -> &'static str;

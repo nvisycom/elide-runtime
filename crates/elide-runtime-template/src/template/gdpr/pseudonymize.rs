@@ -8,9 +8,8 @@ use super::{
     article_9_group_description, template_id,
 };
 
-/// Group name Pseudonymize's bulk rule references. Separate name
-/// from Erase's scope so audits distinguish the two postures by
-/// scope name alone.
+/// Group name Pseudonymize's bulk rule references. Separate name from Erase's
+/// scope so audits distinguish the two postures by scope name alone.
 const PSEUDONYMIZE_SCOPE_NAME: &str = "gdpr_article_9_pseudonymize";
 
 /// Machine key for this posture, before the scope is folded in.

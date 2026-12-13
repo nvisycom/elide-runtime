@@ -1,18 +1,15 @@
-//! [`BentoStt`]: a [`Backend`] backed by the
-//! `elide-stt` BentoML service.
+//! [`BentoStt`]: a [`Backend`] backed by the `elide-stt` BentoML service.
 //!
-//! Wire contract: `POST /transcribe` accepts a single request
-//! (base64-encoded audio bytes plus optional filename and
-//! language hint) and returns a response whose `segments` list
-//! carries per-segment timings (milliseconds), text, and
-//! optional per-word breakdowns. This backend flattens the
-//! response onto elide's [`TranscriptSegment`]/[`TranscriptWord`]
-//! vocabulary one-to-one. Per-call correlation IDs propagate as
-//! `x-request-id` headers when set.
+//! Wire contract: `POST /transcribe` accepts a single request (base64-encoded
+//! audio bytes plus optional filename and language hint) and returns a response
+//! whose `segments` list carries per-segment timings (milliseconds), text, and
+//! optional per-word breakdowns. This backend flattens the response onto
+//! elide's [`TranscriptSegment`]/[`TranscriptWord`] vocabulary one-to-one.
+//! Per-call correlation IDs propagate as `x-request-id` headers when set.
 //!
-//! Wire types live in the private `request` (outgoing) and
-//! `response` (incoming) submodules; only the public
-//! [`BentoStt`] backend is part of this crate's API.
+//! Wire types live in the private `request` (outgoing) and `response`
+//! (incoming) submodules; only the public [`BentoStt`] backend is part of this
+//! crate's API.
 //!
 //! [`Backend`]: elide_core::backend::Backend
 //! [`TranscriptSegment`]: elide_audio::modality::TranscriptSegment
@@ -40,17 +37,15 @@ const ROUTE: &str = "transcribe";
 
 /// BentoML STT backend: transcription over an `elide-stt` service.
 ///
-/// Owns a cached [`Endpoint`] pointing at the `elide-stt`
-/// `/transcribe` route, plus the per-deployment model id (named
-/// on every response it decodes).
+/// Owns a cached [`Endpoint`] pointing at the `elide-stt` `/transcribe` route,
+/// plus the per-deployment model id (named on every response it decodes).
 #[derive(Debug, Clone)]
 pub struct BentoStt {
-    /// Pre-built endpoint at the `/transcribe` route. Cloned per
-    /// call so per-request headers (`x-request-id`) layer onto a
-    /// fresh instance without rebuilding the route.
-    /// Kept past construction so readiness can be probed: `/readyz` is a
-    /// service-level endpoint, not a route, and `Endpoint` does not expose the
-    /// client it was built from.
+    /// Pre-built endpoint at the `/transcribe` route. Cloned per call so
+    /// per-request headers (`x-request-id`) layer onto a fresh instance without
+    /// rebuilding the route. Kept past construction so readiness can be probed:
+    /// `/readyz` is a service-level endpoint, not a route, and `Endpoint` does
+    /// not expose the client it was built from.
     client: Client,
     endpoint: Endpoint,
     /// Service-side model identifier each response names.
@@ -71,8 +66,7 @@ impl BentoStt {
         })
     }
 
-    /// Wait for the service to report itself ready, or give up after
-    /// `timeout`.
+    /// Wait for the service to report itself ready, or give up after `timeout`.
     ///
     /// Construction does not connect, so the first call to a service that is
     /// still loading its model fails as a transport error — and the window is
@@ -81,9 +75,11 @@ impl BentoStt {
     /// alongside the service should wait here rather than discover this one
     /// failed request at a time.
     ///
-    /// Not called from [`new`](Self::new): construction stays non-async and
-    /// free, so a caller that already knows the service is up pays nothing,
-    /// and one that does not chooses its own deadline.
+    /// Not called from [`new`]: construction stays non-async and free, so a
+    /// caller that already knows the service is up pays nothing, and one that
+    /// does not chooses its own deadline.
+    ///
+    /// [`new`]: Self::new
     pub async fn wait_until_ready(&self, timeout: Duration, interval: Duration) -> Result<()> {
         self.client
             .wait_until_ready(timeout, interval)
@@ -92,10 +88,9 @@ impl BentoStt {
         Ok(())
     }
 
-    /// Send one `/transcribe` POST end-to-end: encode the
-    /// [`SttRequest`] to its wire form, POST it (layering
-    /// `x-request-id` when the request carries a correlation id),
-    /// decode the wire response back to an [`SttResponse`].
+    /// Send one `/transcribe` POST end-to-end: encode the [`SttRequest`] to its
+    /// wire form, POST it (layering `x-request-id` when the request carries a
+    /// correlation id), decode the wire response back to an [`SttResponse`].
     async fn post_transcribe(&self, request: SttRequest) -> Result<SttResponse, BentoError> {
         let body = WireSttRequest::from_request(&request);
         // Always sent, generated when the caller has none; see the note in the
@@ -114,8 +109,7 @@ impl BentoStt {
 }
 
 impl BentoStt {
-    /// The model each response names: the one this deployment
-    /// configured.
+    /// The model each response names: the one this deployment configured.
     fn model(&self) -> ModelId {
         ModelId::new(self.model_id.clone())
     }

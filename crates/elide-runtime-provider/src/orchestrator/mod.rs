@@ -216,13 +216,13 @@ impl Provider {
             .with_scope(pass.scope()))
     }
 
-    /// Record each entity's operator *pick* onto its audit trail, without
-    /// applying anything.
+    /// Record each entity's operator *pick* onto its trail, without applying
+    /// anything.
     ///
-    /// Runs at the end of analyze so the returned audit answers "what would
-    /// happen to this entity, and why" before a reviewer decides anything. Each
-    /// covered entity gains a [`Selected`] event naming the operator, the rule
-    /// that matched it, and the policy's own rationale.
+    /// Runs at the end of analyze so the returned pending report answers "what
+    /// would happen to this entity, and why" before a reviewer decides
+    /// anything. Each covered entity gains a [`Selected`] event naming the
+    /// operator, the rule that matched it, and the policy's own rationale.
     ///
     /// Without this a reviewer sees only *that* an entity was detected, never
     /// what is about to happen to it: the pick would first appear after apply,

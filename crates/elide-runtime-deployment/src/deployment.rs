@@ -279,7 +279,7 @@ impl Deployment {
 ///
 /// A request's allowlist selects by name, so two components sharing one are
 /// indistinguishable to a caller — and every detection from either is
-/// attributed to the same name on the audit trail.
+/// attributed to the same name on the trail.
 fn duplicate_names<'a>(lineup: &str, names: impl Iterator<Item = &'a str>) -> elide::Result<()> {
     let mut seen = std::collections::BTreeSet::new();
     for name in names {

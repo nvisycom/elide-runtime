@@ -8,9 +8,9 @@
 //! Four things have that shape today: what the caller asserts about the
 //! document ([`DocumentContext`]), how its bytes decode ([`CodecParams`]),
 //! which recognizers run ([`ComponentSelection`]), and the vocabulary it
-//! introduces ([`Recognition`]). Each is recorded onto the audit, because
-//! anonymize must recognize against the same vocabulary and decode to the same
-//! bytes analyze did.
+//! introduces ([`Recognition`]). Each is recorded onto the pending report,
+//! because anonymize must recognize against the same vocabulary and decode to
+//! the same bytes analyze did.
 //!
 //! The cryptographic key has the same shape — it belongs to whoever asked for
 //! redaction, not to the process serving them — but it is not here. Analyze
@@ -44,13 +44,13 @@ pub struct RequestContext {
     /// What the caller asserts about the document: languages, jurisdictions,
     /// free-form classification.
     ///
-    /// Drives recognition. Recorded onto the audit so anonymize compiles
-    /// against the same vocabulary analyze used.
+    /// Drives recognition. Recorded onto the pending report so anonymize
+    /// compiles against the same vocabulary analyze used.
     pub context: DocumentContext,
     /// How the document's bytes decode.
     ///
-    /// Recorded onto the audit so anonymize decodes identically: entity offsets
-    /// are stored against the first decode.
+    /// Recorded onto the pending report so anonymize decodes identically:
+    /// entity offsets are stored against the first decode.
     pub codec: CodecParams,
     /// Which of the available recognizers this request runs.
     ///
@@ -59,8 +59,8 @@ pub struct RequestContext {
     /// availability withholds, and asking for one is refused rather than
     /// ignored.
     ///
-    /// Analyze's alone: anonymize runs no recognizer, so the audit does not
-    /// record it.
+    /// Analyze's alone: anonymize runs no recognizer, so the pending report
+    /// does not record it.
     pub selection: ComponentSelection,
     /// Vocabularies this request introduces beyond the shipped set: labels, and
     /// how to find them.
@@ -75,9 +75,10 @@ pub struct RequestContext {
     /// before a recognizer runs. A policy decides what *happens* to sensitive
     /// data; this decides what the engine can *find*.
     ///
-    /// Recorded onto the audit for the same reason `codec` is. If anonymize
-    /// compiled against a narrower vocabulary than analyze detected with, a
-    /// custom-label entity would be found and then silently not redacted.
+    /// Recorded onto the pending report for the same reason `codec` is. If
+    /// anonymize compiled against a narrower vocabulary than analyze detected
+    /// with, a custom-label entity would be found and then silently not
+    /// redacted.
     pub recognition: Vec<Recognition>,
 }
 

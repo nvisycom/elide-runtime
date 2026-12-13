@@ -13,7 +13,7 @@ use elide_runtime::file::Document;
 use elide_runtime::provider::deployment::Deployment;
 use elide_runtime::provider::deployment::component::OcrBackend;
 use elide_runtime::provider::{Provider, RequestContext};
-use elide_runtime::{AnonymizeRequest, Audit, Engine, Replay, Source};
+use elide_runtime::{AnonymizeRequest, Engine, PendingReport, Replay, Source};
 use elide_runtime_governance::policy::{Policy, Predicate};
 use support::{
     REDACTOR, RootPart, analyze, analyze_with, anonymize, assert_err, doc, expect_err, remove,
@@ -107,25 +107,25 @@ async fn anonymize_redacts_targeted_entity_and_preserves_other_parts() {
 }
 
 #[tokio::test]
-async fn audit_context_mirrors_spec_scope_and_carries_correlation_id() {
+async fn pending_report_context_mirrors_spec_scope_and_carries_correlation_id() {
     let mut spec = RequestContext::new();
     spec.context.metadata.tags = vec!["gdpr-request".into()];
     spec.context.metadata.purpose = Some("dsar-response".into());
     spec.context.metadata.audience = vec!["data-subject".into(), "compliance-review".into()];
 
-    let audit = analyze_with(&engine(), raw_docx(), &[detect_only()], &spec).await;
+    let pending = analyze_with(&engine(), raw_docx(), &[detect_only()], &spec).await;
 
     assert_eq!(
-        audit.replay.context.metadata.tags, spec.context.metadata.tags,
-        "the audit must carry back the caller-asserted scope tags",
+        pending.replay.context.metadata.tags, spec.context.metadata.tags,
+        "the pending report must carry back the caller-asserted scope tags",
     );
     assert_eq!(
-        audit.replay.context.metadata.purpose, spec.context.metadata.purpose,
-        "the audit must carry back the caller-asserted scope purpose",
+        pending.replay.context.metadata.purpose, spec.context.metadata.purpose,
+        "the pending report must carry back the caller-asserted scope purpose",
     );
     assert_eq!(
-        audit.replay.context.metadata.audience, spec.context.metadata.audience,
-        "the audit must carry back the caller-asserted scope audience",
+        pending.replay.context.metadata.audience, spec.context.metadata.audience,
+        "the pending report must carry back the caller-asserted scope audience",
     );
 }
 
@@ -147,7 +147,7 @@ async fn anonymize_succeeds_when_policies_supply_catalog_afresh() {
 }
 
 #[tokio::test]
-async fn audit_rejects_a_missing_round_trip_field_on_deserialize() {
+async fn pending_report_rejects_a_missing_round_trip_field_on_deserialize() {
     let analyzed = analyze(&engine(), raw_docx(), &[detect_only()]).await;
     let serialized = serde_json::to_value(&analyzed).expect("serialize");
 
@@ -174,7 +174,7 @@ async fn audit_rejects_a_missing_round_trip_field_on_deserialize() {
         let json = serde_json::to_string(&value).expect("re-serialize");
         let mut de = serde_json::Deserializer::from_str(&json);
         let err = expect_err!(
-            Schema::builtin().read::<Audit, _>(&analyzed.digest(), &mut de),
+            Schema::builtin().read::<PendingReport, _>(&analyzed.digest(), &mut de),
             "deserializing without `{group}.{field}` must fail"
         );
         assert!(
@@ -213,13 +213,13 @@ async fn analyze_rejects_policy_that_references_unknown_group() {
 }
 
 #[tokio::test]
-async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
-    // An audit with no body was never analyzed. Applying it would
+async fn anonymize_rejects_a_pending_report_that_never_ran_analyze() {
+    // A pending report with no body was never analyzed. Applying it would
     // hand back the document unredacted and report success, which a
     // caller cannot tell from "there was nothing to redact" — so it
     // is refused instead.
     let engine = engine();
-    let audit = Audit {
+    let pending = PendingReport {
         report: Report::new([SAMPLE_DOCX].digest()),
         source: Source::of(SAMPLE_DOCX).expect("a source"),
         replay: Replay::default(),
@@ -229,35 +229,36 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
         engine
             .anonymize(
                 raw_docx(),
-                audit,
+                pending,
                 &AnonymizeRequest::new(&[detect_only()], REDACTOR),
             )
             .await,
         ErrorKind::Configuration,
         "analyze must run first",
-        "an audit with no body must not silently redact nothing"
+        "a pending report with no body must not silently redact nothing"
     );
 }
 
-/// Artifacts ride beside the audit, not on it: an image body's OCR enrichment
-/// reaches the caller through [`Analyzed::artifacts`], survives a JSON round
-/// trip through `Schema::read`, and seeds `re_analyze` — while the serialized
-/// audit itself carries no document content.
+/// Artifacts ride beside the pending report, not on it: an image body's OCR
+/// enrichment reaches the caller through [`AnalyzedDocument::artifacts`],
+/// survives a JSON round trip through `Schema::read`, and seeds `re_analyze` —
+/// while the serialized pending report itself carries no document content.
 #[tokio::test]
-async fn artifacts_round_trip_beside_the_audit_and_seed_a_re_run() {
+async fn artifacts_round_trip_beside_the_pending_report_and_seed_a_re_run() {
     let engine = engine();
     let analyzed = engine
         .analyze(raw_docx(), &[detect_only()], &RequestContext::new())
         .await
         .expect("analyze succeeds");
 
-    // The audit serializes without the enrichment: an audit is
+    // The pending report serializes without the enrichment: it holds
     // references and decisions, so persisting one cannot leak the
     // document's content.
-    let audit_json = serde_json::to_string(&analyzed.audit).expect("audit serializes");
+    let pending_json =
+        serde_json::to_string(&analyzed.pending).expect("the pending report serializes");
     assert!(
-        !audit_json.contains("artifacts"),
-        "the audit must not carry enrichment content",
+        !pending_json.contains("artifacts"),
+        "the pending report must not carry enrichment content",
     );
 
     // The artifacts serialize separately and rebuild through the engine.
@@ -278,8 +279,8 @@ async fn artifacts_round_trip_beside_the_audit_and_seed_a_re_run() {
         .await
         .expect("re_analyze succeeds");
 
-    let first = analyzed.audit.report.text_entities().len();
-    let second = again.audit.report.text_entities().len();
+    let first = analyzed.pending.report.text_entities().len();
+    let second = again.pending.report.text_entities().len();
     assert_eq!(
         first, second,
         "a seeded re-run finds what the first pass found",

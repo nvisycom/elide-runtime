@@ -4,15 +4,14 @@
 //! document. Each is a named [`Table`] with its own columns, and they join on
 //! [`Table::JOIN_KEY`].
 //!
-//! Unlike [`ExportJson`], there is no blanket impl: which columns survive
-//! flattening is a judgement, not a derivation. Every column dropped is loss,
-//! so it belongs in a named table with documented columns.
+//! There is no blanket impl: which columns survive flattening is a judgement,
+//! not a derivation. Every column dropped is loss, so it belongs in a named
+//! table with documented columns.
 //!
-//! With the `zip` feature, [`ExportCsv::write_zip`] bundles every table into
-//! one archive: the shape a caller wants when handing a whole audit to a human
-//! or an HTTP download, where several files beat one flattened table.
-//!
-//! [`ExportJson`]: super::ExportJson
+//! With the `export-zip` feature, [`ExportCsv::write_zip`] bundles every table
+//! into one archive: the shape a caller wants when handing a whole pending
+//! report to a human or an HTTP download, where several files beat one
+//! flattened table.
 
 use std::{fmt, io};
 
@@ -21,9 +20,9 @@ use serde::Serialize;
 
 use super::export_failed;
 
-/// One flat relation an audit projects into.
+/// One flat relation a report projects into.
 ///
-/// CSV cannot nest, so an audit becomes several tables rather than one. Each is
+/// CSV cannot nest, so a report becomes several tables rather than one. Each is
 /// a named projection with its own columns, and they join on [`JOIN_KEY`].
 ///
 /// [`JOIN_KEY`]: Self::JOIN_KEY
@@ -34,10 +33,10 @@ use super::export_failed;
 pub enum Table {
     /// One row per detected entity: what was found, where, and how confidently.
     Entities,
-    /// One row per audit event, across every entity's provenance chain.
+    /// One row per audit event, across every entity's trail.
     ///
     /// It shows how each detection came to exist and what happened to it.
-    Provenance,
+    Trail,
     /// One row per reviewer decision: which entities a human overrode, and how.
     Reviews,
 }
@@ -52,7 +51,7 @@ impl Table {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Entities => "entities",
-            Self::Provenance => "provenance",
+            Self::Trail => "trail",
             Self::Reviews => "reviews",
         }
     }
@@ -126,7 +125,7 @@ pub trait ExportCsv {
     /// Bundle every table in [`TABLES`] into a zip archive, one `<table>.csv`
     /// entry each.
     ///
-    /// What a caller wants when handing a whole audit to a human or an HTTP
+    /// What a caller wants when handing a whole report to a human or an HTTP
     /// download: the tables stay separate relations instead of being flattened
     /// into one, and arrive as a single file.
     ///
@@ -141,8 +140,8 @@ pub trait ExportCsv {
     ///
     /// [`TABLES`]: Self::TABLES
     /// [`Processing`]: elide::ErrorKind::Processing
-    #[cfg(feature = "audit-zip")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "audit-zip")))]
+    #[cfg(feature = "export-zip")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "export-zip")))]
     fn write_zip<W: io::Write + io::Seek>(&self, writer: W) -> Result<()> {
         // `SimpleFileOptions` over the raw `FileOptions`: it fixes
         // the extra-data type parameters zip 9 made explicit, and
@@ -173,8 +172,8 @@ pub trait ExportCsv {
     /// As [`write_zip`].
     ///
     /// [`write_zip`]: Self::write_zip
-    #[cfg(feature = "audit-zip")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "audit-zip")))]
+    #[cfg(feature = "export-zip")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "export-zip")))]
     fn to_zip(&self) -> Result<Vec<u8>> {
         let mut buf = io::Cursor::new(Vec::new());
         self.write_zip(&mut buf)?;

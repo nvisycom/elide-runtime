@@ -2,9 +2,9 @@
 //! collaboration item, marked sensitive or not; a reviewer removes, keeps, or
 //! removes all; anonymize does exactly what the preview said.
 //!
-//! Every test goes through a serialized audit between the passes, the path a
-//! stateless host takes, so the flagged items and the reviewer's decisions have
-//! to survive it.
+//! Every test goes through a serialized pending report between the passes, the
+//! path a stateless host takes, so the flagged items and the reviewer's
+//! decisions have to survive it.
 
 mod support;
 
@@ -13,7 +13,7 @@ use elide_runtime::file::Document;
 use elide_runtime::review::{
     Edit, EditError, EditSet, HiddenChoice, HiddenChoices, HiddenItem, Removal, RemoveAll, Suppress,
 };
-use elide_runtime::{Audit, Engine};
+use elide_runtime::{Engine, PendingReport};
 use elide_runtime_governance::policy::Policy;
 use support::{REVIEWER, analyze, anonymize, body, doc, engine, round_trip, scoped, zip_entry};
 
@@ -49,44 +49,44 @@ fn catalog(labels: &[&str]) -> Policy {
     scoped("hidden", "sensitive", labels)
 }
 
-/// Analyze `document`, apply what `review` records, and serialize the audit and
-/// read it back, as a host stores one between passes.
+/// Analyze `document`, apply what `review` records, and serialize the pending
+/// report and read it back, as a host stores one between passes.
 async fn reviewed(
     engine: &Engine,
     document: Document,
     policy: &Policy,
     review: impl FnOnce(&[HiddenItem], &mut EditSet),
-) -> Result<Audit, EditError> {
+) -> Result<PendingReport, EditError> {
     let policies = std::slice::from_ref(policy);
-    let mut audit = analyze(engine, document, policies).await;
-    let items = engine
-        .hidden_content(&audit, policies)
+    let mut pending = analyze(engine, document, policies).await;
+    let items = pending
+        .hidden_content(policies)
         .expect("the preview compiles");
     let mut edits = EditSet::default();
     review(&items, &mut edits);
-    edits.apply(&mut audit.report, REVIEWER)?;
-    Ok(round_trip(&audit))
+    edits.apply(&mut pending.report, REVIEWER)?;
+    Ok(round_trip(&pending))
 }
 
 /// The page, reviewed by `review` under `policy`, anonymized.
 async fn page_after(policy: &Policy, review: impl FnOnce(&[HiddenItem], &mut EditSet)) -> String {
     let engine = engine();
-    let audit = reviewed(&engine, page(), policy, review)
+    let pending = reviewed(&engine, page(), policy, review)
         .await
         .expect("the review applies");
     let policies = std::slice::from_ref(policy);
-    body(&anonymize(&engine, page(), audit, policies, REVIEWER).await)
+    body(&anonymize(&engine, page(), pending, policies, REVIEWER).await)
 }
 
 /// The docx, reviewed by `review` under `policy`, anonymized: its output core
 /// properties.
 async fn core_after(policy: &Policy, review: impl FnOnce(&[HiddenItem], &mut EditSet)) -> String {
     let engine = engine();
-    let audit = reviewed(&engine, docx(), policy, review)
+    let pending = reviewed(&engine, docx(), policy, review)
         .await
         .expect("the review applies");
     let policies = std::slice::from_ref(policy);
-    let out = anonymize(&engine, docx(), audit, policies, REVIEWER).await;
+    let out = anonymize(&engine, docx(), pending, policies, REVIEWER).await;
     let core = zip_entry(&out.document.bytes, "docProps/core.xml");
     String::from_utf8(core).expect("core properties are utf-8")
 }
@@ -111,11 +111,11 @@ fn comment(items: &[HiddenItem]) -> &HiddenItem {
 async fn the_preview_marks_each_item_by_label_or_value() {
     let engine = engine();
     let policy = catalog(&["email_address"]);
-    let audit = reviewed(&engine, page(), &policy, |_, _| {})
+    let pending = reviewed(&engine, page(), &policy, |_, _| {})
         .await
         .expect("no review");
-    let items = engine
-        .hidden_content(&audit, std::slice::from_ref(&policy))
+    let items = pending
+        .hidden_content(std::slice::from_ref(&policy))
         .expect("the preview compiles");
 
     assert_eq!(items.len(), 3, "author, description, comment: {items:?}");
@@ -136,8 +136,8 @@ async fn the_preview_marks_each_item_by_label_or_value() {
     );
 
     let policy = catalog(&["email_address", "person_name"]);
-    let items = engine
-        .hidden_content(&audit, std::slice::from_ref(&policy))
+    let items = pending
+        .hidden_content(std::slice::from_ref(&policy))
         .expect("the preview compiles");
     assert_eq!(
         labelled(&items, "person_name").removal,
@@ -269,15 +269,15 @@ async fn a_removed_item_goes_whole_whatever_the_policy_does_to_its_finding() {
 async fn the_latest_review_decides_an_item() {
     let engine = engine();
     let policy = catalog(&["email_address"]);
-    let decide = |audit: &mut Audit, edits: EditSet| {
+    let decide = |pending: &mut PendingReport, edits: EditSet| {
         edits
-            .apply(&mut audit.report, REVIEWER)
+            .apply(&mut pending.report, REVIEWER)
             .expect("the review applies");
     };
     let policies = std::slice::from_ref(&policy);
-    let mut audit = analyze(&engine, page(), policies).await;
-    let items = engine
-        .hidden_content(&audit, policies)
+    let mut pending = analyze(&engine, page(), policies).await;
+    let items = pending
+        .hidden_content(policies)
         .expect("the preview compiles");
     let description = labelled(&items, "communications_content").id;
 
@@ -286,13 +286,13 @@ async fn the_latest_review_decides_an_item() {
     keep.hidden = HiddenChoices::default()
         .keep(HiddenChoice::new(description))
         .into();
-    decide(&mut audit, keep);
+    decide(&mut pending, keep);
     let mut remove = EditSet::default();
     remove.hidden = HiddenChoices::default()
         .remove(HiddenChoice::new(description))
         .into();
-    decide(&mut audit, remove);
-    let html = body(&anonymize(&engine, page(), round_trip(&audit), policies, REVIEWER).await);
+    decide(&mut pending, remove);
+    let html = body(&anonymize(&engine, page(), round_trip(&pending), policies, REVIEWER).await);
     assert!(
         !html.contains("write to"),
         "the later removal wins; got: {html}"
@@ -303,12 +303,12 @@ async fn the_latest_review_decides_an_item() {
     keep.hidden = HiddenChoices::default()
         .keep(HiddenChoice::new(description))
         .into();
-    decide(&mut audit, keep);
-    let items = engine
-        .hidden_content(&audit, policies)
+    decide(&mut pending, keep);
+    let items = pending
+        .hidden_content(policies)
         .expect("the preview compiles");
     assert!(labelled(&items, "communications_content").kept_by_reviewer);
-    let html = body(&anonymize(&engine, page(), audit, policies, REVIEWER).await);
+    let html = body(&anonymize(&engine, page(), pending, policies, REVIEWER).await);
     assert!(
         html.contains("write to ada@example.com"),
         "the later keep wins, and keeps the item whole; got: {html}"

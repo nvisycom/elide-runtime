@@ -63,7 +63,7 @@ pub enum Edit<M: RedactableModality> {
 
 /// A detection recognition missed, which a reviewer adds to the report.
 ///
-/// Recorded on the report with human provenance, so it is never mistaken for an
+/// Recorded on the report with a human origin, so it is never mistaken for an
 /// automatic hit, then redacted under the policy set like any other entity: an
 /// added label the policy does not cover is left alone.
 ///
@@ -167,8 +167,8 @@ pub struct Retag<M: RedactableModality> {
 
 /// Leave this entity alone: a reviewer calling it a false positive.
 ///
-/// It keeps its place and its provenance; the redaction pass skips it. Recorded
-/// as a `Manual` event, so *who* decided and *why* is auditable rather than the
+/// It keeps its place and its trail; the redaction pass skips it. Recorded as a
+/// `Manual` event, so *who* decided and *why* is auditable rather than the
 /// detection silently disappearing.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

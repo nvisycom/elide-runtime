@@ -1,11 +1,11 @@
-//! [`Source`]: the file an audit was read from.
+//! [`Source`]: the file a pending report was read from.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::file::{Salt, Sha256};
 
-/// The file an audit's detections were read from.
+/// The file a pending report's detections were read from.
 ///
 /// Both fields let whoever holds the redacted file test a guess at a withheld
 /// value, which is why the certificate carries neither: keep them with the
@@ -33,7 +33,8 @@ pub struct Source {
 }
 
 impl Source {
-    /// The source of `bytes`, with a fresh salt, for the audit analyze writes.
+    /// The source of `bytes`, with a fresh salt, for the pending report analyze
+    /// writes.
     ///
     /// # Errors
     ///

@@ -74,7 +74,7 @@ CLAUDE.md
 # E2E artifacts
 **/testdata/**/*.in.*
 **/testdata/**/*.out.*
-**/testdata/**/*.audit.*
-**/testdata/**/*.audit-*.*
+**/testdata/**/*.pending.*
+**/testdata/**/*.pending-*.*
 **/testdata/**/*.anonymized-*.*
 **/testdata/**/*.certificate.*

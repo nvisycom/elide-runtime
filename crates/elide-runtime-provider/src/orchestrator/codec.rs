@@ -1,9 +1,9 @@
 //! [`CodecParams`]: how a document's bytes are turned into content.
 //!
 //! Separate from [`DocumentContext`] because the two feed different subsystems:
-//! this drives the codec, that drives recognition. Recorded on the audit all
-//! the same, because anonymize must decode the document exactly as analyze did
-//! — entity offsets are stored against the first decode, and a
+//! this drives the codec, that drives recognition. Recorded on the pending
+//! report all the same, because anonymize must decode the document exactly as
+//! analyze did — entity offsets are stored against the first decode, and a
 //! differently-rendered second one would not line up.
 //!
 //! [`DocumentContext`]: elide_runtime_core::DocumentContext

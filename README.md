@@ -60,7 +60,7 @@ Any service reproducing the wire contract replaces a shipped one, including self
 ## Engine
 
 **[elide-runtime](crates/elide-runtime)**  
-The entry point: `analyze` and `anonymize` over one document, and the audit that carries the handoff between them.
+The entry point: `analyze` and `anonymize` over one document, and the pending report that carries the handoff between them.
 
 **[elide-runtime-deployment](crates/elide-runtime-deployment)**  
 What an operator decides once: which backends exist, how to reach them, and which of them a caller may select. Loadable from TOML.

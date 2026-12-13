@@ -11,10 +11,11 @@ orchestration layers into one pipeline per request. A host builds a
 `Provider` from a `Deployment`, wraps it with `Engine::new`, and drives
 documents through two verbs:
 
-- `analyze` reads a document and returns an `Audit`: what was found,
-  with each detection's provenance, which the host holds and has
-  reviewed however it sees fit.
-- `anonymize` applies that audit and returns the redacted file with a
+- `analyze` reads a document and returns an `AnalyzedDocument`: a
+  `PendingReport` of what was found, with each detection's trail, which
+  the host holds and has reviewed however it sees fit, and the
+  enrichment beside it.
+- `anonymize` applies that pending report and returns the redacted file with a
   `DocumentCertificate` of what it withheld, from which file, under which
   policies.
 
@@ -22,16 +23,16 @@ Every call is self-contained: no persistence, no HTTP layer, no
 background tasks. A host (a SaaS backend, a desktop app, a CLI, an SDK)
 owns its own workflow and storage on top.
 
-## The audit
+## The pending report
 
-An audit is elide's report, amended by review, beside what anonymize
+A `PendingReport` is elide's report, amended by review, beside what anonymize
 needs that elide does not model: the file it was read from, by digest,
 and the request context anonymize runs under again. It holds
 references and decisions, not the document's content. A host persists
-it however it likes, keeps its digest where the audit's carrier cannot
+it however it likes, keeps its digest where the pending report's carrier cannot
 change it, and reads it back against that digest.
 
-An audit is the issuer's alone. It holds the original file's plain
+A pending report is the issuer's alone. It holds the original file's plain
 digest and the salt that seals the certificate's, and either lets
 whoever holds the redacted file test a guess at a withheld value. Keep
 it as private as the original document, and out of logs.
@@ -55,9 +56,10 @@ where its configuration came from.
   available alone as `codec-*`. `codec-mp3` (patent licensing),
   `codec-pdf-render` (a native renderer), and `codec-sniff` (detecting
   an undeclared format) stay opt-in.
-- **Audit export.** `audit-json` writes an audit as one document;
-  `audit-csv` as flat tables that join on an entity id; `audit-zip`
-  bundles those tables into one archive.
+- **Export.** `export-csv` writes a pending report or an anonymized
+  document as flat tables that join on an entity id; `export-zip`
+  bundles those tables into one archive. JSON needs no feature: both
+  are `Serialize`.
 - **Certificates.** `certificate-pdf` renders a certificate as a
   PDF/A-2b document; `certificate-noto` adds Noto Sans, so names in
   non-Latin scripts print legibly.

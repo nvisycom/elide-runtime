@@ -4,8 +4,8 @@
 //! Each action has one home, and this asserts each reaches apply: `suppress`
 //! leaves an entity alone, `include` redacts one recognition missed, and
 //! `review` swaps the operator the policy would have used. The round-trip is
-//! the point: a host persists the audit and posts it back, so a decision that
-//! does not survive serialization is a decision silently dropped.
+//! the point: a host persists the pending report and posts it back, so a
+//! decision that does not survive serialization is a decision silently dropped.
 
 mod support;
 
@@ -20,7 +20,7 @@ use elide::redaction::Attribution;
 use elide::report::AppliedReport;
 use elide_runtime::file::Document;
 use elide_runtime::review::{Add, Edit, EditError, EditSet, Retag, Suppress};
-use elide_runtime::{AnonymizeRequest, Audit, Replay, Source};
+use elide_runtime::{AnonymizeRequest, PendingReport, Replay, Source};
 use elide_runtime_governance::policy::Policy;
 use support::{
     REVIEWER, RootPart, SAMPLE_NAME, analyze, anonymize, assert_err, body, engine, removing,
@@ -56,23 +56,26 @@ fn doc() -> Document {
     support::doc(SAMPLE_NAME, SAMPLE)
 }
 
-/// Analyze, collect reviewer edits, apply them, then round-trip the audit
-/// through JSON before anonymizing: the path a stateless host actually takes.
-async fn review_and_apply(review: impl FnOnce(&Audit, &mut EditSet)) -> (String, AppliedReport) {
+/// Analyze, collect reviewer edits, apply them, then round-trip the pending
+/// report through JSON before anonymizing: the path a stateless host actually
+/// takes.
+async fn review_and_apply(
+    review: impl FnOnce(&PendingReport, &mut EditSet),
+) -> (String, AppliedReport) {
     let engine = engine();
     let policies = [policy()];
-    let mut audit = analyze(&engine, doc(), &policies).await;
+    let mut pending = analyze(&engine, doc(), &policies).await;
 
     // The reviewer's edits are the caller's own value; applying
-    // them amends the report, and the audit carries the amended
+    // them amends the report, and the pending report carries the amended
     // detections onward.
     let mut edits = EditSet::default();
-    review(&audit, &mut edits);
+    review(&pending, &mut edits);
     edits
-        .apply(&mut audit.report, REVIEWER)
+        .apply(&mut pending.report, REVIEWER)
         .expect("edits apply to this report");
 
-    let posted_back = round_trip(&audit);
+    let posted_back = round_trip(&pending);
     let out = anonymize(&engine, doc(), posted_back, &policies, REVIEWER).await;
     (body(&out), out.report)
 }
@@ -94,8 +97,8 @@ fn unmatched(report: &AppliedReport) -> Vec<Finding> {
 /// text rather than whatever order the recognizer emitted. Decisions key by id,
 /// so this is what a caller indexes. Detection drops stay in the report,
 /// suppressed, and are left out.
-fn ordered(audit: &Audit) -> Vec<Uuid> {
-    let mut entities: Vec<&Entity<Text>> = audit
+fn ordered(pending: &PendingReport) -> Vec<Uuid> {
+    let mut entities: Vec<&Entity<Text>> = pending
         .report
         .text_entities()
         .iter()
@@ -125,8 +128,8 @@ async fn baseline_redacts_every_detection() {
 
 #[tokio::test]
 async fn suppress_leaves_the_entity_alone() {
-    let (out, report) = review_and_apply(|audit, edits| {
-        let id = ordered(audit)[0];
+    let (out, report) = review_and_apply(|pending, edits| {
+        let id = ordered(pending)[0];
         edits.edit(Edit::<Text>::Suppress(Suppress {
             id,
             reason: Some("known test account".to_owned()),
@@ -195,9 +198,9 @@ async fn include_redacts_what_recognition_missed() {
 async fn include_stamps_manual_provenance() {
     let engine = engine();
     let policies = [policy()];
-    let mut audit = analyze(&engine, doc(), &policies).await;
+    let mut pending = analyze(&engine, doc(), &policies).await;
 
-    let before = ordered(&audit);
+    let before = ordered(&pending);
     let mut edits = EditSet::default();
     edits.edit(Edit::Add(Add::<Text> {
         label: LabelRef::new("email_address"),
@@ -206,14 +209,14 @@ async fn include_stamps_manual_provenance() {
         reason: None,
     }));
     edits
-        .apply(&mut audit.report, REVIEWER)
+        .apply(&mut pending.report, REVIEWER)
         .expect("the add applies");
-    let id = ordered(&audit)
+    let id = ordered(&pending)
         .into_iter()
         .find(|id| !before.contains(id))
         .expect("the add included an entity");
 
-    let birth = &entity(&audit.report, id).audit().events()[0];
+    let birth = &entity(&pending.report, id).audit().events()[0];
     assert!(
         matches!(birth.kind, AuditKind::Included(_)),
         "an included entity is born of the reviewer's decision, so it \
@@ -230,7 +233,7 @@ async fn include_stamps_manual_provenance() {
 async fn include_rejects_a_foreign_modality() {
     let engine = engine();
     let policies = [policy()];
-    let mut audit = analyze(&engine, doc(), &policies).await;
+    let mut pending = analyze(&engine, doc(), &policies).await;
 
     let mut edits = EditSet::default();
     edits.edit(Edit::Add(Add::<Image> {
@@ -241,7 +244,7 @@ async fn include_rejects_a_foreign_modality() {
     }));
     assert!(
         matches!(
-            edits.apply(&mut audit.report, REVIEWER),
+            edits.apply(&mut pending.report, REVIEWER),
             Err(EditError::UnknownPart { .. })
         ),
         "an image entity cannot join a text document",
@@ -250,8 +253,8 @@ async fn include_rejects_a_foreign_modality() {
 
 #[tokio::test]
 async fn several_edits_compose_in_one_pass() {
-    let (out, _) = review_and_apply(|audit, edits| {
-        let ids = ordered(audit);
+    let (out, _) = review_and_apply(|pending, edits| {
+        let ids = ordered(pending);
         edits.edit(Edit::<Text>::Suppress(Suppress {
             id: ids[0],
             reason: Some("false positive".to_owned()),
@@ -285,9 +288,9 @@ async fn analyze_records_the_policy_pick_for_review() {
     // *what would happen and why* before overriding anything.
     let engine = engine();
     let policies = [policy()];
-    let audit = analyze(&engine, doc(), &policies).await;
+    let pending = analyze(&engine, doc(), &policies).await;
 
-    let posted_back = round_trip(&audit);
+    let posted_back = round_trip(&pending);
 
     for entity in posted_back
         .report
@@ -325,16 +328,19 @@ async fn a_suppression_supersedes_the_pick_before_it() {
     // the entity is skipped.
     let engine = engine();
     let policies = [policy()];
-    let mut audit = analyze(&engine, doc(), &policies).await;
+    let mut pending = analyze(&engine, doc(), &policies).await;
 
-    let target = ordered(&audit)[0];
+    let target = ordered(&pending)[0];
     assert!(
-        entity(&audit.report, target).audit().selection().is_some(),
+        entity(&pending.report, target)
+            .audit()
+            .selection()
+            .is_some(),
         "precondition: analyze recorded a pick",
     );
 
-    suppress(&mut audit, target, Some("false positive"));
-    let anonymized = anonymize(&engine, doc(), audit, &policies, REVIEWER).await;
+    suppress(&mut pending, target, Some("false positive"));
+    let anonymized = anonymize(&engine, doc(), pending, &policies, REVIEWER).await;
 
     let record = entity(&anonymized.report, target);
     assert!(
@@ -373,11 +379,11 @@ async fn anonymize_does_not_restamp_a_reviewers_decision() {
     // by the review, not again by the pass that honours it.
     let engine = engine();
     let policies = [policy()];
-    let mut audit = analyze(&engine, doc(), &policies).await;
+    let mut pending = analyze(&engine, doc(), &policies).await;
 
-    let target = ordered(&audit)[0];
-    suppress(&mut audit, target, None);
-    let anonymized = anonymize(&engine, doc(), audit, &policies, REVIEWER).await;
+    let target = ordered(&pending)[0];
+    suppress(&mut pending, target, None);
+    let anonymized = anonymize(&engine, doc(), pending, &policies, REVIEWER).await;
 
     let manual_count = entity(&anonymized.report, target)
         .audit()
@@ -396,7 +402,7 @@ async fn an_add_edit_redacts_what_recognition_missed() {
     // The whole point of `Edit::Add`: a reviewer names a span the
     // recognizers never flagged, and the policy set redacts it like
     // any detection. No hand-built entity, no fabricated pattern
-    // event — elide mints the id and stamps the human provenance.
+    // event — elide mints the id and stamps the a human origin.
     let (out, report) = review_and_apply(|_, edits| {
         edits.edit(Edit::Add(Add::<Text> {
             label: LabelRef::new("email_address"),
@@ -444,8 +450,8 @@ async fn a_retag_edit_moves_the_entity_out_of_policy_scope() {
     // entity alone — exactly as if it had been detected that way.
     // Proves the retag actually reaches the report rather than
     // being carried and ignored.
-    let (out, _) = review_and_apply(|audit, edits| {
-        let id = ordered(audit)[0];
+    let (out, _) = review_and_apply(|pending, edits| {
+        let id = ordered(pending)[0];
         edits.edit(Edit::Retag(Retag::<Text> {
             id,
             label: Some(LabelRef::new("not_covered_by_policy")),
@@ -486,9 +492,9 @@ async fn unhandled_names_a_detection_no_policy_acted_on() {
         fallback: None,
         ..policy()
     };
-    let audit = analyze(&engine(), doc(), &[detect_only]).await;
+    let pending = analyze(&engine(), doc(), &[detect_only]).await;
 
-    let unhandled = audit.unhandled();
+    let unhandled = pending.unhandled();
     assert!(
         !unhandled.is_empty(),
         "an unredacted detection is reported, not silent",
@@ -539,7 +545,7 @@ async fn unhandled_reaches_into_container_parts() {
 
     // A document detection and a nested-part detection, neither
     // acted on.
-    let audit = Audit {
+    let pending = PendingReport {
         report: Report::new([SAMPLE].digest())
             .insert_part::<Text>(PartId::root(), vec![detection("email_address")])
             .insert_part::<Text>(
@@ -550,7 +556,7 @@ async fn unhandled_reaches_into_container_parts() {
         replay: Replay::default(),
     };
 
-    let unhandled = audit.unhandled();
+    let unhandled = pending.unhandled();
     let labels: Vec<&str> = unhandled.iter().map(|u| u.label.as_str()).collect();
     assert!(
         labels.contains(&"phone_number"),
@@ -562,18 +568,18 @@ async fn unhandled_reaches_into_container_parts() {
     );
 }
 
-/// A document renamed between the two passes still redacts: the audit is tied
-/// to the bytes analyzed, not to what the file is called, and the certificate
-/// records the name it was given now.
+/// A document renamed between the two passes still redacts: the pending report
+/// is tied to the bytes analyzed, not to what the file is called, and the
+/// certificate records the name it was given now.
 #[tokio::test]
 async fn anonymize_redacts_a_document_renamed_since_analyze() {
     let engine = engine();
     let policies = [policy()];
-    let audit = analyze(&engine, doc(), &policies).await;
+    let pending = analyze(&engine, doc(), &policies).await;
 
     // Same bytes, different name.
     let renamed = support::doc("renamed.txt", SAMPLE);
-    let out = anonymize(&engine, renamed, audit, &policies, REVIEWER).await;
+    let out = anonymize(&engine, renamed, pending, &policies, REVIEWER).await;
     assert!(
         !body(&out).contains("@example.com"),
         "the renamed document is redacted: {}",
@@ -586,17 +592,17 @@ async fn anonymize_redacts_a_document_renamed_since_analyze() {
 async fn anonymize_refuses_a_document_read_as_another_format() {
     let engine = engine();
     let policies = [policy()];
-    let audit = analyze(&engine, doc(), &policies).await;
+    let pending = analyze(&engine, doc(), &policies).await;
 
-    // Same bytes, read as CSV: other content, which the audit's
+    // Same bytes, read as CSV: other content, which the pending report's
     // offsets would land on.
     let csv = support::doc("sample.csv", SAMPLE);
     assert_err!(
         engine
-            .anonymize(csv, audit, &AnonymizeRequest::new(&policies, REVIEWER))
+            .anonymize(csv, pending, &AnonymizeRequest::new(&policies, REVIEWER))
             .await,
         ErrorKind::Configuration,
-        "but the audit was analyzed as",
+        "but the pending report was analyzed as",
         "a document read as another format must be refused"
     );
 }

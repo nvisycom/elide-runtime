@@ -60,12 +60,12 @@ use crate::feature::RateLimit;
     for `tags`, is refused."
 )]
 pub struct Component<B> {
-    /// Component name, unique across its lineup, that audits and selections
+    /// Component name, unique across its lineup, that trails and selections
     /// refer to.
     ///
-    /// It surfaces on the per-entity provenance trail so audits can attribute
-    /// detections to a specific configured component, and is what a request's
-    /// allowlist selects by.
+    /// It surfaces on the trail of each entity it finds, so a reader can
+    /// attribute detections to a specific configured component, and is what a
+    /// request's allowlist selects by.
     #[schemars(with = "String")]
     pub name: HipStr<'static>,
     /// Deployment-defined groupings this component belongs to.

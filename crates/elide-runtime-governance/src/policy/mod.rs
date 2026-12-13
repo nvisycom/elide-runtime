@@ -160,7 +160,7 @@ impl Policy {
 
     /// Build an [`Attribution`] for a concrete rule that fired.
     ///
-    /// A rule carrying an attribution passes it through verbatim, so an audit
+    /// A rule carrying an attribution passes it through verbatim, so the trail
     /// records the provision rather than prose a consumer would have to parse.
     ///
     /// Without one the attribution falls back to [`Freeform`] under the

@@ -3,9 +3,9 @@
 use elide::audit::AuditKindTag;
 use uuid::Uuid;
 
-use super::Audit;
+use super::PendingReport;
 
-/// One detection no policy acted on, as [`Audit::unhandled`] lists it.
+/// One detection no policy acted on, as [`PendingReport::unhandled`] lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unhandled {
     /// The entity that survived.
@@ -16,9 +16,9 @@ pub struct Unhandled {
     pub label: String,
 }
 
-impl Audit {
-    /// Entities no policy acted on: a preview, read on the audit analyze
-    /// returns.
+impl PendingReport {
+    /// Entities no policy acted on: a preview, read on the pending report
+    /// analyze returns.
     ///
     /// An entity here was detected, was not suppressed, and had no operator
     /// picked for it, so it would pass into the output with nothing recording

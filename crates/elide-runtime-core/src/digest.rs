@@ -12,9 +12,9 @@ use sha2::Digest;
 /// The SHA-256 digest of some bytes, written as 64 lowercase hex digits.
 ///
 /// What a file is identified by outside the engine: anyone holding the file can
-/// check it with `sha256sum`, with no part of this workspace. An audit records
-/// its source file's, and a certificate its output file's and each policy's. A
-/// certificate's source file is [sealed] instead.
+/// check it with `sha256sum`, with no part of this workspace. A pending report
+/// records its source file's, and a certificate its output file's and each
+/// policy's. A certificate's source file is [sealed] instead.
 ///
 /// [sealed]: crate::Salt::seal
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]

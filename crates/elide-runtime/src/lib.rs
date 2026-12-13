@@ -9,11 +9,11 @@
 //!
 //! ## Architecture
 //!
-//! Stateless redaction over [`elide`]. Bytes go in, an audit of what was found
-//! or the redacted bytes come out. No persistence, no HTTP, no long-running
-//! background tasks. Hosts (a SaaS API, a Tauri app, a CLI, a language SDK)
-//! embed this crate and layer whatever workflow, storage, and multi-tenancy
-//! they need on top.
+//! Stateless redaction over [`elide`]. Bytes go in, a pending report of what
+//! was found or the redacted bytes come out. No persistence, no HTTP, no
+//! long-running background tasks. Hosts (a SaaS API, a Tauri app, a CLI, a
+//! language SDK) embed this crate and layer whatever workflow, storage, and
+//! multi-tenancy they need on top.
 //!
 //! - [`Engine`]: the entry point, over a [`Provider`] built from the
 //!   deployment: its codecs, its recognizer and enricher lineups, and the
@@ -23,12 +23,12 @@
 //!   [`elide::Orchestrator`] against one document. Both take the caller's
 //!   policies, analyze directly and anonymize on its [`AnonymizeRequest`]; each
 //!   policy carries its own [`LabelScope`]s inline via [`Policy::scopes`].
-//! - [`Audit`] carries the analyze → anonymize handoff: the report of what was
-//!   found, the digest of the file it was found in, and the [`DocumentContext`]
-//!   the caller asserted.
-//! - [`Anonymized`] is what anonymize returns: the redacted file, elide's
-//!   applied report, and the [`DocumentCertificate`] to hand over with the
-//!   file.
+//! - [`PendingReport`] carries the analyze → anonymize handoff: the report of
+//!   what was found, the digest of the file it was found in, and the
+//!   [`DocumentContext`] the caller asserted.
+//! - [`AnonymizedDocument`] is what anonymize returns: the redacted file,
+//!   elide's applied report, and the [`DocumentCertificate`] to hand over with
+//!   the file.
 //!
 //! Ready-to-run policy sets for common regulatory postures (HIPAA §164.514,
 //! GDPR Article 9, PCI DSS, CCPA / CPRA) live in the sibling
@@ -45,12 +45,12 @@
 //! [`Provider`]: provider::Provider
 //! [`DocumentContext`]: provider::DocumentContext
 
-mod audit;
 mod engine;
-#[cfg(any(feature = "audit-csv", feature = "audit-json"))]
-#[cfg_attr(docsrs, doc(cfg(any(feature = "audit-csv", feature = "audit-json"))))]
+#[cfg(feature = "export-csv")]
+#[cfg_attr(docsrs, doc(cfg(feature = "export-csv")))]
 pub mod export;
 pub mod file;
+mod pending;
 
 /// The elide toolkit this runtime is built on, at the exact version it was
 /// built with.
@@ -90,7 +90,8 @@ pub use elide_runtime_governance as governance;
 /// with it.
 #[doc(inline)]
 pub use elide_runtime_provider as provider;
-/// Review: a reviewer's edits over an audit's detections and hidden content.
+/// Review: a reviewer's edits over a pending report's detections and hidden
+/// content.
 ///
 /// A reviewer adds, retags, and suppresses detections, and makes the choices
 /// over hidden content. A review screen reads a report through its
@@ -114,7 +115,8 @@ pub use elide_runtime_review as review;
 #[doc(inline)]
 pub use elide_runtime_template as template;
 
-pub use self::audit::{Audit, Replay, Source, Unhandled};
 pub use self::engine::{
-    Analyzed, AnonymizeRequest, Anonymized, Engine, RegisteredComponent, RegisteredComponents,
+    AnalyzedDocument, AnonymizeRequest, AnonymizedDocument, Engine, RegisteredComponent,
+    RegisteredComponents,
 };
+pub use self::pending::{PendingReport, Replay, Source, Unhandled};

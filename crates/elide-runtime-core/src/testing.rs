@@ -9,8 +9,8 @@ use elide::{Error, ErrorKind};
 /// `panic!`) when it holds a value.
 ///
 /// A macro rather than `Result::expect_err`, which needs the value to be
-/// `Debug`: an audit, an analysis, or a redacted file is not. It takes any
-/// expression, an `.await` included.
+/// `Debug`: a pending report, an analysis, or a redacted file is not. It takes
+/// any expression, an `.await` included.
 ///
 /// ```
 /// use elide::{Error, ErrorKind};

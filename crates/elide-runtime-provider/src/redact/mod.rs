@@ -29,7 +29,7 @@
 //! `fallback` with an arm for the modality attaches after every policy's rules,
 //! so one policy's catch-all never shadows another's specific rule. Each rule
 //! carries the attribution of the policy and rule it came from, which elide
-//! stamps onto the audit when it fires.
+//! stamps onto the trail when it fires.
 //!
 //! [`Anonymizer`]: elide::redaction::Anonymizer
 

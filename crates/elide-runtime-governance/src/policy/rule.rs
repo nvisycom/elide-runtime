@@ -52,9 +52,8 @@ pub struct PolicyRule {
     /// per entry, all under this UUID, so one authored rule stays one rule
     /// however many labels it dispatches over.
     ///
-    /// Not carried onto the audit trail: a redaction event names the
-    /// [`attribution`] the rule declared, or its policy's, rather than the
-    /// rule's own id.
+    /// Not carried onto the trail: a redaction event names the [`attribution`]
+    /// the rule declared, or its policy's, rather than the rule's own id.
     ///
     /// [`table`]: RuleDispatch::Table
     /// [`attribution`]: Self::attribution

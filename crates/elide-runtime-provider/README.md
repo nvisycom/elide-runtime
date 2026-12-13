@@ -17,8 +17,8 @@ from a `RequestContext`.
 
 This crate depends on elide, the governance vocabulary, and the
 deployment configuration, never on the engine. It turns configuration
-into elide runtime values and knows nothing about documents, audits,
-or reviews. A host loads a `Deployment` from a file, an environment
+into elide runtime values and knows nothing about documents, pending
+reports, or reviews. A host loads a `Deployment` from a file, an environment
 variable, or an encrypted row in its own database, and builds; neither
 crate learns which.
 

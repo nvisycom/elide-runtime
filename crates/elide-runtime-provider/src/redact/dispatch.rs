@@ -65,7 +65,7 @@ impl<'a, M: Modality + 'static> Target<'a, M> {
     {
         // Either way the rule carries the policy's attribution, so
         // every redaction it drives names the policy on its
-        // provenance event.
+        // trail event.
         let (anonymizer, rule, attribution) = match self {
             Target::Rule {
                 anonymizer,

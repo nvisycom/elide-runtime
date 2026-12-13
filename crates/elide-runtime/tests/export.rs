@@ -1,10 +1,11 @@
-//! End-to-end audit export tests over a small plaintext sample.
+//! End-to-end export tests over a small plaintext sample.
 //!
-//! Analyze `sample.txt`, exercise each `Audit::write_*` writer, assert the
-//! output has the shape the module docs promise, and drop the exports as
-//! `sample.audit.{json,entities.csv,...}` artefacts under `tests/testdata/` for
-//! humans to inspect. Reviewer-override paths are exercised by tagging one
-//! detected entity with a `review` before the CSV export runs.
+//! Analyze `sample.txt`, write the pending report as JSON (read back through
+//! `Schema::read`) and as each CSV table, assert the output has the shape the
+//! module docs promise, and drop the exports as `sample.pending.{json,...}`
+//! artefacts under `tests/testdata/` for humans to inspect. Reviewer-override
+//! paths are exercised by suppressing one detected entity before the CSV export
+//! runs.
 
 mod support;
 
@@ -14,8 +15,8 @@ use elide::ErrorKind;
 use elide::modality::image::Image;
 use elide::modality::text::Text;
 use elide::schema::Schema;
-use elide_runtime::Audit;
-use elide_runtime::export::{ExportCsv, ExportJson, Table};
+use elide_runtime::PendingReport;
+use elide_runtime::export::{ExportCsv, Table};
 use elide_runtime_governance::policy::Policy;
 use schemars::SchemaGenerator;
 use support::{
@@ -35,14 +36,14 @@ fn detect_only() -> Policy {
     )
 }
 
-async fn analyze() -> Audit {
+async fn analyze() -> PendingReport {
     support::analyze(&engine(), sample(), &[detect_only()]).await
 }
 
 /// The body's text entity ids, in the order the recognizer emitted them.
 /// Decisions key by id, so this is what a caller indexes.
-fn text_entity_ids(audit: &Audit) -> Vec<uuid::Uuid> {
-    audit
+fn text_entity_ids(pending: &PendingReport) -> Vec<uuid::Uuid> {
+    pending
         .report
         .text_entities()
         .iter()
@@ -55,31 +56,28 @@ fn text_entity_ids(audit: &Audit) -> Vec<uuid::Uuid> {
 ///
 /// The edits are *applied*: an `EditSet` on its own leaves no trace on the
 /// report, and it is the `Manual` event `apply` stamps that the reviews table
-/// projects. Before this applied them, the two tests below asserted over an
-/// audit no reviewer had touched.
-fn suppress_first_as_reviewer(audit: &mut Audit, reason: Option<&str>) -> uuid::Uuid {
-    let ids = text_entity_ids(audit);
+/// projects. Before this applied them, the two tests below asserted over a
+/// pending report no reviewer had touched.
+fn suppress_first_as_reviewer(pending: &mut PendingReport, reason: Option<&str>) -> uuid::Uuid {
+    let ids = text_entity_ids(pending);
     assert!(!ids.is_empty(), "sample fixture must produce entities");
-    support::suppress(audit, ids[0], reason);
+    support::suppress(pending, ids[0], reason);
     ids[0]
 }
 
 #[tokio::test]
-async fn write_json_round_trips_via_serde_and_drops_artefact() {
-    let audit = analyze().await;
-    let mut buf = Vec::new();
-    audit
-        .write_json_pretty(&mut buf)
-        .expect("write_json_pretty succeeds");
-    write_artefact("sample", "audit.json", &buf);
+async fn json_round_trips_through_schema_read_and_drops_artefact() {
+    let pending = analyze().await;
+    let buf = serde_json::to_vec_pretty(&pending).expect("serializes");
+    write_artefact("sample", "pending.json", &buf);
 
-    // `Audit` is Serialize-only: it reads back through `Schema::read`,
+    // `PendingReport` is Serialize-only: it reads back through `Schema::read`,
     // against the digest it had when written.
     let mut de = serde_json::Deserializer::from_slice(&buf);
     let round = Schema::builtin()
-        .read::<Audit, _>(&audit.digest(), &mut de)
+        .read::<PendingReport, _>(&pending.digest(), &mut de)
         .expect("round-trip deserialize");
-    let original = audit.report.text_entities();
+    let original = pending.report.text_entities();
     let round = round.report.text_entities();
     assert_eq!(
         original.len(),
@@ -93,29 +91,29 @@ async fn write_json_round_trips_via_serde_and_drops_artefact() {
     );
 }
 
-/// An audit reads back under the registry a host reads everything else with,
-/// not only elide's built-in one: one that reads its report's modality takes
-/// it, one that does not refuses it rather than dropping its entities, and the
-/// schema describes the same.
+/// A pending report reads back under the registry a host reads everything else
+/// with, not only elide's built-in one: one that reads its report's modality
+/// takes it, one that does not refuses it rather than dropping its entities,
+/// and the schema describes the same.
 #[tokio::test]
-async fn an_audit_reads_back_under_the_hosts_registry() {
-    let audit = analyze().await;
-    let json = serde_json::to_string(&audit).expect("an audit serializes");
+async fn a_pending_report_reads_back_under_the_hosts_registry() {
+    let pending = analyze().await;
+    let json = serde_json::to_string(&pending).expect("a pending report serializes");
 
     let text = Schema::new().with_modality::<Text>();
     let mut de = serde_json::Deserializer::from_str(&json);
-    text.read::<Audit, _>(&audit.digest(), &mut de)
-        .expect("a registry reading text reads a text audit");
+    text.read::<PendingReport, _>(&pending.digest(), &mut de)
+        .expect("a registry reading text reads a pending report holding text");
 
     let image = Schema::new().with_modality::<Image>();
     let mut de = serde_json::Deserializer::from_str(&json);
     let err = expect_err!(
-        image.read::<Audit, _>(&audit.digest(), &mut de),
-        "a registry without text must not read a text audit"
+        image.read::<PendingReport, _>(&pending.digest(), &mut de),
+        "a registry without text must not read a pending report holding text"
     );
     assert_eq!(err.kind(), ErrorKind::MalformedInput, "{err}");
 
-    let schema = text.json_schema::<Audit>(&mut SchemaGenerator::default());
+    let schema = text.json_schema::<PendingReport>(&mut SchemaGenerator::default());
     let mapping = &schema.as_value()["properties"]["report"]["properties"]["parts"]["items"]["discriminator"]
         ["mapping"];
     let modalities: Vec<_> = mapping.as_object().expect("a mapping").keys().collect();
@@ -144,12 +142,12 @@ async fn an_audit_reads_back_under_the_hosts_registry() {
 
 #[tokio::test]
 async fn write_entities_csv_has_header_and_one_row_per_entity() {
-    let audit = analyze().await;
+    let pending = analyze().await;
     let mut buf = Vec::new();
-    audit
+    pending
         .write_csv(Table::Entities, &mut buf)
         .expect("entities table exports");
-    write_artefact("sample", "audit-entities.csv", &buf);
+    write_artefact("sample", "pending-entities.csv", &buf);
     let output = String::from_utf8(buf).expect("csv is utf-8");
 
     let mut lines = output.lines();
@@ -160,7 +158,7 @@ async fn write_entities_csv_has_header_and_one_row_per_entity() {
     );
 
     let row_count = lines.count();
-    let entities = audit.report.text_entities();
+    let entities = pending.report.text_entities();
     assert_eq!(
         row_count,
         entities.len(),
@@ -172,12 +170,12 @@ async fn write_entities_csv_has_header_and_one_row_per_entity() {
 
 #[tokio::test]
 async fn write_provenance_csv_emits_one_row_per_event() {
-    let audit = analyze().await;
+    let pending = analyze().await;
     let mut buf = Vec::new();
-    audit
-        .write_csv(Table::Provenance, &mut buf)
-        .expect("provenance table exports");
-    write_artefact("sample", "audit-provenance.csv", &buf);
+    pending
+        .write_csv(Table::Trail, &mut buf)
+        .expect("trail table exports");
+    write_artefact("sample", "pending-trail.csv", &buf);
     let output = String::from_utf8(buf).expect("csv is utf-8");
 
     let mut lines = output.lines();
@@ -188,31 +186,31 @@ async fn write_provenance_csv_emits_one_row_per_event() {
     );
 
     let row_count = lines.count();
-    let entities = audit.report.text_entities();
+    let entities = pending.report.text_entities();
     let expected_events: usize = entities
         .iter()
         .map(|entity| entity.audit().events().len())
         .sum();
     assert_eq!(
         row_count, expected_events,
-        "one row per event across the whole audit",
+        "one row per event across the whole pending report",
     );
 }
 
-/// Anonymize consumes the audit and hands back the applied report, so what was
-/// redacted exports from [`Anonymized`], in the same tables: each entity's
-/// provenance now ends in its redaction.
+/// Anonymize consumes the pending report and hands back the applied report, so
+/// what was redacted exports from [`AnonymizedDocument`], in the same tables:
+/// each entity's trail now ends in its redaction.
 ///
-/// [`Anonymized`]: elide_runtime::Anonymized
+/// [`AnonymizedDocument`]: elide_runtime::AnonymizedDocument
 #[tokio::test]
 async fn an_anonymized_document_exports_its_redactions() {
     let anonymized = redact(&engine(), sample(), &[removing(detect_only())], REVIEWER).await;
 
     let mut buf = Vec::new();
     anonymized
-        .write_csv(Table::Provenance, &mut buf)
-        .expect("provenance table exports");
-    write_artefact("sample", "anonymized-provenance.csv", &buf);
+        .write_csv(Table::Trail, &mut buf)
+        .expect("trail table exports");
+    write_artefact("sample", "anonymized-trail.csv", &buf);
     let output = String::from_utf8(buf).expect("csv is utf-8");
 
     let redacted = output
@@ -236,14 +234,14 @@ async fn an_anonymized_document_exports_its_redactions() {
 #[tokio::test]
 async fn export_csv_writes_every_table_by_iterating_tables() {
     // What the trait buys over three inherent methods: a caller
-    // exports the whole audit without naming each table, and gains
+    // exports the whole pending report without naming each table, and gains
     // any table added later for free.
-    let mut audit = analyze().await;
-    suppress_first_as_reviewer(&mut audit, None);
+    let mut pending = analyze().await;
+    suppress_first_as_reviewer(&mut pending, None);
 
-    for table in <Audit as ExportCsv>::TABLES {
+    for table in <PendingReport as ExportCsv>::TABLES {
         let mut buf = Vec::new();
-        audit
+        pending
             .write_csv(*table, &mut buf)
             .unwrap_or_else(|err| panic!("{table} table exports: {err}"));
         let output = String::from_utf8(buf).expect("csv is utf-8");
@@ -258,11 +256,13 @@ async fn export_csv_writes_every_table_by_iterating_tables() {
 
 #[tokio::test]
 async fn export_csv_bundles_every_table_into_one_zip() {
-    let mut audit = analyze().await;
-    suppress_first_as_reviewer(&mut audit, None);
+    let mut pending = analyze().await;
+    suppress_first_as_reviewer(&mut pending, None);
 
-    let archive = audit.to_zip().expect("audit bundles into a zip");
-    write_artefact("sample", "audit-tables.zip", &archive);
+    let archive = pending
+        .to_zip()
+        .expect("the pending report bundles into a zip");
+    write_artefact("sample", "pending-tables.zip", &archive);
 
     let zip = zip::ZipArchive::new(Cursor::new(&archive)).expect("archive opens");
     // zip 9 yields `Result<Cow<str>>` per entry rather than `&str`:
@@ -275,7 +275,7 @@ async fn export_csv_bundles_every_table_into_one_zip() {
                 .into_owned()
         })
         .collect();
-    for table in <Audit as ExportCsv>::TABLES {
+    for table in <PendingReport as ExportCsv>::TABLES {
         assert!(
             names.contains(&format!("{table}.csv")),
             "the archive carries one entry per table; got {names:?}",
@@ -294,14 +294,15 @@ async fn export_csv_bundles_every_table_into_one_zip() {
 
 #[tokio::test]
 async fn write_reviews_csv_emits_one_row_per_override_with_its_reason() {
-    let mut audit = analyze().await;
-    let suppressed = suppress_first_as_reviewer(&mut audit, Some("false positive: a sample name"));
+    let mut pending = analyze().await;
+    let suppressed =
+        suppress_first_as_reviewer(&mut pending, Some("false positive: a sample name"));
 
     let mut buf = Vec::new();
-    audit
+    pending
         .write_csv(Table::Reviews, &mut buf)
         .expect("reviews table exports");
-    write_artefact("sample", "audit-reviews.csv", &buf);
+    write_artefact("sample", "pending-reviews.csv", &buf);
     let output = String::from_utf8(buf).expect("csv is utf-8");
 
     let mut lines = output.lines();
@@ -325,20 +326,20 @@ async fn write_reviews_csv_emits_one_row_per_override_with_its_reason() {
     assert!(
         row.contains("false positive: a sample name"),
         "and the reviewer's reason, which is the whole point of this table — \
-         the provenance table renders the intent but has no column for it: {row}",
+         the trail table renders the intent but has no column for it: {row}",
     );
     assert!(row.contains(REVIEWER), "and who made it: {row}",);
 }
 
 #[tokio::test]
-async fn an_unreviewed_audit_exports_an_empty_reviews_table() {
+async fn an_unreviewed_pending_report_exports_an_empty_reviews_table() {
     // An export runs whether or not a review happened. A header
     // with no rows says "nothing was overridden"; failing would
     // make the common case look like an error.
-    let audit = analyze().await;
+    let pending = analyze().await;
 
     let mut buf = Vec::new();
-    audit
+    pending
         .write_csv(Table::Reviews, &mut buf)
         .expect("the table exports even with no overrides");
     let output = String::from_utf8(buf).expect("csv is utf-8");

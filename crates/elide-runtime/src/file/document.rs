@@ -37,9 +37,9 @@ pub struct Document {
     /// The format resolves from it unless [`extension`] says otherwise. A real
     /// filename reads best.
     ///
-    /// It identifies nothing: the audit is tied to the document's bytes, so a
-    /// file renamed between analyze and anonymize still redacts, and another
-    /// file under the same name does not.
+    /// It identifies nothing: the pending report is tied to the document's
+    /// bytes, so a file renamed between analyze and anonymize still redacts,
+    /// and another file under the same name does not.
     ///
     /// [`extension`]: Document::extension
     pub name: HipStr<'static>,

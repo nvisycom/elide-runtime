@@ -5,31 +5,31 @@
 //! on a first pass, a previous pass's artifacts on a re-run — so they share one
 //! driver rather than two that can drift.
 
-use elide::report::{AnalyzedDocument, Artifacts};
+use elide::report::Artifacts;
 use elide::{Error, ErrorKind, Result};
 use elide_runtime_governance::policy::Policy;
 use elide_runtime_provider::{Pass, RequestContext};
 
 use super::Engine;
 use super::hidden::removals;
-use crate::audit::{Audit, Replay, Source};
 use crate::file::Document;
+use crate::pending::{PendingReport, Replay, Source};
 
-/// What [`Engine::analyze`] produced: the [`Audit`], and beside it the
+/// What [`Engine::analyze`] produced: the [`PendingReport`], and beside it the
 /// enrichment the pass extracted.
 ///
-/// Apart because they are governed apart. An audit is references and decisions,
-/// and the issuer's to keep (see [`Audit`]). The [`Artifacts`] are content: an
-/// OCR layout or a transcript *is* the source text. Keeping them off the audit
-/// means serializing one never writes out the document; a caller that wants
-/// them persists them deliberately, to [re-analyze] without paying for OCR or
-/// speech-to-text twice.
+/// Apart because they are governed apart. A pending report is references and
+/// decisions, and the issuer's to keep (see [`PendingReport`]). The
+/// [`Artifacts`] are content: an OCR layout or a transcript *is* the source
+/// text. Keeping them off the pending report means serializing one never writes
+/// out the document; a caller that wants them persists them deliberately, to
+/// [re-analyze] without paying for OCR or speech-to-text twice.
 ///
 /// [re-analyze]: Engine::re_analyze
-pub struct Analyzed {
+pub struct AnalyzedDocument {
     /// What detection found, and what the policies would do about it: the
     /// reviewable half.
-    pub audit: Audit,
+    pub pending: PendingReport,
     /// The enrichment the pass extracted, such as an OCR layout or transcript.
     ///
     /// Empty for a document that needs none (text, tabular). Govern it as the
@@ -38,14 +38,16 @@ pub struct Analyzed {
 }
 
 impl Engine {
-    /// Analyze one document into an [`Audit`] and the enrichment beside it.
+    /// Analyze one document into a [`PendingReport`] and the enrichment beside
+    /// it.
     ///
     /// Decodes `document`, drives [`Orchestrator::analyze`], and returns an
-    /// [`Analyzed`]: the audit over the report it produced — the document's own
-    /// content *and* every part nested in it (DOCX embedded images, archive
-    /// members, ...) — with the request settings anonymize replays, plus the
-    /// [`Artifacts`] the pass extracted. The artifacts stay off the audit
-    /// because they carry document content; see [`Analyzed`].
+    /// [`AnalyzedDocument`]: the pending report over the report it produced —
+    /// the document's own content *and* every part nested in it (DOCX embedded
+    /// images, archive members, ...) — with the request settings anonymize
+    /// replays, plus the [`Artifacts`] the pass extracted. The artifacts stay
+    /// off the pending report because they carry document content; see
+    /// [`AnalyzedDocument`].
     ///
     /// `policies` contributes the label catalog that drives recognizer
     /// dispatch. Each carries its own [`LabelScope`]s, and a [`LabelInScope`]
@@ -85,7 +87,7 @@ impl Engine {
         document: Document,
         policies: &[Policy],
         request: &RequestContext,
-    ) -> Result<Analyzed> {
+    ) -> Result<AnalyzedDocument> {
         // A first pass is a re-run seeded with nothing: every group
         // enriches from scratch. Sharing the driver keeps the two
         // entry points from drifting.
@@ -120,7 +122,7 @@ impl Engine {
         policies: &[Policy],
         request: &RequestContext,
         prior: &Artifacts,
-    ) -> Result<Analyzed> {
+    ) -> Result<AnalyzedDocument> {
         self.drive(document, policies, request, Some(prior)).await
     }
 
@@ -136,7 +138,7 @@ impl Engine {
         policies: &[Policy],
         request: &RequestContext,
         prior: Option<&Artifacts>,
-    ) -> Result<Analyzed> {
+    ) -> Result<AnalyzedDocument> {
         let source = Source::of(&document.bytes)?;
         let pass = Pass::new(
             policies,
@@ -148,7 +150,7 @@ impl Engine {
         let orchestrator = self
             .provider()
             .analyze_orchestrator(&pass, &request.selection)?;
-        let AnalyzedDocument {
+        let elide::report::AnalyzedDocument {
             mut report,
             artifacts,
         } = match prior {
@@ -170,7 +172,7 @@ impl Engine {
         }
 
         // Record what each entity's policy pick would be, so the
-        // returned audit answers "what happens to this, and why"
+        // returned pending report answers "what happens to this, and why"
         // before a reviewer decides anything. Purely additive: it
         // appends Selected events and redacts nothing.
         //
@@ -181,13 +183,13 @@ impl Engine {
         // request supplies its key at anonymize, so refusing to
         // analyze would deny the caller detections over a redaction
         // they have not asked for yet, and report the same fault
-        // twice. The observable signal is an audit carrying no
+        // twice. The observable signal is a pending report carrying no
         // `Selected` events.
         let removed = removals(&report, pass.catalog());
         let _: Result<()> = self.provider().record_picks(&pass, &removed, &mut report);
 
-        Ok(Analyzed {
-            audit: Audit {
+        Ok(AnalyzedDocument {
+            pending: PendingReport {
                 report,
                 source,
                 replay: Replay::from(request),

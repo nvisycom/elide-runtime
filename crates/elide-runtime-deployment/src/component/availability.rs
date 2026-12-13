@@ -334,7 +334,7 @@ impl<'a> Resolver<'a> {
     ///
     /// A request that can detect nothing is a mistake rather than a request for
     /// an empty report — the same reading as an empty label catalog. Left to
-    /// itself it would return a confidently clean audit for a document full of
+    /// itself it would return a confidently clean report for a document full of
     /// sensitive data.
     ///
     /// A deployment that wired no recognizer at all is not selecting them away,

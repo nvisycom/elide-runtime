@@ -109,7 +109,7 @@ fn edits_deserialize_from_a_request_body() {
 
     // Validating needs the report the edits target — an id is only
     // meaningful against one — so a handler parses here and
-    // validates once it has the audit.
+    // validates once it has the report.
 }
 
 #[test]
@@ -169,7 +169,7 @@ fn apply_lands_add_retag_and_suppress_on_the_report() {
             .events()
             .iter()
             .any(|e| matches!(e.kind, AuditKind::Included(_))),
-        "an added entity carries human provenance",
+        "an added entity carries a human origin",
     );
 
     // The caller keeps its edits either way; see
@@ -226,7 +226,7 @@ fn a_third_retag_conflicts_with_the_first() {
 #[test]
 fn an_added_entity_keeps_its_reason_and_reviewer() {
     // The edit is consumed once applied, so if the trail does not
-    // carry them the audit can no longer say who added the entity.
+    // carry them it can no longer say who added the entity.
     let mut report = new_report().insert_part::<Text>(PartId::root(), Vec::new());
     let mut edits = EditSet::default();
     edits.text.push(Edit::Add(Add {
@@ -327,7 +327,7 @@ fn applying_leaves_the_caller_s_edits_alone() {
 fn a_retag_records_who_corrected_it() {
     // `ManualIntent::Relabel` is what lets a correction carry the
     // reviewer's rationale onto the trail — the edit itself is
-    // consumed once applied, so without this the audit could not
+    // consumed once applied, so without this the trail could not
     // say who changed the entity.
     let (mut report, id) = report_with_one();
     let mut edits = EditSet::default();

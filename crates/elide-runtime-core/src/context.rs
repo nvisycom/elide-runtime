@@ -2,8 +2,8 @@
 //! through anonymize.
 //!
 //! One type for both ends of the round trip: a caller passes it to analyze, and
-//! the audit carries it back, so anonymize compiles against exactly what
-//! analyze was asked for.
+//! the pending report carries it back, so anonymize compiles against exactly
+//! what analyze was asked for.
 //!
 //! Mirrors elide's own [`Scope`]: `languages` and `countries` flat and typed,
 //! free-form classification strings nested under [`metadata`]. Three of

@@ -1,6 +1,6 @@
 //! The per-format codec knobs a request carries on [`CodecParams`]: that a
-//! non-default one reaches the codec at all, and that it survives the audit
-//! round-trip so anonymize decodes what analyze decoded.
+//! non-default one reaches the codec at all, and that it survives the pending
+//! report round-trip so anonymize decodes what analyze decoded.
 
 mod support;
 
@@ -53,8 +53,8 @@ async fn headerless_csv_names_no_columns() {
 /// addressed by.
 async fn column_names_under(codec: CodecParams) -> Vec<Option<String>> {
     let spec = RequestContext::new().with_codec(codec);
-    let audit = analyze_with(&engine(), csv(HEADERLESS), &[detect_email()], &spec).await;
-    audit
+    let pending = analyze_with(&engine(), csv(HEADERLESS), &[detect_email()], &spec).await;
+    pending
         .report
         .parts()
         .get::<Tabular>(&PartId::root())
@@ -71,12 +71,12 @@ async fn column_names_under(codec: CodecParams) -> Vec<Option<String>> {
         .collect()
 }
 
-/// The knobs ride the audit. Anonymize re-decodes from the audit alone, so a
-/// param that did not survive serialization would let the second decode
-/// disagree with the first, and the offsets recorded against the first would
-/// land on different content.
+/// The knobs ride the pending report. Anonymize re-decodes from the pending
+/// report alone, so a param that did not survive serialization would let the
+/// second decode disagree with the first, and the offsets recorded against the
+/// first would land on different content.
 #[test]
-fn codec_params_survive_the_audit_round_trip() {
+fn codec_params_survive_the_pending_report_round_trip() {
     let codec = CodecParams::new()
         .with_csv_has_headers(false)
         .with_csv_delimiter(b';');
@@ -87,8 +87,8 @@ fn codec_params_survive_the_audit_round_trip() {
     assert_eq!(back, codec, "every knob must survive the round trip");
 }
 
-/// An audit that names no codec params reads back as the defaults, and those
-/// defaults are the codec's own behavior: a header row for CSV.
+/// A pending report that names no codec params reads back as the defaults, and
+/// those defaults are the codec's own behavior: a header row for CSV.
 #[test]
 fn omitted_params_default_to_the_codecs_own_behaviour() {
     let params = CodecParams::default();

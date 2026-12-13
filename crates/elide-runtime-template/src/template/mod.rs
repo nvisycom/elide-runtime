@@ -52,8 +52,8 @@ pub use self::pci::{PciDssPart, PciPanRender};
 ///   `v1` and `v2` at once and pin per document class.
 /// - [`effective_date`]: the date the regulatory text this template encodes
 ///   became effective (not the date the template was authored). Reviewers
-///   reading an audit trail check this against the run date to confirm the
-///   template that fired was the one in force at the time.
+///   reading a trail check this against the run date to confirm the template
+///   that fired was the one in force at the time.
 ///
 /// [`Label`]: elide::entity::Label
 /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope

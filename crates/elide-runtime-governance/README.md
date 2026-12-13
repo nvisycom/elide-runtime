@@ -42,7 +42,7 @@ such as an employee id or a client codename, and how to find them, by a
 regular expression or a whole-word term list. It is per request rather
 than per policy: policies decide what happens to sensitive data, and
 this decides what the engine can find. The engine records it on the
-audit, so anonymize resolves the same labels analyze found.
+pending report, so anonymize resolves the same labels analyze found.
 
 ## Project
 

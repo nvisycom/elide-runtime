@@ -3,7 +3,7 @@
 //! sugar the engine flattens at compile time.
 //!
 //! Runs against the plaintext sample so assertions can inspect the per-entity
-//! provenance chain directly.
+//! trail directly.
 
 mod support;
 
@@ -17,7 +17,7 @@ use elide::report::AppliedReport;
 use elide::schema::Schema;
 use elide_runtime::governance::recognition::Recognition;
 use elide_runtime::provider::RequestContext;
-use elide_runtime::{AnonymizeRequest, Audit};
+use elide_runtime::{AnonymizeRequest, PendingReport};
 use elide_runtime_governance::policy::{
     LabelEntry, LabelScope, Policy, PolicyRule, Predicate, RuleDispatch,
 };
@@ -490,8 +490,8 @@ async fn a_custom_matcher_detects_and_redacts_its_label() {
         let request = employee_id_request(on);
         let document = || doc(SAMPLE_NAME, text.as_bytes());
         let policies = std::slice::from_ref(&policy);
-        let audit = analyze_with(&engine, document(), policies, &request).await;
-        body(&anonymize(&engine, document(), audit, policies, REDACTOR).await)
+        let pending = analyze_with(&engine, document(), policies, &request).await;
+        body(&anonymize(&engine, document(), pending, policies, REDACTOR).await)
     }
 
     let by_pattern = redact_by(
@@ -559,10 +559,10 @@ async fn a_matcher_the_engine_cannot_honour_is_refused() {
 }
 
 /// A label named in many languages digests the same on every read: its
-/// localizations serialize in key order, not a hash map's, so an audit carrying
-/// it reads back against the digest it was written with every time.
+/// localizations serialize in key order, not a hash map's, so a pending report
+/// carrying it reads back against the digest it was written with every time.
 #[tokio::test]
-async fn an_audit_with_a_localized_vocabulary_reads_back_every_time() {
+async fn a_pending_report_with_a_localized_vocabulary_reads_back_every_time() {
     let engine = engine();
     let policy = removing(employee_id_policy());
     let label = ["de", "es", "fr", "it", "ja", "nl", "pl", "pt", "sv", "uk"]
@@ -577,21 +577,22 @@ async fn an_audit_with_a_localized_vocabulary_reads_back_every_time() {
     request.recognition[0].custom = vec![label];
     let document = doc(SAMPLE_NAME, b"Employee EMP-4471 filed.");
 
-    let mut audit = analyze_with(&engine, document, std::slice::from_ref(&policy), &request).await;
+    let mut pending =
+        analyze_with(&engine, document, std::slice::from_ref(&policy), &request).await;
     for _ in 0..20 {
-        audit = round_trip(&audit);
+        pending = round_trip(&pending);
     }
 }
 
-/// The request's vocabulary is recorded onto the audit, so a stateless host
-/// that persists one and comes back still redacts its custom labels.
+/// The request's vocabulary is recorded onto the pending report, so a stateless
+/// host that persists one and comes back still redacts its custom labels.
 ///
 /// Without it, anonymize compiles a catalog that has never heard of the label:
 /// the entity is detected, nothing matches it, and the document comes back with
 /// the finding intact under a clean `Ok` — the failure this recording exists to
 /// prevent.
 #[tokio::test]
-async fn the_vocabulary_survives_an_audit_round_trip() {
+async fn the_vocabulary_survives_a_pending_report_round_trip() {
     let engine = engine();
     let policy = removing(employee_id_policy());
     let policies = std::slice::from_ref(&policy);
@@ -600,13 +601,13 @@ async fn the_vocabulary_survives_an_audit_round_trip() {
     });
     let document = || doc(SAMPLE_NAME, b"Employee EMP-4471 filed.");
 
-    let audit = analyze_with(&engine, document(), policies, &request).await;
+    let pending = analyze_with(&engine, document(), policies, &request).await;
 
     // The round trip a stateless host makes between the two passes.
-    let restored = round_trip(&audit);
+    let restored = round_trip(&pending);
     assert!(
         !restored.replay.recognition.is_empty(),
-        "the vocabulary rides along with the audit",
+        "the vocabulary rides along with the pending report",
     );
 
     let text = body(&anonymize(&engine, document(), restored, policies, REDACTOR).await);
@@ -616,16 +617,16 @@ async fn the_vocabulary_survives_an_audit_round_trip() {
     );
 }
 
-/// An audit whose vocabulary is gone is refused rather than anonymized against
-/// a catalog that cannot resolve its labels.
+/// A pending report whose vocabulary is gone is refused rather than anonymized
+/// against a catalog that cannot resolve its labels.
 ///
-/// Twice over. Dropped on the wire, the audit no longer matches its digest and
-/// is refused as it is read back. Dropped from an audit held in memory,
-/// `compile_catalog` rejects the policy's scope naming a label it cannot
-/// resolve. Pinned because the alternative is the silent one — redacting
+/// Twice over. Dropped on the wire, the pending report no longer matches its
+/// digest and is refused as it is read back. Dropped from a pending report held
+/// in memory, `compile_catalog` rejects the policy's scope naming a label it
+/// cannot resolve. Pinned because the alternative is the silent one — redacting
 /// nothing and reporting success.
 #[tokio::test]
-async fn an_audit_without_its_vocabulary_is_refused() {
+async fn a_pending_report_without_its_vocabulary_is_refused() {
     let engine = engine();
     let policy = removing(employee_id_policy());
     let request = employee_id_request(MatchOn::Pattern {
@@ -633,10 +634,10 @@ async fn an_audit_without_its_vocabulary_is_refused() {
     });
     let document = || doc(SAMPLE_NAME, b"Employee EMP-4471 filed.");
 
-    let audit = analyze_with(&engine, document(), std::slice::from_ref(&policy), &request).await;
+    let pending = analyze_with(&engine, document(), std::slice::from_ref(&policy), &request).await;
 
     // Strip the vocabulary on the wire: the digest catches it.
-    let mut wire = serde_json::to_value(&audit).expect("audit serializes");
+    let mut wire = serde_json::to_value(&pending).expect("the pending report serializes");
     wire["replay"]
         .as_object_mut()
         .expect("a replay is a JSON object")
@@ -645,13 +646,13 @@ async fn an_audit_without_its_vocabulary_is_refused() {
     let stripped = serde_json::to_string(&wire).expect("re-serializes");
     let mut de = serde_json::Deserializer::from_str(&stripped);
     let err = expect_err!(
-        Schema::builtin().read::<Audit, _>(&audit.digest(), &mut de),
-        "an audit stripped of its vocabulary must not read back"
+        Schema::builtin().read::<PendingReport, _>(&pending.digest(), &mut de),
+        "a pending report stripped of its vocabulary must not read back"
     );
     assert_eq!(err.kind(), ErrorKind::Integrity, "{err}");
 
     // Strip it in memory: the catalog cannot resolve the label.
-    let mut stripped = audit;
+    let mut stripped = pending;
     stripped.replay.recognition.clear();
     // The error names the label it cannot resolve.
     assert_err!(

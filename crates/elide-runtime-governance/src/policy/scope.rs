@@ -6,7 +6,7 @@
 //! rule can fire on it.
 //!
 //! Scopes are named so a rule can target one directly via
-//! [`Predicate::LabelInScope`], and attributed so an audit records *why* the
+//! [`Predicate::LabelInScope`], and attributed so the trail records *why* the
 //! set exists (HIPAA's eighteen identifiers, GDPR Article 9(1)'s nine special
 //! categories) rather than only which rule fired.
 //!
@@ -47,7 +47,7 @@ pub struct LabelScope {
     ///
     /// Free-form; a policy layer picks the vocabulary. Recommend snake_case
     /// identifiers (`hipaa_safe_harbor`, `gdpr_article_9`): they read cleanly
-    /// in audit provenance.
+    /// on the trail.
     ///
     /// [`label_in_scope`]: crate::policy::Predicate::LabelInScope
     #[schemars(with = "String")]

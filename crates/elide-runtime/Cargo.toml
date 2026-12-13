@@ -75,13 +75,12 @@ codec-sniff = ["elide/codec-sniff"]
 ## rendering dep.
 codec-pdf-render = ["codec-pdf", "elide/codec-pdf-render"]
 
-## JSON audit export via `export::ExportJson`.
-audit-json = []
-## CSV audit export via `export::ExportCsv`.
-audit-csv = ["dep:csv"]
-## Bundle every audit CSV table into one zip archive via
+## CSV export of a pending report or an anonymized document, via
+## `export::ExportCsv`.
+export-csv = ["dep:csv"]
+## Bundle every CSV table into one zip archive via
 ## `export::ExportCsv::write_zip`.
-audit-zip = ["audit-csv", "dep:zip"]
+export-zip = ["export-csv", "dep:zip"]
 
 ## Render the certificate anonymize issues as a PDF/A-2b document,
 ## via `certificate::DocumentCertificate::to_pdf`. Off by default: it pulls
@@ -148,7 +147,7 @@ jiff = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
 # Elide Runtime
-elide-runtime = { path = ".", features = ["mocks", "audit-json", "audit-csv", "audit-zip"] }
+elide-runtime = { path = ".", features = ["mocks", "export-csv", "export-zip"] }
 elide-runtime-certificate = { workspace = true, features = ["pdf"] }
 elide-runtime-core = { workspace = true, features = ["testing"] }
 

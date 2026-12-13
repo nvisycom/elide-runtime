@@ -27,7 +27,7 @@ use crate::index::HiddenItems;
 
 /// Reviewer edits for one document, one list per modality.
 ///
-/// Empty by default: an audit nobody has reviewed carries none.
+/// Empty by default: a pending report nobody has reviewed carries none.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct EditSet {

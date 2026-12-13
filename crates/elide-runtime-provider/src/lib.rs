@@ -18,7 +18,7 @@
 //! This crate depends on [`elide`], the governance vocabulary and the
 //! deployment config, never on the engine: it is the half that turns
 //! configuration into elide runtime values, and knows nothing about documents,
-//! audits, or reviewer decisions.
+//! pending reports, or reviewer decisions.
 //!
 //! # Secrets
 //!

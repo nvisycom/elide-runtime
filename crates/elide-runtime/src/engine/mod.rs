@@ -8,8 +8,8 @@
 //! ## Per-document verbs
 //!
 //! - [`analyze`] decodes raw bytes, runs detection, and projects the report —
-//!   body and every container part — onto an [`Audit`]. In the [`analyze`
-//!   module], with its re-run counterpart.
+//!   body and every container part — onto a [`PendingReport`]. In the
+//!   [`analyze` module], with its re-run counterpart.
 //! - [`anonymize`] decodes those bytes again, layers the policy set onto each
 //!   modality's anonymizer, and returns the re-encoded [`Document`]. In the
 //!   [`anonymize` module].
@@ -21,8 +21,8 @@
 //! The rest is what the verbs lean on, one subject per module: [`decode`]
 //! resolves bytes and a codec into addressable content, [`components`] lists
 //! what the engine registered, and [`hidden`] previews hidden content and the
-//! removals anonymize redacts by. An [`Audit`] reads back from serialized form
-//! through [`Schema::read`], as elide's own stored values do.
+//! removals anonymize redacts by. A [`PendingReport`] reads back from
+//! serialized form through [`Schema::read`], as elide's own stored values do.
 //!
 //! ## What may change between the two calls
 //!
@@ -30,16 +30,17 @@
 //! between the calls. Policies bring the scopes and the rules, re-compiled
 //! afresh each call, so governance stays live: edit a policy in the gap and it
 //! takes effect. Everything the caller asserted about *this* run travels on the
-//! audit instead — languages, jurisdictions and tags on [`Replay::context`],
-//! the labels the request introduced on [`Replay::recognition`] — because a
-//! caller re-supplies policies but not the request, and anonymize must compile
-//! against the vocabulary analyze detected with.
+//! pending report instead — languages, jurisdictions and tags on
+//! [`Replay::context`], the labels the request introduced on
+//! [`Replay::recognition`] — because a caller re-supplies policies but not the
+//! request, and anonymize must compile against the vocabulary analyze detected
+//! with.
 //!
-//! Hosts hold the [`Audit`] between the two calls however they see fit — in
-//! memory, a run store, a reviewer UI — and hand it back with any reviewer
+//! Hosts hold the [`PendingReport`] between the two calls however they see fit
+//! — in memory, a run store, a reviewer UI — and hand it back with any reviewer
 //! decisions folded in.
 //!
-//! [`Audit`]: crate::Audit
+//! [`PendingReport`]: crate::PendingReport
 //! [`Replay::context`]: crate::Replay::context
 //! [`Replay::recognition`]: crate::Replay::recognition
 //! [`FormatRegistry`]: elide::codec::FormatRegistry
@@ -63,8 +64,8 @@ mod hidden;
 
 use elide_runtime_provider::Provider;
 
-pub use self::analyze::Analyzed;
-pub use self::anonymize::{AnonymizeRequest, Anonymized};
+pub use self::analyze::AnalyzedDocument;
+pub use self::anonymize::{AnonymizeRequest, AnonymizedDocument};
 pub use self::components::{RegisteredComponent, RegisteredComponents};
 
 /// Stateless redaction over [`elide`], cheap to clone.

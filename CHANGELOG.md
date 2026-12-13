@@ -13,13 +13,15 @@ does today rather than how it got here.
 ### Crates
 
 - **elide-runtime** — the stateless engine and the umbrella entry
-  point: decode, analyze, review, anonymize. Re-exports what the
-  other crates define, so a host reaches everything from here, and
-  elide itself whole as `elide`. No crate mirrors elide's types one
-  by one: a host names them through that path, so they are always
-  the version the engine was built with. Audits export as JSON
-  documents or flat CSV tables, optionally zipped, behind the
-  `audit-json`, `audit-csv`, and `audit-zip` features.
+  point: decode, analyze, review, anonymize. Re-exports what the other
+  crates define, so a host reaches everything from here, and elide
+  itself whole as `elide`. No crate mirrors elide's types one by one:
+  a host names them through that path, so they are always the version
+  the engine was built with. A pending report and an anonymized
+  document export as flat CSV tables, optionally zipped, behind the
+  `export-csv` and `export-zip` features; as JSON they are plain
+  `serde_json`, and a pending report reads back through
+  `Schema::read`.
 - **elide-runtime-deployment** — what an operator decides once: which
   NER, LLM, OCR and STT backends exist, how to reach them, and which a
   caller may select, loadable from TOML with `${VAR}` expanded inside
@@ -82,12 +84,12 @@ does today rather than how it got here.
   thumbnails, external references and editor fingerprints always go,
   and the report lists what was removed.
 - Metadata fields and collaboration items (comments, their authors,
-  tracked changes) are each an entity. Analyze marks an item
-  sensitive when the request declares its label or a recognizer
-  finds something in its value, and `Engine::hidden_content` lists
-  every item with that verdict. Anonymize removes the sensitive
-  items whole and keeps the rest, unless a reviewer removes or keeps
-  one, or removes them all.
+  tracked changes) are each an entity. Analyze marks an item sensitive
+  when the request declares its label or a recognizer finds something
+  in its value, and `PendingReport::hidden_content` lists every item
+  with that verdict. Anonymize removes the sensitive items whole and
+  keeps the rest, unless a reviewer removes or keeps one, or removes
+  them all.
 
 ### What a request supplies
 
@@ -110,15 +112,14 @@ does today rather than how it got here.
   edits: a misspelled `fallback` is an error, not a policy that
   silently redacts less, and a misspelled `label` is not a retag that
   changes nothing. An edit is tagged by `kind`, like every other
-  tagged value. A
-  rule's `dispatch` and a matcher's `match_on` are nested objects
-  rather than flattened into their parent, and a predicate's members
-  are `predicates` (in `all` and `any`) and `predicate` (in `not`),
-  with a co-reference matching its `cluster`. Codec parameters, a
-  request's key config, and an audit being restored are as strict.
-  So is an operator or backend that takes no options (`{"kind":
-  "keep", "sigma": 4}` is refused), and a clamp bucket: one holding
-  `format` holds nothing else.
+  tagged value. A rule's `dispatch` and a matcher's `match_on` are
+  nested objects rather than flattened into their parent, and a
+  predicate's members are `predicates` (in `all` and `any`) and
+  `predicate` (in `not`), with a co-reference matching its `cluster`.
+  Codec parameters, a request's key config, and a pending report being
+  restored are as strict. So is an operator or backend that takes no
+  options (`{"kind": "keep", "sigma": 4}` is refused), and a clamp
+  bucket: one holding `format` holds nothing else.
 - A **`Recognition`** introduces labels elide does not ship, and
   matchers — a regex or a term list — that find them. A label without
   a matcher is legitimate: it joins the catalog for a reviewer to add
@@ -135,48 +136,49 @@ does today rather than how it got here.
 
 - Every entity carries its full trail: how it was found, how it was
   scored, and how it was hidden. The trail verifies.
-- An audit carries what the second pass needs and nothing it does not:
-  the recognition context, the codec parameters and the request's
-  vocabulary, so `anonymize` compiles against the same labels and
-  decodes to the same bytes `analyze` did. The key is never recorded.
-- An audit holds three things: the `report`, its `source` (the
+- A pending report carries what the second pass needs and nothing it
+  does not: the recognition context, the codec parameters and the
+  request's vocabulary, so `anonymize` compiles against the same
+  labels and decodes to the same bytes `analyze` did. The key is never
+  recorded.
+- A pending report holds three things: the `report`, its `source` (the
   file's SHA-256 and the salt its certificate is sealed with), and
   what anonymize `replay`s (the caller's context, vocabularies, and
-  codec settings). `Analyzed`, `Anonymized` and the registered
-  components are the engine's, and no longer sit beside it.
-- An audit records the SHA-256 of the file analyzed, and `anonymize`
-  refuses any other file, or the same bytes read as another format, since the audit's offsets would land on
-  different content. The audit is tied to the bytes, not the file's
-  name: a file renamed between the passes still redacts, and the
-  certificate records the name it was given at anonymize.
+  codec settings). `AnalyzedDocument`, `AnonymizedDocument` and the
+  registered components are the engine's, and no longer sit beside it.
+- A pending report records the SHA-256 of the file analyzed, and
+  `anonymize` refuses any other file, or the same bytes read as
+  another format, since the pending report's offsets would land on
+  different content. The pending report is tied to the bytes, not the
+  file's name: a file renamed between the passes still redacts, and
+  the certificate records the name it was given at anonymize.
 - A report covers one document, as elide's does: a part is addressed
   by its path within the document, `[]` for the document's own
   content, in the CSV export, a reviewer's `add`, and the
   certificate's findings.
-- An audit, and the artifacts beside it, read back only against
-  the digest it had when it was written, so one changed in transit —
-  an entity dropped, a trail cut back, a setting swapped — is refused.
-  The host keeps the digest where the audit's carrier cannot change
-  it.
-- An audit is an elide `Stored` value: a host reads it back with
-  `Schema::read`, as it does a report, a review or artifacts, under the
-  registry it reads them with, and `Schema::json_schema` describes it
-  under that registry.
-- The CSV export and `Audit::unhandled` walk every entity through
-  elide's modality-free view, so a modality elide adds appears in them
-  without a change here.
+- A pending report, and the artifacts beside it, read back only
+  against the digest it had when it was written, so one changed in
+  transit — an entity dropped, a trail cut back, a setting swapped —
+  is refused. The host keeps the digest where the pending report's
+  carrier cannot change it.
+- A pending report is an elide `Stored` value: a host reads it back
+  with `Schema::read`, as it does a report, a review or artifacts,
+  under the registry it reads them with, and `Schema::json_schema`
+  describes it under that registry.
+- The CSV export and `PendingReport::unhandled` walk every entity
+  through elide's modality-free view, so a modality elide adds appears
+  in them without a change here.
 - Detections no policy acted on are reported rather than left silent.
 - `anonymize` issues a certificate to hand over with the redacted
   file: what was withheld and why, without the values, plus the
-  SHA-256 of the file written, each policy it ran under with a
-  digest of its content, and what the caller asserted. The file
-  read is named by a sealed digest, SHA-256 of a random salt then
-  the file: a plain one would let the recipient confirm a guess at
-  a withheld value. Analyze draws the salt and the audit keeps it,
-  so the issuer can show the certificate covers an original by
-  handing over both.
-  Hidden content removed is counted by item, naming no part, and a
-  reviewer's reason appears as written, so it should never quote
+  SHA-256 of the file written, each policy it ran under with a digest
+  of its content, and what the caller asserted. The file read is named
+  by a sealed digest, SHA-256 of a random salt then the file: a plain
+  one would let the recipient confirm a guess at a withheld value.
+  Analyze draws the salt and the pending report keeps it, so the
+  issuer can show the certificate covers an original by handing over
+  both. Hidden content removed is counted by item, naming no part, and
+  a reviewer's reason appears as written, so it should never quote
   what was withheld.
 - `elide-runtime-certificate` defines the certificate, depending on elide
   and the wire schema alone; the engine takes it without its `pdf`

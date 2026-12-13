@@ -18,7 +18,7 @@ use elide_runtime::file::Document;
 use elide_runtime::provider::deployment::Deployment;
 use elide_runtime::provider::{Provider, RequestContext};
 use elide_runtime::review::{Edit, EditSet, Suppress};
-use elide_runtime::{AnonymizeRequest, Anonymized, Audit, Engine};
+use elide_runtime::{AnonymizeRequest, AnonymizedDocument, Engine, PendingReport};
 pub use elide_runtime_core::testing::assert_error;
 pub use elide_runtime_core::{assert_err, expect_err};
 use elide_runtime_governance::policy::{LabelScope, Policy, PolicyRule, Predicate, RuleDispatch};
@@ -91,7 +91,7 @@ pub fn rule(name: &str, predicate: Predicate, action: ModalityRedactions) -> Pol
 }
 
 /// Analyze `document` under `policies`, asserting nothing about it.
-pub async fn analyze(engine: &Engine, document: Document, policies: &[Policy]) -> Audit {
+pub async fn analyze(engine: &Engine, document: Document, policies: &[Policy]) -> PendingReport {
     analyze_with(engine, document, policies, &RequestContext::new()).await
 }
 
@@ -101,24 +101,24 @@ pub async fn analyze_with(
     document: Document,
     policies: &[Policy],
     request: &RequestContext,
-) -> Audit {
+) -> PendingReport {
     engine
         .analyze(document, policies, request)
         .await
         .expect("analyze succeeds")
-        .audit
+        .pending
 }
 
-/// Anonymize `document` from `audit` under `policies`, run by `by`.
+/// Anonymize `document` from `pending` under `policies`, run by `by`.
 pub async fn anonymize(
     engine: &Engine,
     document: Document,
-    audit: Audit,
+    pending: PendingReport,
     policies: &[Policy],
     by: &str,
-) -> Anonymized {
+) -> AnonymizedDocument {
     engine
-        .anonymize(document, audit, &AnonymizeRequest::new(policies, by))
+        .anonymize(document, pending, &AnonymizeRequest::new(policies, by))
         .await
         .expect("anonymize succeeds")
 }
@@ -129,35 +129,35 @@ pub async fn redact(
     document: Document,
     policies: &[Policy],
     by: &str,
-) -> Anonymized {
-    let audit = analyze(engine, document.clone(), policies).await;
-    anonymize(engine, document, audit, policies, by).await
+) -> AnonymizedDocument {
+    let pending = analyze(engine, document.clone(), policies).await;
+    anonymize(engine, document, pending, policies, by).await
 }
 
 /// The redacted file, as text.
-pub fn body(anonymized: &Anonymized) -> String {
+pub fn body(anonymized: &AnonymizedDocument) -> String {
     String::from_utf8(anonymized.document.bytes.to_vec()).expect("the redacted file is UTF-8")
 }
 
-/// `audit` written as JSON and read back against its digest, as a host stores
+/// `pending` written as JSON and read back against its digest, as a host stores
 /// and restores it between the passes.
-pub fn round_trip(audit: &Audit) -> Audit {
-    let json = serde_json::to_string(audit).expect("an audit serializes");
+pub fn round_trip(pending: &PendingReport) -> PendingReport {
+    let json = serde_json::to_string(pending).expect("a pending report serializes");
     let mut de = serde_json::Deserializer::from_str(&json);
     Schema::builtin()
-        .read::<Audit, _>(&audit.digest(), &mut de)
-        .expect("an audit reads back")
+        .read::<PendingReport, _>(&pending.digest(), &mut de)
+        .expect("a pending report reads back")
 }
 
 /// Suppress the text entity `id`, applied as [`REVIEWER`].
-pub fn suppress(audit: &mut Audit, id: Uuid, reason: Option<&str>) {
+pub fn suppress(pending: &mut PendingReport, id: Uuid, reason: Option<&str>) {
     let mut edits = EditSet::default();
     edits.edit(Edit::<Text>::Suppress(Suppress {
         id,
         reason: reason.map(Into::into),
     }));
     edits
-        .apply(&mut audit.report, REVIEWER)
+        .apply(&mut pending.report, REVIEWER)
         .expect("the edit names an entity the report holds");
 }
 
@@ -176,8 +176,8 @@ pub fn zip_entry(archive: &[u8], name: &str) -> Vec<u8> {
 /// artefact after a run. Gitignored.
 ///
 /// `tag` is everything after the stem's dot: `"out.docx"` for a redacted
-/// document, `"audit.json"` for a JSON audit, `"audit-entities.csv"` for a CSV
-/// table.
+/// document, `"pending.json"` for a JSON pending report,
+/// `"pending-entities.csv"` for a CSV table.
 pub fn write_artefact(stem: &str, tag: &str, bytes: &[u8]) {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/testdata")

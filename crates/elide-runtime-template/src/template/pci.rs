@@ -519,7 +519,7 @@ mod tests {
         let t = sav_template();
         assert_eq!(t.policy.scopes.len(), 1, "SAV declares one scope");
         // The scope carries the citation, so the fallback inherits
-        // it: without this the erasure would land in the audit with
+        // it: without this the erasure would land on the trail with
         // no provision behind it.
         let Attribution::Cited(cited) = t.policy.scopes[0]
             .attribution

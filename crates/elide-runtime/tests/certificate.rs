@@ -8,7 +8,7 @@ use bytes::Bytes;
 use elide::ErrorKind;
 use elide_runtime::file::{Salt, Sha256};
 use elide_runtime::provider::RequestContext;
-use elide_runtime::{AnonymizeRequest, Anonymized};
+use elide_runtime::{AnonymizeRequest, AnonymizedDocument};
 use elide_runtime_certificate::{
     DocumentCertificate, HistoryEvent, Letterhead, Logo, PolicyRecord,
 };
@@ -37,18 +37,18 @@ fn request() -> RequestContext {
     request
 }
 
-async fn anonymize(policy: &Policy) -> Anonymized {
+async fn anonymize(policy: &Policy) -> AnonymizedDocument {
     anonymize_sealed(policy).await.0
 }
 
-/// Anonymize under `policy`, with the salt the audit sealed the certificate's
-/// source digest with.
-async fn anonymize_sealed(policy: &Policy) -> (Anonymized, Salt) {
+/// Anonymize under `policy`, with the salt the pending report sealed the
+/// certificate's source digest with.
+async fn anonymize_sealed(policy: &Policy) -> (AnonymizedDocument, Salt) {
     let engine = engine();
     let policies = std::slice::from_ref(policy);
-    let audit = analyze_with(&engine, sample(), policies, &request()).await;
-    let salt = audit.source.salt;
-    let anonymized = support::anonymize(&engine, sample(), audit, policies, REDACTOR).await;
+    let pending = analyze_with(&engine, sample(), policies, &request()).await;
+    let salt = pending.source.salt;
+    let anonymized = support::anonymize(&engine, sample(), pending, policies, REDACTOR).await;
     (anonymized, salt)
 }
 
@@ -59,7 +59,7 @@ async fn a_certificate_names_the_files_the_policies_and_the_report() {
     let certificate = &anonymized.certificate;
 
     // The output by a digest anyone can recompute with `sha256sum`;
-    // the original by one sealed with the audit's salt, which its
+    // the original by one sealed with the pending report's salt, which its
     // recipient cannot check a guessed withheld value against.
     let document = &certificate.document;
     assert_eq!(document.name, SAMPLE_NAME);
@@ -145,19 +145,19 @@ async fn anonymize_refuses_a_different_file_under_the_analyzed_name() {
     // different content, redacting the wrong spans.
     let engine = engine();
     let policy = policy();
-    let audit = analyze_with(&engine, sample(), std::slice::from_ref(&policy), &request()).await;
+    let pending = analyze_with(&engine, sample(), std::slice::from_ref(&policy), &request()).await;
     let edited = doc(SAMPLE_NAME, b"Email someone@example.org instead.");
 
     assert_err!(
         engine
             .anonymize(
                 edited,
-                audit,
+                pending,
                 &AnonymizeRequest::new(std::slice::from_ref(&policy), REDACTOR),
             )
             .await,
         ErrorKind::Configuration,
-        "not the file this audit was analyzed from",
+        "not the file this pending report was analyzed from",
         "a file other than the one analyzed must be refused"
     );
 }
@@ -168,13 +168,13 @@ async fn anonymize_refuses_a_request_naming_no_one() {
     let engine = engine();
     let policy = policy();
     for by in ["", "   "] {
-        let audit =
+        let pending =
             analyze_with(&engine, sample(), std::slice::from_ref(&policy), &request()).await;
         assert_err!(
             engine
                 .anonymize(
                     sample(),
-                    audit,
+                    pending,
                     &AnonymizeRequest::new(std::slice::from_ref(&policy), by),
                 )
                 .await,

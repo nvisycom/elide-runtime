@@ -68,8 +68,7 @@ pub enum SttBackend {
     /// not.
     ///
     /// A run that used this backend says so: its enricher stamps a `deepgram`
-    /// model event onto the audit's usage, so a trail shows which transcriber
-    /// saw the audio.
+    /// model event onto the trail, so it shows which transcriber saw the audio.
     ///
     /// [`Bento`]: Self::Bento
     #[cfg(feature = "deepgram")]

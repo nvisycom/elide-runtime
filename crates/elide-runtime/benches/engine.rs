@@ -17,7 +17,7 @@ use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use elide_runtime::file::Document;
 use elide_runtime::provider::deployment::Deployment;
 use elide_runtime::provider::{Provider, RequestContext};
-use elide_runtime::{AnonymizeRequest, Audit, Engine};
+use elide_runtime::{AnonymizeRequest, Engine, PendingReport};
 use elide_runtime_governance::policy::Policy;
 use elide_runtime_template::PolicyTemplate;
 use tokio::runtime::{Builder, Runtime};
@@ -86,21 +86,21 @@ fn engine(c: &mut Criterion) {
     });
 
     // Analyze is re-run inside the timed closure: anonymize consumes
-    // the audit, so a shared one cannot be reused across iterations.
+    // the pending report, so a shared one cannot be reused across iterations.
     // The analyze figure above is what to subtract.
     group.bench_function("analyze_then_anonymize", |b| {
         b.iter(|| {
             runtime.block_on(async {
-                let audit: Audit = engine
+                let pending: PendingReport = engine
                     .analyze(document(&bytes), &policies, &request)
                     .await
                     .expect("analyze")
-                    .audit;
+                    .pending;
                 black_box(
                     engine
                         .anonymize(
                             document(&bytes),
-                            audit,
+                            pending,
                             &AnonymizeRequest::new(&policies, REDACTOR),
                         )
                         .await

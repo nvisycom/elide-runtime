@@ -15,8 +15,8 @@ use uuid::Uuid;
 /// the document, and the catalog the labels those compile to.
 ///
 /// What every per-request [`Provider`] method compiles against. Analyze builds
-/// one from the request; anonymize from the audit analyze wrote, so both passes
-/// compile the same vocabulary.
+/// one from the request; anonymize from the pending report analyze wrote, so
+/// both passes compile the same vocabulary.
 ///
 /// Validated by construction: [`new`] compiles the catalog, so a pass that
 /// exists is one whose policies and vocabularies were accepted, and every

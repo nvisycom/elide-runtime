@@ -1,10 +1,10 @@
 //! [`ReportSummary`]: a report's entities without their trails, as a review
 //! screen reads them.
 //!
-//! A report carries every entity's audit trail, and most of its bulk is the
-//! trails of entities detection dropped. A review screen needs none of that:
-//! what each entity says, whether a reviewer suppressed it, and where it came
-//! from. This is that summary, shaped like the report itself
+//! A report carries every entity's trail, and most of its bulk is the trails of
+//! entities detection dropped. A review screen needs none of that: what each
+//! entity says, whether a reviewer suppressed it, and where it came from. This
+//! is that summary, shaped like the report itself
 //! (`{ parts: [{ id, modality, entities }] }`), so a reader of one reads the
 //! other.
 //!

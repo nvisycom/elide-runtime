@@ -2,9 +2,9 @@
 //! [`AnonymizeRequest`] it runs under.
 //!
 //! Where analyze reports, this applies. Most of what the function does before
-//! it reaches the orchestrator is refusal: each check is a way an audit can
-//! fail to describe the document in hand, and each would otherwise return the
-//! wrong bytes with a clean `Ok`.
+//! it reaches the orchestrator is refusal: each check is a way a pending report
+//! can fail to describe the document in hand, and each would otherwise return
+//! the wrong bytes with a clean `Ok`.
 
 use bytes::Bytes;
 use elide::codec::Document as CodecDocument;
@@ -17,14 +17,14 @@ use jiff::Timestamp;
 
 use super::Engine;
 use super::hidden::removals;
-use crate::audit::{Audit, Source};
 use crate::file::{Document, Sha256};
+use crate::pending::{PendingReport, Source};
 
 /// What [`Engine::anonymize`] produced: the redacted document and its record.
 ///
 /// The record is what was redacted, with the certificate to hand over beside
 /// the document.
-pub struct Anonymized {
+pub struct AnonymizedDocument {
     /// The document, redacted and re-encoded in its own format.
     pub document: Document,
     /// What was redacted, by which operator under which rule.
@@ -49,9 +49,9 @@ pub struct Anonymized {
 /// the actor is who is asking.
 ///
 /// The redaction counterpart to the [`RequestContext`] analyze takes. Each
-/// field is the caller's per call, not the audit's: policies stay live between
-/// the two passes, a key is never recorded, and the actor is whoever runs this
-/// pass.
+/// field is the caller's per call, not the pending report's: policies stay live
+/// between the two passes, a key is never recorded, and the actor is whoever
+/// runs this pass.
 ///
 /// [`RequestContext`]: elide_runtime_provider::RequestContext
 #[derive(Debug, Clone, Copy)]
@@ -104,27 +104,28 @@ impl<'a> AnonymizeRequest<'a> {
 }
 
 impl Engine {
-    /// Redact `document` under the request's policies and the audit's review.
+    /// Redact `document` under the request's policies and the pending report's
+    /// review.
     ///
-    /// It applies the request's policies and the audit's reviewer decisions,
-    /// and returns the document redacted with the record of what was redacted
-    /// and the certificate to hand over with it.
+    /// It applies the request's policies and the pending report's reviewer
+    /// decisions, and returns the document redacted with the record of what was
+    /// redacted and the certificate to hand over with it.
     ///
-    /// `audit` is consumed: applying it is final, and what comes back is
+    /// `pending` is consumed: applying it is final, and what comes back is
     /// elide's read-only [`AppliedReport`], each entity's trail ending in the
-    /// redaction that ran on it. To anonymize again, read the stored audit
-    /// back.
+    /// redaction that ran on it. To anonymize again, read the stored pending
+    /// report back.
     ///
     /// `document` must be the file analyzed, byte for byte and read as the same
     /// format: the report's entities sit at offsets into it, so it is checked
-    /// against the audit's [`source`] and the format its report was walked as.
-    /// The [`DocumentCertificate`] then names that file, sealed, the one
-    /// written, every policy applied by digest, and who ran it.
+    /// against the pending report's [`source`] and the format its report was
+    /// walked as. The [`DocumentCertificate`] then names that file, sealed, the
+    /// one written, every policy applied by digest, and who ran it.
     ///
     /// The request's policies are compiled afresh, so governance stays live
     /// between the two passes; what must not drift (the context, the
-    /// vocabularies, the decode) is the audit's [`Replay`], as [`analyze`] ran
-    /// under it.
+    /// vocabularies, the decode) is the pending report's [`Replay`], as
+    /// [`analyze`] ran under it.
     ///
     /// # Composition
     ///
@@ -141,14 +142,14 @@ impl Engine {
     /// # Errors
     ///
     /// Returns [`Configuration`] for a request naming no one in [`by`], a
-    /// policy that cannot compile or names a keyed operator with no [`key`], an
-    /// audit that was never analyzed, or a document that is not the one
-    /// analyzed (other bytes, or the same read as another format);
+    /// policy that cannot compile or names a keyed operator with no [`key`], a
+    /// pending report that was never analyzed, or a document that is not the
+    /// one analyzed (other bytes, or the same read as another format);
     /// [`MalformedInput`] for a document the codec cannot decode; and
     /// [`Redaction`] when the redacted document cannot be encoded.
     ///
     /// [`Pseudonymize`]: elide_runtime_governance::redaction::TextRedaction::Pseudonymize
-    /// [`source`]: Audit::source
+    /// [`source`]: PendingReport::source
     /// [`Replay`]: crate::Replay
     /// [`analyze`]: Self::analyze
     /// [`Configuration`]: ErrorKind::Configuration
@@ -159,9 +160,9 @@ impl Engine {
     pub async fn anonymize(
         &self,
         document: Document,
-        audit: Audit,
+        pending: PendingReport,
         request: &AnonymizeRequest<'_>,
-    ) -> Result<Anonymized> {
+    ) -> Result<AnonymizedDocument> {
         // The certificate names whoever ran this; a blank name
         // would issue one that answers to no one.
         if request.by.trim().is_empty() {
@@ -172,36 +173,36 @@ impl Engine {
             ));
         }
 
-        // An audit describing nothing was never analyzed: applying
+        // A pending report describing nothing was never analyzed: applying
         // it would hand back the document unredacted with a clean
         // `Ok`, which reads exactly like "nothing to redact".
-        if audit.report.parts().ids().next().is_none() {
+        if pending.report.parts().ids().next().is_none() {
             return Err(Error::new(
                 ErrorKind::Configuration,
-                "anonymize: the audit describes no document; analyze must run first",
+                "anonymize: the pending report describes no document; analyze must run first",
             ));
         }
-        refuse_another_file(&document, &audit.source)?;
-        let mut decoded = self.decode(&document, audit.replay.codec).await?;
-        refuse_another_format(&document, &decoded, &audit.report)?;
+        refuse_another_file(&document, &pending.source)?;
+        let mut decoded = self.decode(&document, pending.replay.codec).await?;
+        refuse_another_format(&document, &decoded, &pending.report)?;
 
-        // From the audit, not a fresh request: anonymize compiles
+        // From the pending report, not a fresh request: anonymize compiles
         // the vocabulary analyze detected with.
         let pass = Pass::new(
             request.policies,
-            &audit.replay.context,
-            &audit.replay.recognition,
+            &pending.replay.context,
+            &pending.replay.recognition,
             document.correlation_id,
         )?;
         // The review decides which flagged hidden content goes; the
         // provider redacts by that decision.
-        let removed = removals(&audit.report, pass.catalog());
+        let removed = removals(&pending.report, pass.catalog());
         let orchestrator = self
             .provider()
             .anonymize_orchestrator(&pass, &removed, request.key)?;
 
         let report = orchestrator
-            .anonymize_with(&mut decoded, audit.report)
+            .anonymize_with(&mut decoded, pending.report)
             .await?;
         let bytes = encode_redacted(&decoded)?;
 
@@ -209,17 +210,17 @@ impl Engine {
             document: DocumentRecord {
                 name: document.name.clone(),
                 content_type: document.content_type.clone(),
-                sealed: audit.source.salt.seal(&document.bytes),
+                sealed: pending.source.salt.seal(&document.bytes),
                 output: Sha256::of(&bytes),
             },
             policies: request.policies.iter().map(PolicyRecord::of).collect(),
-            context: audit.replay.context,
+            context: pending.replay.context,
             redacted_by: request.by.to_owned(),
             issued_at: Timestamp::now(),
             redaction: report.certificate(),
         };
 
-        Ok(Anonymized {
+        Ok(AnonymizedDocument {
             document: Document { bytes, ..document },
             report,
             certificate,
@@ -241,8 +242,8 @@ fn refuse_another_file(document: &Document, source: &Source) -> Result<()> {
     Err(Error::new(
         ErrorKind::Configuration,
         format!(
-            "anonymize: `{}` is not the file this audit was analyzed from: \
-             its SHA-256 is {sha256}, the audit's is {}",
+            "anonymize: `{}` is not the file this pending report was analyzed from: \
+             its SHA-256 is {sha256}, the pending report's is {}",
             document.name, source.sha256,
         ),
     ))
@@ -265,7 +266,7 @@ fn refuse_another_format(
     Err(Error::new(
         ErrorKind::Configuration,
         format!(
-            "anonymize: `{}` reads as `{format}`, but the audit was analyzed as `{}`; \
+            "anonymize: `{}` reads as `{format}`, but the pending report was analyzed as `{}`; \
              give it the name or extension it had at analyze",
             document.name,
             report.format(),

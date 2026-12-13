@@ -44,7 +44,7 @@ pub struct CustomMatcher {
     ///
     /// [`custom`]: super::Recognition::custom
     pub label: LabelRef,
-    /// Human-readable name, which the audit records as the entity's recognizer.
+    /// Human-readable name, which the trail records as the entity's recognizer.
     ///
     /// A trail can then tell a caller's matcher from a shipped pattern.
     pub name: String,

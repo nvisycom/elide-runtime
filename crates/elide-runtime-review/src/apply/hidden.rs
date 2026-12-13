@@ -1,15 +1,13 @@
 //! Recording [`HiddenContentEdits`] in a review.
 //!
-//! A remove (and each item a remove-all reaches) confirms the item,
-//! which the hidden-content plan reads as a reviewer's removal. A
-//! keep suppresses everything within the item, the item and whatever
-//! lies inside it, which elide's redaction pass skips. A span added
-//! inside the item later is not covered by the keep: it is redacted
-//! like any finding.
+//! A remove (and each item a remove-all reaches) confirms the item, which the
+//! hidden-content plan reads as a reviewer's removal. A keep suppresses
+//! everything within the item, the item and whatever lies inside it, which
+//! elide's redaction pass skips. A span added inside the item later is not
+//! covered by the keep: it is redacted like any finding.
 //!
-//! Confirm and suppress are opposite verdicts on the item's own
-//! trail, so when reviews disagree over time, the latest decision
-//! about an item wins.
+//! Confirm and suppress are opposite verdicts on the item's own trail, so when
+//! reviews disagree over time, the latest decision about an item wins.
 
 use std::collections::HashMap;
 
@@ -27,8 +25,8 @@ use crate::{EditError, HiddenContentEdits};
 
 /// Add every decision in `edits` to `review`.
 ///
-/// Decisions are gathered by id first, so the review records them
-/// in item order rather than in the order they were sent.
+/// Decisions are gathered by id first, so the review records them in item order
+/// rather than in the order they were sent.
 pub(super) fn record(
     edits: &HiddenContentEdits,
     report: &Report,

@@ -1,12 +1,11 @@
-//! No credential reaches a debug rendering or a serialized
-//! deployment by accident.
+//! No credential reaches a debug rendering or a serialized deployment by
+//! accident.
 //!
-//! A deployment is formatted whole in panics, `tracing` lines and
-//! debug logs, so a derived `Debug` on a backend carrying an API
-//! key puts that key in all of them. Each such backend has a
-//! hand-written `Debug` instead; these assert it stays that way,
-//! because adding a variant is exactly when the hand-written impl
-//! gets forgotten.
+//! A deployment is formatted whole in panics, `tracing` lines and debug logs,
+//! so a derived `Debug` on a backend carrying an API key puts that key in all
+//! of them. Each such backend has a hand-written `Debug` instead; these assert
+//! it stays that way, because adding a variant is exactly when the hand-written
+//! impl gets forgotten.
 
 /// A value no redaction could produce by coincidence.
 const SECRET: &str = "sk-super-secret-value-9c3f";
@@ -40,9 +39,8 @@ fn the_pioneer_api_key_never_escapes() {
     );
 }
 
-/// An empty deployment serializes with no key-shaped field at all,
-/// so a host that persists one cannot leak a credential it never
-/// configured.
+/// An empty deployment serializes with no key-shaped field at all, so a host
+/// that persists one cannot leak a credential it never configured.
 #[test]
 fn an_unconfigured_deployment_serializes_no_credential_fields() {
     let json = serde_json::to_string(&elide_runtime_deployment::Deployment::default())
@@ -56,15 +54,14 @@ fn an_unconfigured_deployment_serializes_no_credential_fields() {
     }
 }
 
-/// Pioneer's key is skipped on serialize, and re-reading the
-/// result **fails** rather than defaulting to an empty key.
+/// Pioneer's key is skipped on serialize, and re-reading the result **fails**
+/// rather than defaulting to an empty key.
 ///
-/// The loudness is the point. `skip_serializing` without
-/// `#[serde(default)]` makes a round-tripped config unloadable,
-/// which is the intended trade: a secret is supplied, not
-/// round-tripped. Adding `default` here would turn that loud
-/// failure into an empty credential sent to the backend as a
-/// credential — the silent-data-loss class this codebase refuses.
+/// The loudness is the point. `skip_serializing` without `#[serde(default)]`
+/// makes a round-tripped config unloadable, which is the intended trade: a
+/// secret is supplied, not round-tripped. Adding `default` here would turn that
+/// loud failure into an empty credential sent to the backend as a credential —
+/// the silent-data-loss class this codebase refuses.
 #[cfg(feature = "pioneer")]
 #[test]
 fn a_serialized_pioneer_config_cannot_be_reloaded_silently() {
@@ -94,10 +91,10 @@ fn a_serialized_pioneer_config_cannot_be_reloaded_silently() {
 
 /// A variable fills the string it sits in and nothing more.
 ///
-/// The document is parsed before anything is expanded, so a value
-/// holding a quote, a newline and a table header is data: it cannot
-/// close its string and add a component of its own choosing, which a
-/// textual expansion would let any variable do.
+/// The document is parsed before anything is expanded, so a value holding a
+/// quote, a newline and a table header is data: it cannot close its string and
+/// add a component of its own choosing, which a textual expansion would let any
+/// variable do.
 #[test]
 fn a_variable_cannot_inject_configuration() {
     let injected = "x\"\n[[recognizers.ner]]\nname = \"injected\"\nkind = \"bento\"\n\
@@ -122,14 +119,14 @@ fn a_variable_cannot_inject_configuration() {
 
 /// An error about an expanded value never quotes it.
 ///
-/// `toml`'s message quotes the value at fault, `invalid type: string
-/// "sk-…", expected f32`, so a secret expanded into a field of the
-/// wrong type would appear verbatim in a startup failure, which lands
-/// in whatever collects logs. A document that expands nothing keeps
-/// the full message, since every byte it can quote is the operator's.
+/// `toml`'s message quotes the value at fault,
+/// `invalid type: string "sk-…", expected f32`, so a secret expanded into a
+/// field of the wrong type would appear verbatim in a startup failure, which
+/// lands in whatever collects logs. A document that expands nothing keeps the
+/// full message, since every byte it can quote is the operator's.
 ///
-/// Uses Pioneer's `threshold`, the one numeric backend field, so
-/// the test needs that feature to have a type to mismatch.
+/// Uses Pioneer's `threshold`, the one numeric backend field, so the test needs
+/// that feature to have a type to mismatch.
 #[cfg(feature = "pioneer")]
 #[test]
 fn a_type_error_withholds_an_expanded_value() {
@@ -160,8 +157,8 @@ fn a_type_error_withholds_an_expanded_value() {
     );
 }
 
-/// A refusal from the deployment's own checks never quotes an
-/// expanded value either, though it names the component at fault.
+/// A refusal from the deployment's own checks never quotes an expanded value
+/// either, though it names the component at fault.
 #[test]
 fn a_validation_error_withholds_an_expanded_name() {
     let expanding = "[[recognizers.llm]]\nname = \"${K}\"\nkind = \"openai\"\n\
@@ -186,8 +183,8 @@ fn a_validation_error_withholds_an_expanded_name() {
     assert!(err.to_string().contains("`local`"), "{err}");
 }
 
-/// An error outside any expanded value keeps its detail and says
-/// where it is, though the document expands a secret elsewhere.
+/// An error outside any expanded value keeps its detail and says where it is,
+/// though the document expands a secret elsewhere.
 #[test]
 fn an_error_elsewhere_keeps_its_detail_and_location() {
     let err = elide_runtime_deployment::Deployment::from_toml_resolved(

@@ -1,19 +1,17 @@
-//! Turning a [`Document`]'s bytes into content the engine can
-//! address, under whatever codec settings the request asked for.
+//! Turning a [`Document`]'s bytes into content the engine can address, under
+//! whatever codec settings the request asked for.
 //!
-//! Two paths, and which one runs is the whole point of this
-//! module. A request that configures nothing decodes through the
-//! registry the [`Provider`] built once at construction. A request
-//! that overrides a format's default gets a registry assembled for
-//! it, with each configured format replaced and every other codec
-//! taken from the built-in set. The hidden-content policy goes to
+//! Two paths, and which one runs is the whole point of this module. A request
+//! that configures nothing decodes through the registry the [`Provider`] built
+//! once at construction. A request that overrides a format's default gets a
+//! registry assembled for it, with each configured format replaced and every
+//! other codec taken from the built-in set. The hidden-content policy goes to
 //! the decode itself on both paths.
 //!
-//! The assembly is deliberately not a method on [`Engine`]: it
-//! reads [`CodecParams`] and produces a [`FormatRegistry`], and
-//! touches no engine state on the way. Keeping it free-standing is
-//! what makes that testable and what keeps the per-codec `cfg`s
-//! from spreading into the verbs.
+//! The assembly is deliberately not a method on [`Engine`]: it reads
+//! [`CodecParams`] and produces a [`FormatRegistry`], and touches no engine
+//! state on the way. Keeping it free-standing is what makes that testable and
+//! what keeps the per-codec `cfg`s from spreading into the verbs.
 //!
 //! [`Document`]: crate::file::Document
 //! [`Engine`]: super::Engine
@@ -30,9 +28,9 @@ use crate::file::Document;
 impl Engine {
     /// Turn a document's bytes into content the engine can address.
     ///
-    /// Resolves the format from the document's extension, then
-    /// decodes under `codec` — sharing the prebuilt registry when
-    /// every format is at its default, rebuilding one when not.
+    /// Resolves the format from the document's extension, then decodes under
+    /// `codec` — sharing the prebuilt registry when every format is at its
+    /// default, rebuilding one when not.
     pub(super) async fn decode(
         &self,
         document: &Document,
@@ -79,11 +77,10 @@ impl Engine {
 
 /// Slow-path decode for a request overriding a format's default.
 ///
-/// Rebuilds a [`FormatRegistry`] with each configured format
-/// replaced; every other codec comes from the built-in set. One
-/// registry build per non-default request: trivial next to the
-/// work it configures (`Always { dpi }` pages a whole document
-/// at the chosen DPI), but not free, so the default path skips
+/// Rebuilds a [`FormatRegistry`] with each configured format replaced; every
+/// other codec comes from the built-in set. One registry build per non-default
+/// request: trivial next to the work it configures (`Always { dpi }` pages a
+/// whole document at the chosen DPI), but not free, so the default path skips
 /// it entirely.
 async fn decode_configured(
     bytes: Bytes,

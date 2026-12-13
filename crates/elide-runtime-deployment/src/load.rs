@@ -1,18 +1,15 @@
-//! Reading a configuration document: parsing the TOML, expanding
-//! `${VAR}` references inside its string values, and deserializing
-//! the result.
+//! Reading a configuration document: parsing the TOML, expanding `${VAR}`
+//! references inside its string values, and deserializing the result.
 //!
-//! The order is what keeps a variable's value data. The document is
-//! parsed first, as the operator wrote it, and only then are string
-//! values expanded, one at a time. A value can therefore never become
-//! TOML syntax: a variable holding a quote or a newline cannot close
-//! its string, add a table, or override another key, and a `${VAR}`
-//! in a comment is just a comment.
+//! The order is what keeps a variable's value data. The document is parsed
+//! first, as the operator wrote it, and only then are string values expanded,
+//! one at a time. A value can therefore never become TOML syntax: a variable
+//! holding a quote or a newline cannot close its string, add a table, or
+//! override another key, and a `${VAR}` in a comment is just a comment.
 //!
-//! The cost is that a variable fills a string and nothing else: a
-//! number, a boolean, or a table cannot come from the environment.
-//! That is the shape of what this is for, which is keeping secrets
-//! out of the file.
+//! The cost is that a variable fills a string and nothing else: a number, a
+//! boolean, or a table cannot come from the environment. That is the shape of
+//! what this is for, which is keeping secrets out of the file.
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -22,28 +19,26 @@ use serde::de::DeserializeOwned;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue, Deserializer};
 
-/// Read a `W` from the TOML `source`, expanding `${VAR}` in its
-/// string values through `lookup`, and turn it into a `T` with
-/// `build`.
+/// Read a `W` from the TOML `source`, expanding `${VAR}` in its string values
+/// through `lookup`, and turn it into a `T` with `build`.
 ///
-/// `build` is where the value's own checks run. Its errors pass
-/// through the same guard as the parser's, since a message naming a
-/// component can quote a name expanded from a variable.
+/// `build` is where the value's own checks run. Its errors pass through the
+/// same guard as the parser's, since a message naming a component can quote a
+/// name expanded from a variable.
 ///
-/// A missing variable is an error, never an empty string. A
-/// credential that silently became `""` would be sent to the backend
-/// as a credential, and the failure would surface as an
-/// authentication error far from its cause.
+/// A missing variable is an error, never an empty string. A credential that
+/// silently became `""` would be sent to the backend as a credential, and the
+/// failure would surface as an authentication error far from its cause.
 ///
 /// # Errors
 ///
-/// Returns [`Configuration`](elide::ErrorKind::Configuration) if
-/// `source` is not well-formed TOML, a string value references a
-/// variable `lookup` cannot resolve or writes a malformed reference,
-/// or the expanded document does not deserialize as a `W`. Each
-/// names the line and column in `source` it arose at. Returns what
-/// `build` returns otherwise, withheld if it would quote an expanded
-/// value.
+/// Returns [`Configuration`] if `source` is not well-formed TOML, a string
+/// value references a variable `lookup` cannot resolve or writes a malformed
+/// reference, or the expanded document does not deserialize as a `W`. Each
+/// names the line and column in `source` it arose at. Returns what `build`
+/// returns otherwise, withheld if it would quote an expanded value.
+///
+/// [`Configuration`]: elide::ErrorKind::Configuration
 pub(crate) fn from_toml<W: DeserializeOwned, T>(
     source: &str,
     mut lookup: impl FnMut(&str) -> Option<String>,
@@ -74,21 +69,21 @@ pub(crate) fn from_toml<W: DeserializeOwned, T>(
     })
 }
 
-/// What expansion substituted, so an error can tell whether it might
-/// quote any of it.
+/// What expansion substituted, so an error can tell whether it might quote any
+/// of it.
 #[derive(Default)]
 struct Expanded {
     /// The span of every expanded string, and of every table and array
-    /// containing one: an error raised against a container can quote
-    /// any value inside it, while its span may cover only a header.
+    /// containing one: an error raised against a container can quote any value
+    /// inside it, while its span may cover only a header.
     spans: Vec<Range<usize>>,
     /// Every value a variable resolved to.
     values: Vec<String>,
 }
 
 impl Expanded {
-    /// Whether `message` quotes an expanded value, as written or
-    /// escaped the way `Debug` writes it.
+    /// Whether `message` quotes an expanded value, as written or escaped the
+    /// way `Debug` writes it.
     ///
     /// An empty value is skipped: every message contains it.
     fn quoted_in(&self, message: &str) -> bool {
@@ -118,8 +113,8 @@ impl Expanded {
     }
 }
 
-/// Expand every string in `value`, recording the span of each one
-/// that changed in `expanded`.
+/// Expand every string in `value`, recording the span of each one that changed
+/// in `expanded`.
 ///
 /// Returns whether anything in `value` was expanded.
 fn expand(
@@ -171,19 +166,18 @@ fn expand(
     Ok(changed)
 }
 
-/// Expand `${VAR}` references in one string value, resolving each
-/// through `lookup`. Borrowed back unchanged when it references
-/// nothing.
+/// Expand `${VAR}` references in one string value, resolving each through
+/// `lookup`. Borrowed back unchanged when it references nothing.
 ///
-/// Not recursive: a value containing `${...}` is left alone, so a
-/// credential that happens to look like a reference cannot cause a
-/// second lookup. `$${VAR}` is an escaped literal `${VAR}`, for the
-/// rare value that needs the text itself.
+/// Not recursive: a value containing `${...}` is left alone, so a credential
+/// that happens to look like a reference cannot cause a second lookup.
+/// `$${VAR}` is an escaped literal `${VAR}`, for the rare value that needs the
+/// text itself.
 ///
 /// # Errors
 ///
-/// Returns why the value cannot expand: a reference `lookup` cannot
-/// resolve, or an unterminated or empty `${`.
+/// Returns why the value cannot expand: a reference `lookup` cannot resolve, or
+/// an unterminated or empty `${`.
 fn interpolate<'s>(
     source: &'s str,
     lookup: &mut impl FnMut(&str) -> Option<String>,
@@ -244,19 +238,17 @@ fn unterminated(at: &str) -> String {
     format!("unterminated interpolation starting at `{shown}`: expected a closing `}}`")
 }
 
-/// A TOML error as a configuration error that carries no expanded
-/// text.
+/// A TOML error as a configuration error that carries no expanded text.
 ///
-/// The message may quote the value at fault, `invalid type: string
-/// "sk-…", expected f32`, so it is withheld whenever it might reach
-/// something expanded (see [`Expanded::reaches`]). Otherwise every
+/// The message may quote the value at fault,
+/// `invalid type: string "sk-…", expected f32`, so it is withheld whenever it
+/// might reach something expanded (see [`Expanded::reaches`]). Otherwise every
 /// byte it can quote is the operator's own.
 ///
-/// The location points into `source`, the file as written, and is
-/// left out for an error without a span. Serde drops the spans of a
-/// flattened struct's fields, so every error inside a component's
-/// backend arrives that way, and gets no location rather than a
-/// wrong one.
+/// The location points into `source`, the file as written, and is left out for
+/// an error without a span. Serde drops the spans of a flattened struct's
+/// fields, so every error inside a component's backend arrives that way, and
+/// gets no location rather than a wrong one.
 fn toml_error(err: &toml::de::Error, source: &str, expanded: &Expanded) -> Error {
     let what = if expanded.reaches(err) {
         "a value does not fit the schema (details withheld: the document expands a variable \

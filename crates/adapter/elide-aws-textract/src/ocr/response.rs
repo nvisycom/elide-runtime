@@ -1,13 +1,13 @@
 //! Translation from a Textract response into elide's image vocabulary.
 //!
-//! Textract reports geometry as **ratios of the page**, and carries no
-//! page dimensions anywhere — `DocumentMetadata` holds only a page count.
-//! The caller supplies them on [`OcrRequest::dimensions`], which is what
+//! Textract reports geometry as **ratios of the page**, and carries no page
+//! dimensions anywhere — `DocumentMetadata` holds only a page count. The caller
+//! supplies them on [`OcrRequest::dimensions`], which is what
 //! [`UnitBoundingBoxExt::denormalize`] converts against.
 //!
-//! Confidence arrives on a **0–100** scale, so it is divided before
-//! reaching [`Confidence::clamped`], which clamps rather than rescales —
-//! passing it through raw would saturate every value to 1.0.
+//! Confidence arrives on a **0–100** scale, so it is divided before reaching
+//! [`Confidence::clamped`], which clamps rather than rescales — passing it
+//! through raw would saturate every value to 1.0.
 //!
 //! [`OcrRequest::dimensions`]: elide_image::ocr::OcrRequest::dimensions
 
@@ -28,10 +28,10 @@ const CONFIDENCE_SCALE: f32 = 100.0;
 
 /// The transcript of a detected document.
 ///
-/// Emits one region per `WORD` block — Textract's finest granularity, and
-/// where a redaction pipeline wants its spans. `LINE` and `PAGE` blocks
-/// are the same text at coarser groupings, so keeping them would emit
-/// every span two or three times over.
+/// Emits one region per `WORD` block — Textract's finest granularity, and where
+/// a redaction pipeline wants its spans. `LINE` and `PAGE` blocks are the same
+/// text at coarser groupings, so keeping them would emit every span two or
+/// three times over.
 pub(super) fn decode(blocks: &[Block], dimensions: Dimensions<u32>) -> OcrResponse {
     let regions = blocks
         .iter()
@@ -41,8 +41,8 @@ pub(super) fn decode(blocks: &[Block], dimensions: Dimensions<u32>) -> OcrRespon
     OcrResponse::new(ModelId::new(MODEL), regions)
 }
 
-/// One region from a word block, or `None` when it has no usable geometry
-/// or text.
+/// One region from a word block, or `None` when it has no usable geometry or
+/// text.
 fn region(block: &Block, dimensions: Dimensions<u32>) -> Option<LayoutRegion> {
     let text = block.text.as_deref()?.trim();
     if text.is_empty() {
@@ -74,8 +74,8 @@ fn region(block: &Block, dimensions: Dimensions<u32>) -> Option<LayoutRegion> {
     Some(layout)
 }
 
-/// A unit box from Textract's origin-plus-size ratios, or `None` when they
-/// are not a sane unit-square region.
+/// A unit box from Textract's origin-plus-size ratios, or `None` when they are
+/// not a sane unit-square region.
 fn unit_box(left: f32, top: f32, width: f32, height: f32) -> Option<UnitBoundingBox> {
     let values = [left, top, width, height];
     if values.iter().any(|v| !v.is_finite() || *v < 0.0) {
@@ -160,8 +160,8 @@ mod tests {
         );
     }
 
-    /// The 0–100 scale must be divided: `Confidence::clamped` clamps, so a
-    /// raw 95.0 would saturate to 1.0 and every word would look certain.
+    /// The 0–100 scale must be divided: `Confidence::clamped` clamps, so a raw
+    /// 95.0 would saturate to 1.0 and every word would look certain.
     #[test]
     fn rescales_confidence_from_the_aws_scale() {
         let response = decode(&[word("hello", 42.0, (0.0, 0.0, 0.5, 0.5))], dims());
@@ -170,9 +170,9 @@ mod tests {
         assert!((f32::from(confidence) - 0.42).abs() < 1e-6);
     }
 
-    /// Only `WORD` blocks are emitted. Textract repeats the same text as
-    /// `LINE` and `PAGE` groupings, so keeping them would emit every span
-    /// two or three times over.
+    /// Only `WORD` blocks are emitted. Textract repeats the same text as `LINE`
+    /// and `PAGE` groupings, so keeping them would emit every span two or three
+    /// times over.
     #[test]
     fn keeps_only_word_blocks() {
         let mut line = word("hello world", 90.0, (0.0, 0.0, 0.9, 0.2));
@@ -183,9 +183,8 @@ mod tests {
         assert_eq!(response.regions[0].text, "hello");
     }
 
-    /// A box outside the unit square means the provider and the caller
-    /// disagree about the image; a denormalized guess would redact the
-    /// wrong pixels.
+    /// A box outside the unit square means the provider and the caller disagree
+    /// about the image; a denormalized guess would redact the wrong pixels.
     #[test]
     fn drops_boxes_outside_the_unit_square() {
         assert!(unit_box(0.9, 0.0, 0.5, 0.2).is_none());

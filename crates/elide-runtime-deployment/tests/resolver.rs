@@ -1,10 +1,10 @@
-//! Resolving a lineup: what a deployment's [`Availability`] permits,
-//! what a request's [`ComponentSelection`] narrows to, and which
-//! combinations are refused rather than quietly narrowed.
+//! Resolving a lineup: what a deployment's [`Availability`] permits, what a
+//! request's [`ComponentSelection`] narrows to, and which combinations are
+//! refused rather than quietly narrowed.
 //!
-//! These drive [`Resolver`] the way a request does: keys checked
-//! against every lineup first, recognizers resolved and refused if
-//! none remain, and each enricher lineup settled to at most one.
+//! These drive [`Resolver`] the way a request does: keys checked against every
+//! lineup first, recognizers resolved and refused if none remain, and each
+//! enricher lineup settled to at most one.
 
 use elide::ErrorKind;
 use elide_runtime_deployment::component::{
@@ -28,8 +28,8 @@ fn ner(name: &str, tags: &[&str]) -> Component<NerBackend> {
     Component::new(name, NerBackend::bento("http://ner", "model")).with_tags(tags.iter().copied())
 }
 
-/// Resolve `selection` against `lineup()` under `availability`, as a
-/// request does, returning the NER names that would run.
+/// Resolve `selection` against `lineup()` under `availability`, as a request
+/// does, returning the NER names that would run.
 fn resolved(
     availability: Availability,
     selection: &ComponentSelection,
@@ -56,9 +56,8 @@ fn unrestricted_and_unselected_runs_everything() {
     assert_eq!(names, ["general-pii", "medical-ner", "finance-ner"]);
 }
 
-/// A selection naming nothing must mean *everything*, not nothing.
-/// The opposite would let an omitted field silently disable
-/// detection.
+/// A selection naming nothing must mean *everything*, not nothing. The opposite
+/// would let an omitted field silently disable detection.
 #[test]
 fn an_empty_selection_means_every_available_component() {
     let names = resolved(
@@ -69,8 +68,8 @@ fn an_empty_selection_means_every_available_component() {
     assert_eq!(names, ["general-pii"]);
 }
 
-/// Availability and selection match a tag as readily as a name, so
-/// a family is named once rather than enumerated.
+/// Availability and selection match a tag as readily as a name, so a family is
+/// named once rather than enumerated.
 #[test]
 fn a_tag_selects_every_component_carrying_it() {
     let names = resolved(
@@ -81,8 +80,8 @@ fn a_tag_selects_every_component_carrying_it() {
     assert_eq!(names, ["medical-ner", "finance-ner"]);
 }
 
-/// `skip` applies after `only`, so a caller runs everything but one
-/// component without listing the rest.
+/// `skip` applies after `only`, so a caller runs everything but one component
+/// without listing the rest.
 #[test]
 fn skip_narrows_what_only_selected() {
     let names = resolved(
@@ -93,8 +92,8 @@ fn skip_narrows_what_only_selected() {
     assert_eq!(names, ["general-pii", "medical-ner"]);
 }
 
-/// `Except` leaves a later-added component available, which is why
-/// it exists beside `Only`.
+/// `Except` leaves a later-added component available, which is why it exists
+/// beside `Only`.
 #[test]
 fn except_withholds_only_what_it_names() {
     let names = resolved(
@@ -105,10 +104,9 @@ fn except_withholds_only_what_it_names() {
     assert_eq!(names, ["general-pii", "finance-ner"]);
 }
 
-/// The load-bearing refusal: asking for a component the caller may
-/// not use is an error, not a smaller lineup. A caller that
-/// silently got weaker detection could not tell that result from a
-/// clean document.
+/// The load-bearing refusal: asking for a component the caller may not use is
+/// an error, not a smaller lineup. A caller that silently got weaker detection
+/// could not tell that result from a clean document.
 #[test]
 fn selecting_an_unavailable_component_is_refused() {
     let (kind, message) = resolved(
@@ -124,9 +122,8 @@ fn selecting_an_unavailable_component_is_refused() {
     );
 }
 
-/// A key matching nothing registered is a typo. Without this it
-/// would silently mean "no filtering", which is the dangerous
-/// reading.
+/// A key matching nothing registered is a typo. Without this it would silently
+/// mean "no filtering", which is the dangerous reading.
 #[test]
 fn selecting_an_unknown_component_is_refused() {
     let (kind, message) = resolved(
@@ -142,8 +139,7 @@ fn selecting_an_unknown_component_is_refused() {
     );
 }
 
-/// Narrowing everything away is a mistake, not a request for an
-/// empty report.
+/// Narrowing everything away is a mistake, not a request for an empty report.
 #[test]
 fn selecting_every_component_away_is_refused() {
     let (kind, _) = resolved(
@@ -155,8 +151,8 @@ fn selecting_every_component_away_is_refused() {
     assert_eq!(kind, ErrorKind::Configuration);
 }
 
-/// A deployment offering several OCR engines is legitimate; the cap
-/// is on what a request resolves to, not on what is configured.
+/// A deployment offering several OCR engines is legitimate; the cap is on what
+/// a request resolves to, not on what is configured.
 mod enrichers {
     use super::*;
 
@@ -196,9 +192,9 @@ mod enrichers {
         assert_eq!(picked.as_deref(), Some("accurate-ocr"));
     }
 
-    /// Leaving several resolved is ambiguous: elide attaches at most
-    /// one per analyzer, so the request must narrow rather than have
-    /// one picked for it, and the error names the candidates.
+    /// Leaving several resolved is ambiguous: elide attaches at most one per
+    /// analyzer, so the request must narrow rather than have one picked for it,
+    /// and the error names the candidates.
     #[test]
     fn several_resolved_enrichers_are_refused() {
         let err = picked(
@@ -214,8 +210,8 @@ mod enrichers {
         );
     }
 
-    /// An availability that leaves exactly one engine reachable
-    /// needs no selection at all.
+    /// An availability that leaves exactly one engine reachable needs no
+    /// selection at all.
     #[test]
     fn availability_alone_can_settle_the_choice() {
         let picked = picked(
@@ -226,10 +222,9 @@ mod enrichers {
         assert_eq!(picked.as_deref(), Some("fast-ocr"));
     }
 
-    /// Skipping every enricher turns it off for this document, which
-    /// is legitimate: unlike narrowing every recognizer away, an
-    /// absent enricher means the modality is not enriched, not that
-    /// nothing can be detected.
+    /// Skipping every enricher turns it off for this document, which is
+    /// legitimate: unlike narrowing every recognizer away, an absent enricher
+    /// means the modality is not enriched, not that nothing can be detected.
     #[test]
     fn skipping_every_enricher_is_allowed() {
         let picked = picked(

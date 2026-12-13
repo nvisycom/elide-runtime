@@ -1,12 +1,11 @@
 //! Backends whose client must be built before a request arrives.
 //!
-//! Google Document AI's client builder is `async`, and the
-//! per-request orchestrator compile is not, so its client is built
-//! once by `Provider::try_new`. What matters is that a provider
-//! built the synchronous way *refuses* such a deployment rather
-//! than quietly running without the enricher: a document that
-//! silently got no OCR reads exactly like one whose images hold no
-//! text.
+//! Google Document AI's client builder is `async`, and the per-request
+//! orchestrator compile is not, so its client is built once by
+//! `Provider::try_new`. What matters is that a provider built the synchronous
+//! way *refuses* such a deployment rather than quietly running without the
+//! enricher: a document that silently got no OCR reads exactly like one whose
+//! images hold no text.
 
 #![cfg(feature = "google-document-ai")]
 
@@ -19,8 +18,8 @@ use elide_runtime_provider::deployment::component::{
 };
 use elide_runtime_provider::{DocumentContext, Pass, Provider};
 
-/// A policy naming one label, so compilation reaches the enricher
-/// wiring rather than stopping at "nothing to detect".
+/// A policy naming one label, so compilation reaches the enricher wiring rather
+/// than stopping at "nothing to detect".
 fn a_policy() -> Policy {
     Policy::new(uuid::Uuid::now_v7(), "detect-email").with_scopes(vec![LabelScope::new(
         "contact",
@@ -47,9 +46,9 @@ fn deployment() -> Deployment {
     .expect("one component is a valid lineup")
 }
 
-/// Built synchronously, the deployment compiles no analyzer: the
-/// client was never awaited, and running without the enricher the
-/// deployment asked for would be a silent downgrade.
+/// Built synchronously, the deployment compiles no analyzer: the client was
+/// never awaited, and running without the enricher the deployment asked for
+/// would be a silent downgrade.
 #[test]
 fn the_sync_constructor_refuses_rather_than_skipping() {
     let provider = Provider::new(deployment());

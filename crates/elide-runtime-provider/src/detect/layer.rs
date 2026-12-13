@@ -1,15 +1,12 @@
 //! Deduplication pipeline: fuse → reconcile → threshold.
 //!
-//! Runs after recognition, on every modality. Assembles in
-//! canonical order:
+//! Runs after recognition, on every modality. Assembles in canonical order:
 //!
-//! 1. **Fuse**: merge overlapping findings that share a label into
-//!    one entity spanning their union, at the highest confidence.
-//! 2. **Reconcile cross-label**: pick a winner when overlapping
-//!    entities carry different labels, using the
-//!    highest-confidence tiebreaker.
-//! 3. **Threshold**: drop entities below
-//!    [`ConfidenceThreshold::BASELINE`].
+//! 1. **Fuse**: merge overlapping findings that share a label into one entity
+//!    spanning their union, at the highest confidence.
+//! 2. **Reconcile cross-label**: pick a winner when overlapping entities carry
+//!    different labels, using the highest-confidence tiebreaker.
+//! 3. **Threshold**: drop entities below [`ConfidenceThreshold::BASELINE`].
 //!
 //! No calibration layer: no per-recognizer reweighting today.
 //!

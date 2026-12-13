@@ -1,10 +1,10 @@
-//! Redaction: [`Engine::anonymize`], the second half of the pass,
-//! and the [`AnonymizeRequest`] it runs under.
+//! Redaction: [`Engine::anonymize`], the second half of the pass, and the
+//! [`AnonymizeRequest`] it runs under.
 //!
-//! Where analyze reports, this applies. Most of what the function
-//! does before it reaches the orchestrator is refusal: each check is
-//! a way an audit can fail to describe the document in hand, and
-//! each would otherwise return the wrong bytes with a clean `Ok`.
+//! Where analyze reports, this applies. Most of what the function does before
+//! it reaches the orchestrator is refusal: each check is a way an audit can
+//! fail to describe the document in hand, and each would otherwise return the
+//! wrong bytes with a clean `Ok`.
 
 use bytes::Bytes;
 use elide::codec::Document as CodecDocument;
@@ -22,66 +22,65 @@ use crate::file::{Document, Sha256};
 
 /// What [`Engine::anonymize`] produced: the redacted document and its record.
 ///
-/// The record is what was redacted, with the certificate to hand
-/// over beside the document.
+/// The record is what was redacted, with the certificate to hand over beside
+/// the document.
 pub struct Anonymized {
     /// The document, redacted and re-encoded in its own format.
     pub document: Document,
     /// What was redacted, by which operator under which rule.
     ///
-    /// This is elide's applied report, each entity's trail ending in
-    /// its redaction. It is read-only, so it is never reviewed or
-    /// applied again; keep its [digest](AppliedReport::digest), and
-    /// read a stored one back with
-    /// [`Schema::read`](elide::schema::Schema::read).
+    /// This is elide's applied report, each entity's trail ending in its
+    /// redaction. It is read-only, so it is never reviewed or applied again;
+    /// keep its [digest], and read a stored one back with [`Schema::read`].
+    ///
+    /// [digest]: AppliedReport::digest
+    /// [`Schema::read`]: elide::schema::Schema::read
     pub report: AppliedReport,
     /// The certificate to hand over with it: what was withheld, and why.
     ///
-    /// It also names the files read and written and the policies it
-    /// ran under. It holds none of what it withheld but what a
-    /// reviewer's reason quotes.
+    /// It also names the files read and written and the policies it ran under.
+    /// It holds none of what it withheld but what a reviewer's reason quotes.
     pub certificate: DocumentCertificate,
 }
 
 /// What a caller asks of one [`Engine::anonymize`]: policies, a key, an actor.
 ///
-/// The policies are the ones to apply, the key serves the keyed
-/// operators, and the actor is who is asking.
+/// The policies are the ones to apply, the key serves the keyed operators, and
+/// the actor is who is asking.
 ///
-/// The redaction counterpart to the [`RequestContext`] analyze
-/// takes. Each field is the caller's per call, not the audit's:
-/// policies stay live between the two passes, a key is never
-/// recorded, and the actor is whoever runs this pass.
+/// The redaction counterpart to the [`RequestContext`] analyze takes. Each
+/// field is the caller's per call, not the audit's: policies stay live between
+/// the two passes, a key is never recorded, and the actor is whoever runs this
+/// pass.
 ///
 /// [`RequestContext`]: elide_runtime_provider::RequestContext
 #[derive(Debug, Clone, Copy)]
 pub struct AnonymizeRequest<'a> {
     /// The policies to apply, in precedence order.
     ///
-    /// The label catalog is re-derived from them on every call, so
-    /// a policy edited since analyze takes effect here. Pass the
-    /// set analyze ran under unless the change is intended.
+    /// The label catalog is re-derived from them on every call, so a policy
+    /// edited since analyze takes effect here. Pass the set analyze ran under
+    /// unless the change is intended.
     pub policies: &'a [Policy],
     /// The key [`HmacHash`] and [`Encrypt`] resolve against.
     ///
-    /// It belongs to the caller asking for redaction rather than
-    /// the process serving them, so it arrives per call and is
-    /// never recorded. `None` is right when no policy names a keyed
-    /// operator; a policy that names one without a key fails the
-    /// call.
+    /// It belongs to the caller asking for redaction rather than the process
+    /// serving them, so it arrives per call and is never recorded. `None` is
+    /// right when no policy names a keyed operator; a policy that names one
+    /// without a key fails the call.
     ///
     /// [`Encrypt`]: elide_runtime_governance::redaction::TextRedaction::Encrypt
     /// [`HmacHash`]: elide_runtime_governance::redaction::TextRedaction::HmacHash
     pub key: Option<&'a KeyConfig>,
-    /// Who runs this redaction, as the certificate names them: an
-    /// account, an email, a service.
+    /// Who runs this redaction, as the certificate names them: an account, an
+    /// email, a service.
     ///
-    /// Recorded as the certificate's
-    /// [`redacted_by`](DocumentCertificate::redacted_by), the way a
-    /// reviewer is recorded on each decision they make. It must not
-    /// be blank: a certificate that names no one cannot say who
-    /// answers for the redaction. A service running unattended
-    /// names itself.
+    /// Recorded as the certificate's [`redacted_by`], the way a reviewer is
+    /// recorded on each decision they make. It must not be blank: a certificate
+    /// that names no one cannot say who answers for the redaction. A service
+    /// running unattended names itself.
+    ///
+    /// [`redacted_by`]: DocumentCertificate::redacted_by
     pub by: &'a str,
 }
 
@@ -107,56 +106,56 @@ impl<'a> AnonymizeRequest<'a> {
 impl Engine {
     /// Redact `document` under the request's policies and the audit's review.
     ///
-    /// It applies the request's policies and the audit's reviewer
-    /// decisions, and returns the document redacted with the record of
-    /// what was redacted and the certificate to hand over with it.
+    /// It applies the request's policies and the audit's reviewer decisions,
+    /// and returns the document redacted with the record of what was redacted
+    /// and the certificate to hand over with it.
     ///
-    /// `audit` is consumed: applying it is final, and what comes
-    /// back is elide's read-only [`AppliedReport`], each entity's
-    /// trail ending in the redaction that ran on it. To anonymize
-    /// again, read the stored audit back.
+    /// `audit` is consumed: applying it is final, and what comes back is
+    /// elide's read-only [`AppliedReport`], each entity's trail ending in the
+    /// redaction that ran on it. To anonymize again, read the stored audit
+    /// back.
     ///
-    /// `document` must be the file analyzed, byte for byte and read
-    /// as the same format: the report's entities sit at offsets into
-    /// it, so it is checked against the audit's
-    /// [`source`](Audit::source) and the format its report was
-    /// walked as. The [`DocumentCertificate`] then names that file,
-    /// sealed, the one written, every policy applied by digest, and
-    /// who ran it.
+    /// `document` must be the file analyzed, byte for byte and read as the same
+    /// format: the report's entities sit at offsets into it, so it is checked
+    /// against the audit's [`source`] and the format its report was walked as.
+    /// The [`DocumentCertificate`] then names that file, sealed, the one
+    /// written, every policy applied by digest, and who ran it.
     ///
-    /// The request's policies are compiled afresh, so governance
-    /// stays live between the two passes; what must not drift (the
-    /// context, the vocabularies, the decode) is the audit's
-    /// [`Replay`](crate::Replay), as [`analyze`](Self::analyze) ran
+    /// The request's policies are compiled afresh, so governance stays live
+    /// between the two passes; what must not drift (the context, the
+    /// vocabularies, the decode) is the audit's [`Replay`], as [`analyze`] ran
     /// under it.
     ///
     /// # Composition
     ///
-    /// Rules attach in submission order, first match wins across
-    /// the whole set. Every predicate filters by its own policy's
-    /// declared labels, so a rule in policy A cannot fire on labels
-    /// only B declared. Policy fallbacks attach after every
-    /// policy's rules, so a coarse baseline does not shadow a
-    /// later, more specific one.
+    /// Rules attach in submission order, first match wins across the whole set.
+    /// Every predicate filters by its own policy's declared labels, so a rule
+    /// in policy A cannot fire on labels only B declared. Policy fallbacks
+    /// attach after every policy's rules, so a coarse baseline does not shadow
+    /// a later, more specific one.
     ///
     /// [`Pseudonymize`] draws from a per-policy vault: one policy
-    /// pseudonymising an entity twice gets one surrogate, two
-    /// policies get independent ones.
+    /// pseudonymising an entity twice gets one surrogate, two policies get
+    /// independent ones.
     ///
     /// # Errors
     ///
-    /// Returns [`Configuration`](ErrorKind::Configuration) for a
-    /// request naming no one in [`by`](AnonymizeRequest::by), a
-    /// policy that cannot compile or names a keyed operator with no
-    /// [`key`](AnonymizeRequest::key), an audit that was never
-    /// analyzed, or a document that is not the one analyzed (other
-    /// bytes, or the same read as another format);
-    /// [`MalformedInput`](ErrorKind::MalformedInput) for a document
-    /// the codec cannot decode; and
-    /// [`Redaction`](ErrorKind::Redaction) when the redacted document
-    /// cannot be encoded.
+    /// Returns [`Configuration`] for a request naming no one in [`by`], a
+    /// policy that cannot compile or names a keyed operator with no [`key`], an
+    /// audit that was never analyzed, or a document that is not the one
+    /// analyzed (other bytes, or the same read as another format);
+    /// [`MalformedInput`] for a document the codec cannot decode; and
+    /// [`Redaction`] when the redacted document cannot be encoded.
     ///
     /// [`Pseudonymize`]: elide_runtime_governance::redaction::TextRedaction::Pseudonymize
+    /// [`source`]: Audit::source
+    /// [`Replay`]: crate::Replay
+    /// [`analyze`]: Self::analyze
+    /// [`Configuration`]: ErrorKind::Configuration
+    /// [`by`]: AnonymizeRequest::by
+    /// [`key`]: AnonymizeRequest::key
+    /// [`MalformedInput`]: ErrorKind::MalformedInput
+    /// [`Redaction`]: ErrorKind::Redaction
     pub async fn anonymize(
         &self,
         document: Document,
@@ -230,10 +229,10 @@ impl Engine {
 
 /// Refuse a `document` other than the one `source` names.
 ///
-/// The report's entities sit at offsets into the bytes analyzed, and
-/// in any others land on different content. elide refuses a report on
-/// another document too, but only once decoded; this costs a hash,
-/// and names the file and both digests.
+/// The report's entities sit at offsets into the bytes analyzed, and in any
+/// others land on different content. elide refuses a report on another document
+/// too, but only once decoded; this costs a hash, and names the file and both
+/// digests.
 fn refuse_another_file(document: &Document, source: &Source) -> Result<()> {
     let sha256 = Sha256::of(&document.bytes);
     if sha256 == source.sha256 {
@@ -249,12 +248,11 @@ fn refuse_another_file(document: &Document, source: &Source) -> Result<()> {
     ))
 }
 
-/// Refuse a `document` decoded as another format than `report` was
-/// walked as.
+/// Refuse a `document` decoded as another format than `report` was walked as.
 ///
-/// The same bytes read as another format (a `.csv` renamed `.txt`,
-/// another extension override) decode to other content, and neither
-/// the bytes' digest nor elide's can tell.
+/// The same bytes read as another format (a `.csv` renamed `.txt`, another
+/// extension override) decode to other content, and neither the bytes' digest
+/// nor elide's can tell.
 fn refuse_another_format(
     document: &Document,
     decoded: &CodecDocument,
@@ -277,8 +275,8 @@ fn refuse_another_format(
 
 /// Re-encode the redacted document into its own format.
 ///
-/// The codec's error is mapped to a redaction-stage one, so a failure
-/// here is not mistaken for malformed input.
+/// The codec's error is mapped to a redaction-stage one, so a failure here is
+/// not mistaken for malformed input.
 fn encode_redacted(document: &CodecDocument) -> Result<Bytes> {
     let content = document.encode().map_err(|err| {
         Error::new(

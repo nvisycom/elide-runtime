@@ -1,22 +1,21 @@
-//! CSV export for an [`Audit`] and an [`Anonymized`]: what
-//! analysis found, and what anonymize redacted. Gated on the
-//! `audit-csv` cargo feature.
+//! CSV export for an [`Audit`] and an [`Anonymized`]: what analysis found, and
+//! what anonymize redacted. Gated on the `audit-csv` cargo feature.
 //!
-//! Three tables, one join key, via [`ExportCsv`]. Each writes to
-//! any `impl Write`; callers decide where the bytes land (a file,
-//! an HTTP body, an S3 upload):
+//! Three tables, one join key, via [`ExportCsv`]. Each writes to any
+//! `impl Write`; callers decide where the bytes land (a file, an HTTP body, an
+//! S3 upload):
 //!
-//! - [`Table::Entities`]: one row per detected entity. Scalar
-//!   essentials only.
-//! - [`Table::Provenance`]: one row per event on every entity's
-//!   provenance chain.
-//! - [`Table::Reviews`]: one row per reviewer override, with the
-//!   rationale the provenance table has no column for.
+//! - [`Table::Entities`]: one row per detected entity. Scalar essentials only.
+//! - [`Table::Provenance`]: one row per event on every entity's provenance
+//!   chain.
+//! - [`Table::Reviews`]: one row per reviewer override, with the rationale the
+//!   provenance table has no column for.
 //!
-//! All three join on `entity_id`. The design choice for CSV is
-//! honest scalar columns everywhere: no JSON blobs, no
-//! polymorphic locations. Callers that need location details or
-//! nested payloads use [`ExportJson`](crate::export::ExportJson).
+//! All three join on `entity_id`. The design choice for CSV is honest scalar
+//! columns everywhere: no JSON blobs, no polymorphic locations. Callers that
+//! need location details or nested payloads use [`ExportJson`].
+//!
+//! [`ExportJson`]: crate::export::ExportJson
 
 use std::{io, result};
 
@@ -32,10 +31,9 @@ use super::{ExportCsv, Table, write_rows};
 use crate::{Anonymized, Audit};
 
 impl ExportCsv for Audit {
-    /// Entities first, then their provenance, then reviewer
-    /// decisions: each table joins onto the first one's
-    /// `entity_id`, so this is the order a reader builds them up
-    /// in.
+    /// Entities first, then their provenance, then reviewer decisions: each
+    /// table joins onto the first one's `entity_id`, so this is the order a
+    /// reader builds them up in.
     const TABLES: &'static [Table] = &[Table::Entities, Table::Provenance, Table::Reviews];
 
     /// Write one table of this audit as CSV.
@@ -48,53 +46,52 @@ impl ExportCsv for Audit {
     ///
     /// All three carry `entity_id` so they join back together.
     ///
-    /// [`Reviews`] is a projection of the manual events already on
-    /// the report, not of the [`EditSet`] a caller applied: once
-    /// applied, an override *is* part of a detection's provenance.
-    /// It exists beside [`Provenance`] because that table renders
-    /// every kind with one identifier column, which has nowhere to
-    /// put a reviewer's rationale.
+    /// [`Reviews`] is a projection of the manual events already on the report,
+    /// not of the [`EditSet`] a caller applied: once applied, an override *is*
+    /// part of a detection's provenance. It exists beside [`Provenance`]
+    /// because that table renders every kind with one identifier column, which
+    /// has nowhere to put a reviewer's rationale.
     ///
-    /// Rows are sorted for stable diffs: entities by
-    /// `(part_id, entity_id)`, provenance by
-    /// `(entity_id, event_index)`, reviews by
+    /// Rows are sorted for stable diffs: entities by `(part_id, entity_id)`,
+    /// provenance by `(entity_id, event_index)`, reviews by
     /// `(entity_id, timestamp)`.
     ///
-    /// `part_id` is the part's path within the document as a JSON
-    /// array, `[]` for the document's own content, and `coref` is
-    /// empty outside a coreference cluster.
+    /// `part_id` is the part's path within the document as a JSON array, `[]`
+    /// for the document's own content, and `coref` is empty outside a
+    /// coreference cluster.
     ///
-    /// Locations and nested event payloads are dropped: CSV holds
-    /// neither polymorphic locations nor event chains. Callers who
-    /// need them use [`ExportJson`](crate::export::ExportJson).
+    /// Locations and nested event payloads are dropped: CSV holds neither
+    /// polymorphic locations nor event chains. Callers who need them use
+    /// [`ExportJson`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Processing`] on I/O or serialization failure.
     ///
     /// [`EditSet`]: elide_runtime_review::EditSet
     /// [`Entities`]: Table::Entities
     /// [`Provenance`]: Table::Provenance
     /// [`Reviews`]: Table::Reviews
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Processing`](elide::ErrorKind::Processing) on I/O or serialization
-    /// failure.
+    /// [`ExportJson`]: crate::export::ExportJson
+    /// [`Processing`]: elide::ErrorKind::Processing
     fn write_csv<W: io::Write>(&self, table: Table, writer: W) -> Result<()> {
         write_table(self.report.parts(), table, writer)
     }
 }
 
 impl ExportCsv for Anonymized {
-    /// The same tables as an [`Audit`]'s, read from the applied
-    /// report: each entity's provenance now ends in the redaction
-    /// that ran on it.
+    /// The same tables as an [`Audit`]'s, read from the applied report: each
+    /// entity's provenance now ends in the redaction that ran on it.
     const TABLES: &'static [Table] = <Audit as ExportCsv>::TABLES;
 
-    /// Write one table of what this anonymize redacted as CSV, in
-    /// the columns and order [`Audit`]'s export documents.
+    /// Write one table of what this anonymize redacted as CSV, in the columns
+    /// and order [`Audit`]'s export documents.
     ///
     /// # Errors
     ///
-    /// Returns [`Processing`](elide::ErrorKind::Processing) on I/O or serialization
-    /// failure.
+    /// Returns [`Processing`] on I/O or serialization failure.
+    ///
+    /// [`Processing`]: elide::ErrorKind::Processing
     fn write_csv<W: io::Write>(&self, table: Table, writer: W) -> Result<()> {
         write_table(self.report.parts(), table, writer)
     }
@@ -109,8 +106,8 @@ fn write_table<W: io::Write>(parts: Parts<'_>, table: Table, writer: W) -> Resul
     }
 }
 
-/// Every entity across every part, sorted by `(part_id,
-/// entity_id)` for stable output.
+/// Every entity across every part, sorted by `(part_id, entity_id)` for stable
+/// output.
 fn entity_rows(parts: Parts<'_>) -> Vec<EntityRow<'_>> {
     let mut rows: Vec<_> = parts
         .entities()
@@ -137,8 +134,8 @@ fn entity_rows(parts: Parts<'_>) -> Vec<EntityRow<'_>> {
     rows
 }
 
-/// One row per event on every entity's provenance chain,
-/// sorted by `(entity_id, event_index)`.
+/// One row per event on every entity's provenance chain, sorted by
+/// `(entity_id, event_index)`.
 fn provenance_rows(parts: Parts<'_>) -> Vec<ProvenanceRow<'_>> {
     let mut rows = Vec::new();
     for PartEntity { entity, .. } in parts.entities() {
@@ -171,19 +168,18 @@ fn provenance_rows(parts: Parts<'_>) -> Vec<ProvenanceRow<'_>> {
     rows
 }
 
-/// One row per reviewer decision, sorted by `(entity_id,
-/// timestamp)`.
+/// One row per reviewer decision, sorted by `(entity_id, timestamp)`.
 ///
-/// Walks the same provenance chains the
-/// [`Provenance`](Table::Provenance) table does and keeps only a
-/// reviewer's inclusion and manual events, so an entity no reviewer
-/// touched contributes nothing and an entity overridden twice
-/// contributes two rows.
+/// Walks the same provenance chains the [`Provenance`] table does and keeps
+/// only a reviewer's inclusion and manual events, so an entity no reviewer
+/// touched contributes nothing and an entity overridden twice contributes two
+/// rows.
 ///
-/// Empty for a report no reviewer touched, which is the common
-/// case: an export runs whether or not a review happened, and
-/// an empty table says "nothing was overridden" rather than
-/// failing.
+/// Empty for a report no reviewer touched, which is the common case: an export
+/// runs whether or not a review happened, and an empty table says "nothing was
+/// overridden" rather than failing.
+///
+/// [`Provenance`]: Table::Provenance
 fn review_rows(parts: Parts<'_>) -> Vec<ReviewRow<'_>> {
     let mut rows = Vec::new();
     for PartEntity { entity, .. } in parts.entities() {
@@ -226,8 +222,8 @@ fn review_rows(parts: Parts<'_>) -> Vec<ReviewRow<'_>> {
     rows
 }
 
-/// One entity row for CSV export. Every borrowed field points
-/// into the source report for the lifetime of the export.
+/// One entity row for CSV export. Every borrowed field points into the source
+/// report for the lifetime of the export.
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 struct EntityRow<'a> {
@@ -248,11 +244,10 @@ struct ProvenanceRow<'a> {
     event_index: usize,
     /// The event kind, in elide's own spelling.
     kind: AuditKindTag,
-    /// Who acted: the component's name, or the reviewer's id. Empty
-    /// for a kind that records a fact rather than an act.
+    /// Who acted: the component's name, or the reviewer's id. Empty for a kind
+    /// that records a fact rather than an act.
     actor: Option<&'a str>,
-    /// The component's version when it ran. Empty for a reviewer,
-    /// who has none.
+    /// The component's version when it ran. Empty for a reviewer, who has none.
     actor_version: Option<&'a str>,
     #[serde(serialize_with = "serialize_confidence")]
     confidence: f32,
@@ -260,14 +255,14 @@ struct ProvenanceRow<'a> {
     payload_id: Option<&'a str>,
 }
 
-/// One reviewer override: which decision a human made on an
-/// entity, and why.
+/// One reviewer override: which decision a human made on an entity, and why.
 ///
-/// Distinct from the [`Provenance`](Table::Provenance) row for the
-/// same event, which renders the intent but drops the rationale:
-/// CSV has no column for an `Attribution`, so provenance keeps the
-/// one identifier every kind carries and this table unpacks the
-/// one kind that carries more.
+/// Distinct from the [`Provenance`] row for the same event, which renders the
+/// intent but drops the rationale: CSV has no column for an `Attribution`, so
+/// provenance keeps the one identifier every kind carries and this table
+/// unpacks the one kind that carries more.
+///
+/// [`Provenance`]: Table::Provenance
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 struct ReviewRow<'a> {
@@ -276,21 +271,19 @@ struct ReviewRow<'a> {
     intent: &'static str,
     /// Who made the decision, as the event names them.
     reviewer: &'a str,
-    /// The cited authority, when the reviewer cited one. Empty for
-    /// a freeform rationale and for an unexplained override.
+    /// The cited authority, when the reviewer cited one. Empty for a freeform
+    /// rationale and for an unexplained override.
     authority: Option<&'a str>,
-    /// The reviewer's rationale: the citation's own rationale when
-    /// cited, the policy label when freeform. Empty when the
-    /// override carried no reason.
+    /// The reviewer's rationale: the citation's own rationale when cited, the
+    /// policy label when freeform. Empty when the override carried no reason.
     reason: Option<&'a str>,
     timestamp: String,
 }
 
 /// The column spelling for one reviewer decision.
 ///
-/// Shared with [`payload_id`], so the `payload_id` a provenance
-/// row shows for a manual event and the `intent` the reviews table
-/// shows cannot disagree.
+/// Shared with [`payload_id`], so the `payload_id` a provenance row shows for a
+/// manual event and the `intent` the reviews table shows cannot disagree.
 const fn intent_name(intent: &ManualIntent) -> &'static str {
     match intent {
         ManualIntent::Suppress => "suppress",
@@ -341,13 +334,13 @@ impl ReviewRow<'_> {
     }
 }
 
-/// The one name an event carries beyond its actor, as the
-/// `payload_id` column: the pattern rule, the model, the flagged or
-/// included label, a manual event's intent.
+/// The one name an event carries beyond its actor, as the `payload_id` column:
+/// the pattern rule, the model, the flagged or included label, a manual event's
+/// intent.
 ///
-/// `None` for the kinds whose actor is the whole story (a fusion's
-/// strategy, a reconciler, a layer, an operator, each the row's
-/// `actor`), and for those that carry no such name.
+/// `None` for the kinds whose actor is the whole story (a fusion's strategy, a
+/// reconciler, a layer, an operator, each the row's `actor`), and for those
+/// that carry no such name.
 fn payload_id<'a>(event: &AuditEventView<'a>) -> Option<&'a str> {
     match event.tag() {
         AuditKindTag::Pattern | AuditKindTag::Model => event.matched_by(),
@@ -366,12 +359,12 @@ fn serialize_confidence<S: Serializer>(value: &f32, s: S) -> result::Result<S::O
 
 /// One part path as a CSV cell: its segments as a JSON array.
 ///
-/// Not [`PartId`]'s `Display`, which joins on `\u{203a}` and is
-/// documented upstream as "a display convenience for error messages
-/// and logs, never parsed back". A CSV is machine-read, and a
-/// segment may itself contain any delimiter, so the cell carries the
-/// same segment array the wire form uses and a consumer parses it
-/// back rather than splitting on a separator that may change.
+/// Not [`PartId`]'s `Display`, which joins on `\u{203a}` and is documented
+/// upstream as "a display convenience for error messages and logs, never parsed
+/// back". A CSV is machine-read, and a segment may itself contain any
+/// delimiter, so the cell carries the same segment array the wire form uses and
+/// a consumer parses it back rather than splitting on a separator that may
+/// change.
 fn encode_part_path(id: &PartId) -> String {
     let segments: Vec<&str> = id.segments().collect();
     serde_json::to_string(&segments).unwrap_or_else(|_| id.to_string())

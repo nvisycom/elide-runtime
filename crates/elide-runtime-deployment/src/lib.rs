@@ -4,28 +4,23 @@
 
 //! What a deployment decides once, before any request arrives.
 //!
-//! A [`Deployment`] is the whole of it: which backends exist and
-//! how to reach them, which of them a caller may select, and the
-//! codec and enrichment knobs that apply to every document. It is
-//! plain serde, so a host either deserializes one — from TOML, or
-//! any format of its own — or builds one in code with
-//! [`Deployment::builder`]. Both produce the same value.
+//! A [`Deployment`] is the whole of it: which backends exist and how to reach
+//! them, which of them a caller may select, and the codec and enrichment knobs
+//! that apply to every document. It is plain serde, so a host either
+//! deserializes one — from TOML, or any format of its own — or builds one in
+//! code with [`Deployment::builder`]. Both produce the same value.
 //!
-//! Two TOML loaders, both validated: [`from_toml`] expands `${VAR}`
-//! from the environment, and [`from_toml_resolved`] from somewhere
-//! else — a vault, a secret store, a test. Reading the document from
-//! a file, a database row, or a config map is the host's own step;
-//! every failure is an elide [`Configuration`] error.
+//! Two TOML loaders, both validated: [`from_toml`] expands `${VAR}` from the
+//! environment, and [`from_toml_resolved`] from somewhere else — a vault, a
+//! secret store, a test. Reading the document from a file, a database row, or a
+//! config map is the host's own step; every failure is an elide
+//! [`Configuration`] error.
 //!
-//! [`from_toml`]: Deployment::from_toml
-//! [`from_toml_resolved`]: Deployment::from_toml_resolved
-//! [`Configuration`]: elide::ErrorKind::Configuration
-//!
-//! This is deliberately *not* request schema. Everything here is
-//! owned by whoever operates the deployment: it carries API keys
-//! and base URLs, and a request never sends any of it. What a
-//! request may say is in `elide-runtime-governance` (the policies and
-//! vocabulary) and `elide-runtime-provider` (the per-request context).
+//! This is deliberately *not* request schema. Everything here is owned by
+//! whoever operates the deployment: it carries API keys and base URLs, and a
+//! request never sends any of it. What a request may say is in
+//! `elide-runtime-governance` (the policies and vocabulary) and
+//! `elide-runtime-provider` (the per-request context).
 //!
 //! ## What a host writes
 //!
@@ -59,6 +54,10 @@
 //!     .build()?;
 //! # Ok::<_, elide::Error>(())
 //! ```
+//!
+//! [`from_toml`]: Deployment::from_toml
+//! [`from_toml_resolved`]: Deployment::from_toml_resolved
+//! [`Configuration`]: elide::ErrorKind::Configuration
 
 mod builder;
 mod deployment;

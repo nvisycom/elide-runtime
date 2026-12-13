@@ -1,10 +1,9 @@
-//! Compile tabular-modality rules to elide operators + attach to
-//! an [`Anonymizer<Tabular>`].
+//! Compile tabular-modality rules to elide operators + attach to an
+//! [`Anonymizer<Tabular>`].
 //!
-//! Tabular cells are `TextBacked` in elide, so cell-level ops
-//! share the [`super::operator::text`] builder with the text
-//! modality. The two structural operators: [`DropRow`] and
-//! [`DropColumn`]: sit alongside as tabular-only.
+//! Tabular cells are `TextBacked` in elide, so cell-level ops share the
+//! [`super::operator::text`] builder with the text modality. The two structural
+//! operators: [`DropRow`] and [`DropColumn`]: sit alongside as tabular-only.
 //!
 //! [`DropRow`]: elide::redaction::operators::DropRow
 //! [`DropColumn`]: elide::redaction::operators::DropColumn

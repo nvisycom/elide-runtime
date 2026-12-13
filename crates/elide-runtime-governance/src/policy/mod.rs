@@ -1,7 +1,7 @@
 //! Authored vocabulary for redaction governance: policies and their rules.
 //!
-//! Beside the policies and the rules inside them are the predicates
-//! that gate those rules and the operator specs the rules dispatch to.
+//! Beside the policies and the rules inside them are the predicates that gate
+//! those rules and the operator specs the rules dispatch to.
 
 mod origin;
 mod predicate;
@@ -21,23 +21,21 @@ pub use self::rule::{LabelEntry, PolicyRule, RuleDispatch};
 pub use self::scope::LabelScope;
 use crate::redaction::ModalityRedactions;
 
-/// A named governance policy: what it detects and how it redacts each
-/// entity.
+/// A named governance policy: what it detects and how it redacts each entity.
 ///
 /// Identity is the UUID; `name` is display-only.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Policy {
-    /// Stable identifier, customer-supplied so re-submissions carry the
-    /// same id.
+    /// Stable identifier, customer-supplied so re-submissions carry the same
+    /// id.
     ///
     /// UUIDv7 (time-ordered) is recommended.
     pub id: Uuid,
     /// Human-readable name, for display only; it does not key anything.
     ///
-    /// Names the policy in a redaction event's [`Attribution`]
-    /// when a rule that fired carried no [`cited`] attribution to
-    /// render.
+    /// Names the policy in a redaction event's [`Attribution`] when a rule that
+    /// fired carried no [`cited`] attribution to render.
     ///
     /// [`Attribution`]: elide::redaction::Attribution
     /// [`cited`]: elide::redaction::Attribution::Cited
@@ -47,13 +45,11 @@ pub struct Policy {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
     pub description: Option<HipStr<'static>>,
-    /// The shipped template this policy was built from, when it
-    /// was.
+    /// The shipped template this policy was built from, when it was.
     ///
-    /// Provenance, not fidelity: callers are expected to mutate a
-    /// template's policy before submitting, so this records where
-    /// the policy came from and says nothing about whether it
-    /// still matches. `None` means hand-authored.
+    /// Provenance, not fidelity: callers are expected to mutate a template's
+    /// policy before submitting, so this records where the policy came from and
+    /// says nothing about whether it still matches. `None` means hand-authored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(
         description = "The shipped template this policy was built from, when it was. \
@@ -62,18 +58,16 @@ pub struct Policy {
         whether it still matches. Absent or `null` means hand-authored."
     )]
     pub template: Option<TemplateOrigin>,
-    /// What this policy detects: one or more named, attributed
-    /// label sets.
+    /// What this policy detects: one or more named, attributed label sets.
     ///
-    /// The union of every scope is what this policy acts on. A
-    /// label no scope names is never detected, so no rule can fire
-    /// on it and the policy is inert with respect to it — whether
-    /// the label is one elide ships or one the request introduced.
+    /// The union of every scope is what this policy acts on. A label no scope
+    /// names is never detected, so no rule can fire on it and the policy is
+    /// inert with respect to it — whether the label is one elide ships or one
+    /// the request introduced.
     ///
-    /// Detecting more than the rules act on is deliberate: scope a
-    /// whole regulatory category, write rules for the labels
-    /// needing special treatment, and let [`fallback`] sweep the
-    /// rest.
+    /// Detecting more than the rules act on is deliberate: scope a whole
+    /// regulatory category, write rules for the labels needing special
+    /// treatment, and let [`fallback`] sweep the rest.
     ///
     /// [`fallback`]: Self::fallback
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -81,15 +75,13 @@ pub struct Policy {
     /// Ordered rules, where the first match wins within this policy.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<PolicyRule>,
-    /// Per-policy catch-all, applied to any detected entity no rule
-    /// claimed.
+    /// Per-policy catch-all, applied to any detected entity no rule claimed.
     ///
-    /// It covers the policy's vocabulary and fires when no rule, in
-    /// any policy, matched: every policy's rules run before any
-    /// fallback. A fallback with an operator for the entity's
-    /// modality halts the chain; one without, or no fallback, falls
-    /// through to the next policy's fallback. [`Option`] enforces "at
-    /// most one fallback per policy" at the type level.
+    /// It covers the policy's vocabulary and fires when no rule, in any policy,
+    /// matched: every policy's rules run before any fallback. A fallback with
+    /// an operator for the entity's modality halts the chain; one without, or
+    /// no fallback, falls through to the next policy's fallback. [`Option`]
+    /// enforces "at most one fallback per policy" at the type level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(
         description = "Per-policy catch-all, applied to an entity this policy's scopes \
@@ -102,16 +94,14 @@ pub struct Policy {
 }
 
 impl Policy {
-    /// A policy named `name` with identity `id`, and nothing else set
-    /// yet.
+    /// A policy named `name` with identity `id`, and nothing else set yet.
     ///
-    /// It starts with no description, template, scopes, rules, or
-    /// fallback.
+    /// It starts with no description, template, scopes, rules, or fallback.
     ///
-    /// The id is required: it is the policy's identity, chosen by its
-    /// author and kept across edits, so a certificate can say which
-    /// policy ran. A template passes its fixed id; a caller wanting a
-    /// fresh one passes `Uuid::now_v7()`.
+    /// The id is required: it is the policy's identity, chosen by its author
+    /// and kept across edits, so a certificate can say which policy ran. A
+    /// template passes its fixed id; a caller wanting a fresh one passes
+    /// `Uuid::now_v7()`.
     ///
     /// ```
     /// # use elide_runtime_governance::policy::{LabelScope, Policy};
@@ -133,8 +123,7 @@ impl Policy {
         }
     }
 
-    /// The policy with `description`, a reviewer-facing note on what it
-    /// is for.
+    /// The policy with `description`, a reviewer-facing note on what it is for.
     #[must_use]
     pub fn with_description(mut self, description: impl Into<HipStr<'static>>) -> Self {
         self.description = Some(description.into());
@@ -171,18 +160,17 @@ impl Policy {
 
     /// Build an [`Attribution`] for a concrete rule that fired.
     ///
-    /// A rule carrying an attribution passes it through verbatim, so
-    /// an audit records the provision rather than prose a consumer
-    /// would have to parse.
+    /// A rule carrying an attribution passes it through verbatim, so an audit
+    /// records the provision rather than prose a consumer would have to parse.
     ///
-    /// Without one the attribution falls back to [`Freeform`] under
-    /// the policy's own name and description.
+    /// Without one the attribution falls back to [`Freeform`] under the
+    /// policy's own name and description.
     ///
-    /// The rule's own id is not stamped: elide's [`Attribution`] names
-    /// an authority, not a source record. Two rules citing the same
-    /// provision — Safe Harbor's age/date table and its bulk erase
-    /// both cite §164.514(b)(2) — therefore read alike in the trail.
-    /// Distinguishing them means giving each a distinct attribution.
+    /// The rule's own id is not stamped: elide's [`Attribution`] names an
+    /// authority, not a source record. Two rules citing the same provision —
+    /// Safe Harbor's age/date table and its bulk erase both cite §164.514(b)(2)
+    /// — therefore read alike in the trail. Distinguishing them means giving
+    /// each a distinct attribution.
     ///
     /// [`Freeform`]: elide::redaction::Attribution::Freeform
     #[must_use]
@@ -201,9 +189,8 @@ impl Policy {
 
     /// Build an [`Attribution`] for a policy's `fallback`.
     ///
-    /// Freeform under the policy's own name: a catch-all fires
-    /// because no rule claimed the entity, so there is no provision
-    /// to cite.
+    /// Freeform under the policy's own name: a catch-all fires because no rule
+    /// claimed the entity, so there is no provision to cite.
     #[must_use]
     pub fn fallback_attribution(&self) -> Attribution {
         // A policy whose scopes all answer to one authority can cite it:
@@ -226,21 +213,18 @@ impl Policy {
             .into()
     }
 
-    /// Every label this policy detects: the union of its
-    /// [`scopes`].
+    /// Every label this policy detects: the union of its [`scopes`].
     ///
-    /// A label the request introduces reaches a policy the same
-    /// way a shipped one does — by being scoped. The vocabulary is
-    /// request-wide; a policy's scopes say which of it this policy
-    /// acts on.
+    /// A label the request introduces reaches a policy the same way a shipped
+    /// one does — by being scoped. The vocabulary is request-wide; a policy's
+    /// scopes say which of it this policy acts on.
     ///
-    /// The engine unions this across all submitted policies into
-    /// the per-request `LabelCatalog` that drives recognizer
-    /// dispatch, and applies it again at match time so one policy
-    /// cannot act on an entity another policy pulled in.
+    /// The engine unions this across all submitted policies into the
+    /// per-request `LabelCatalog` that drives recognizer dispatch, and applies
+    /// it again at match time so one policy cannot act on an entity another
+    /// policy pulled in.
     ///
-    /// Order follows declaration order, and a label named twice
-    /// appears once.
+    /// Order follows declaration order, and a label named twice appears once.
     ///
     /// [`scopes`]: Self::scopes
     #[must_use]
@@ -261,18 +245,17 @@ impl Policy {
 
     /// Whether this policy carries operators it can never run.
     ///
-    /// Scopes flatten into a request-wide label catalog for
-    /// analysis, but each policy's own scope gates its redaction:
-    /// a rule matches an entity only when the scope contains its
-    /// label. A policy declaring `LabelScope::new("x", vec![])`
-    /// alongside an operator therefore contributes nothing to
-    /// detection and matches nothing at redaction, while any
-    /// *other* policy's labels still reach it as entities it
-    /// cannot act on — detected, and silently left in place.
+    /// Scopes flatten into a request-wide label catalog for analysis, but each
+    /// policy's own scope gates its redaction: a rule matches an entity only
+    /// when the scope contains its label. A policy declaring
+    /// `LabelScope::new("x", vec![])` alongside an operator therefore
+    /// contributes nothing to detection and matches nothing at redaction, while
+    /// any *other* policy's labels still reach it as entities it cannot act on
+    /// — detected, and silently left in place.
     ///
-    /// `false` for a policy that names no operators, which redacts
-    /// nothing by design, and for one whose [`scopes`] are absent
-    /// rather than empty, which says nothing about coverage.
+    /// `false` for a policy that names no operators, which redacts nothing by
+    /// design, and for one whose [`scopes`] are absent rather than empty, which
+    /// says nothing about coverage.
     ///
     /// [`scopes`]: Self::scopes
     #[must_use]
@@ -281,11 +264,10 @@ impl Policy {
         redacts && !self.scopes.is_empty() && self.label_scope().is_empty()
     }
 
-    /// The labels of the scope named `name`, if this policy
-    /// declares one.
+    /// The labels of the scope named `name`, if this policy declares one.
     ///
-    /// Scopes are policy-local: a rule can only name a scope its
-    /// own policy declared.
+    /// Scopes are policy-local: a rule can only name a scope its own policy
+    /// declared.
     #[must_use]
     pub fn scope_named(&self, name: &str) -> Option<&[LabelRef]> {
         self.scopes

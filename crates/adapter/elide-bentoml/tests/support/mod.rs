@@ -19,7 +19,8 @@ pub(super) struct Server {
 }
 
 impl Server {
-    /// Start an isolated service and wait for its real BentoML readiness endpoint.
+    /// Start an isolated service and wait for its real BentoML readiness
+    /// endpoint.
     pub(super) async fn start(task: &str) -> Self {
         let image = IMAGE
             .get_or_init(|| async {

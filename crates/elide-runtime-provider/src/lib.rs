@@ -4,38 +4,35 @@
 
 //! Deployment-configured recognition and redaction providers.
 //!
-//! A deployment decides some things once: which NER model, which
-//! LLM provider, which OCR and STT engines, which of them a caller
-//! may select, and how language detection is narrowed. That set is
-//! a [`Deployment`], which lives in its own crate because it is
-//! configuration rather than code, and [`Provider::new`] turns one
-//! into the backends it names.
+//! A deployment decides some things once: which NER model, which LLM provider,
+//! which OCR and STT engines, which of them a caller may select, and how
+//! language detection is narrowed. That set is a [`Deployment`], which lives in
+//! its own crate because it is configuration rather than code, and
+//! [`Provider::new`] turns one into the backends it names.
 //!
-//! A [`Provider`] then builds an [`Orchestrator`] per request,
-//! because an orchestrator carries request data — the policies in
-//! force, the caller's scope and key, a correlation id — that no
-//! deployment-wide value could hold. Config is parsed once, an
-//! orchestrator is constructed per request.
+//! A [`Provider`] then builds an [`Orchestrator`] per request, because an
+//! orchestrator carries request data — the policies in force, the caller's
+//! scope and key, a correlation id — that no deployment-wide value could hold.
+//! Config is parsed once, an orchestrator is constructed per request.
 //!
-//! This crate depends on [`elide`], the governance vocabulary and
-//! the deployment config, never on the engine: it is the half that
-//! turns configuration into elide runtime values, and knows nothing
-//! about documents, audits, or reviewer decisions.
+//! This crate depends on [`elide`], the governance vocabulary and the
+//! deployment config, never on the engine: it is the half that turns
+//! configuration into elide runtime values, and knows nothing about documents,
+//! audits, or reviewer decisions.
 //!
 //! # Secrets
 //!
-//! Backend credentials travel inside the backend configs, because
-//! that is where elide's own provider types keep them: an LLM
-//! recognizer names its model and its API key together. A
-//! serialized [`Deployment`] therefore contains credentials, and
-//! belongs wherever the deployment already keeps secrets rather
-//! than in version control — or draws them from the environment
-//! with `${VAR}` references, so the file itself holds none.
+//! Backend credentials travel inside the backend configs, because that is where
+//! elide's own provider types keep them: an LLM recognizer names its model and
+//! its API key together. A serialized [`Deployment`] therefore contains
+//! credentials, and belongs wherever the deployment already keeps secrets
+//! rather than in version control — or draws them from the environment with
+//! `${VAR}` references, so the file itself holds none.
 //!
-//! Cryptographic keys are not here at all. A key belongs to the
-//! caller asking for redaction, not to the process serving them, so
-//! it travels on a [`RequestContext`] with the request that needs
-//! it. One provider then serves many callers, each with its own.
+//! Cryptographic keys are not here at all. A key belongs to the caller asking
+//! for redaction, not to the process serving them, so it travels on a
+//! [`RequestContext`] with the request that needs it. One provider then serves
+//! many callers, each with its own.
 //!
 //! [`Orchestrator`]: elide::Orchestrator
 //! [`Deployment`]: deployment::Deployment
@@ -45,16 +42,16 @@ mod detect;
 mod orchestrator;
 mod redact;
 
-/// What a caller asserts about a document, carried on
-/// [`RequestContext`]: re-exported so a caller building one does not
-/// need its own dependency on `elide-runtime-core`.
+/// What a caller asserts about a document, carried on [`RequestContext`]:
+/// re-exported so a caller building one does not need its own dependency on
+/// `elide-runtime-core`.
 pub use elide_runtime_core::DocumentContext;
-/// Deployment configuration: which backends exist, how to reach
-/// them, and which of them a caller may select.
+/// Deployment configuration: which backends exist, how to reach them, and which
+/// of them a caller may select.
 ///
 /// Re-exported whole: a host loads a [`Deployment`] and hands it to
-/// [`Provider::new`], so the two types meet here even though the
-/// config lives in its own crate.
+/// [`Provider::new`], so the two types meet here even though the config lives
+/// in its own crate.
 ///
 /// [`Deployment`]: deployment::Deployment
 #[doc(inline)]

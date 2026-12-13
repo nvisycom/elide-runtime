@@ -9,14 +9,14 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sha2::Digest;
 
-/// The SHA-256 digest of some bytes, written as 64 lowercase hex
-/// digits.
+/// The SHA-256 digest of some bytes, written as 64 lowercase hex digits.
 ///
-/// What a file is identified by outside the engine: anyone holding
-/// the file can check it with `sha256sum`, with no part of this
-/// workspace. An audit records its source file's, and a certificate
-/// its output file's and each policy's. A certificate's source file
-/// is [sealed](crate::Salt::seal) instead.
+/// What a file is identified by outside the engine: anyone holding the file can
+/// check it with `sha256sum`, with no part of this workspace. An audit records
+/// its source file's, and a certificate its output file's and each policy's. A
+/// certificate's source file is [sealed] instead.
+///
+/// [sealed]: crate::Salt::seal
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Sha256([u8; 32]);
 
@@ -54,14 +54,15 @@ impl fmt::Debug for Sha256 {
 impl FromStr for Sha256 {
     type Err = Error;
 
-    /// Read 64 lowercase hex digits, as [`Display`](fmt::Display)
-    /// writes them.
+    /// Read 64 lowercase hex digits, as [`Display`] writes them.
     ///
     /// # Errors
     ///
-    /// Returns [`MalformedInput`](ErrorKind::MalformedInput) for
-    /// anything else, uppercase digits included: one digest has one
-    /// spelling, so two can be compared as strings.
+    /// Returns [`MalformedInput`] for anything else, uppercase digits included:
+    /// one digest has one spelling, so two can be compared as strings.
+    ///
+    /// [`Display`]: fmt::Display
+    /// [`MalformedInput`]: ErrorKind::MalformedInput
     fn from_str(hex: &str) -> Result<Self, Self::Err> {
         let malformed = || {
             Error::new(
@@ -73,8 +74,8 @@ impl FromStr for Sha256 {
     }
 }
 
-/// 32 bytes read from 64 lowercase hex digits, or `None` for any
-/// other spelling.
+/// 32 bytes read from 64 lowercase hex digits, or `None` for any other
+/// spelling.
 pub(crate) fn hex32(hex: &str) -> Option<[u8; 32]> {
     let digits = hex.as_bytes();
     if digits.len() != 64 {
@@ -128,8 +129,8 @@ impl JsonSchema for Sha256 {
 mod tests {
     use super::*;
 
-    /// The FIPS 180-2 test vector, so the digest is SHA-256 and
-    /// not merely 32 bytes of something.
+    /// The FIPS 180-2 test vector, so the digest is SHA-256 and not merely 32
+    /// bytes of something.
     #[test]
     fn matches_the_standard_test_vector() {
         assert_eq!(

@@ -1,28 +1,25 @@
 //! Applying reviewer decisions to a report.
 //!
-//! An [`EditSet`] records what a reviewer changed; this is where
-//! those decisions reach the document. They become one elide
-//! [`Review`] of the report, which elide checks whole and then
-//! records on the entities each edit touches, as `Manual` audit
-//! events:
+//! An [`EditSet`] records what a reviewer changed; this is where those
+//! decisions reach the document. They become one elide [`Review`] of the
+//! report, which elide checks whole and then records on the entities each edit
+//! touches, as `Manual` audit events:
 //!
-//! - **An add** includes a new entity, born of the reviewer's
-//!   decision, so it is never mistaken for an automatic detection.
-//! - **A retag** relabels or relocates an entity before the policy
-//!   set sees it, so the corrected entity is redacted as if it had
-//!   been detected that way.
+//! - **An add** includes a new entity, born of the reviewer's decision, so it
+//!   is never mistaken for an automatic detection.
+//! - **A retag** relabels or relocates an entity before the policy set sees it,
+//!   so the corrected entity is redacted as if it had been detected that way.
 //! - **A suppression** leaves an entity unredacted.
-//! - **A hidden-content decision**: a remove (and each item a
-//!   remove-all reaches) confirms the item, which the hidden-content
-//!   plan reads as a removal; a keep suppresses everything within
-//!   the item.
+//! - **A hidden-content decision**: a remove (and each item a remove-all
+//!   reaches) confirms the item, which the hidden-content plan reads as a
+//!   removal; a keep suppresses everything within the item.
 //!
-//! Who decided is not part of an edit: the side applying the review
-//! names the actor, from however it authenticated the reviewer, so
-//! a review cannot claim to be someone else's.
+//! Who decided is not part of an edit: the side applying the review names the
+//! actor, from however it authenticated the reviewer, so a review cannot claim
+//! to be someone else's.
 //!
-//! Which operator runs is not a reviewer's to choose either: elide
-//! re-resolves operators from live policy at apply time.
+//! Which operator runs is not a reviewer's to choose either: elide re-resolves
+//! operators from live policy at apply time.
 //!
 //! [`EditSet`]: super::EditSet
 //! [`Review`]: elide::review::Review
@@ -48,24 +45,25 @@ use crate::{Edit, EditBucket, EditError, EditSet};
 impl EditSet {
     /// Apply every edit to `report`, as the reviewer `by`.
     ///
-    /// `by` names who made the decisions, as the caller
-    /// authenticated them; elide refuses a blank one. Every edit is
-    /// checked before any is recorded, so a set that cannot land in
-    /// full lands not at all.
+    /// `by` names who made the decisions, as the caller authenticated them;
+    /// elide refuses a blank one. Every edit is checked before any is recorded,
+    /// so a set that cannot land in full lands not at all.
     ///
-    /// Applies under no review policy: every edit a well-formed set
-    /// makes is accepted. A deployment that restricts what a
-    /// reviewer may do builds the [`review`](Self::review) itself
-    /// and applies it with an orchestrator carrying its policy.
+    /// Applies under no review policy: every edit a well-formed set makes is
+    /// accepted. A deployment that restricts what a reviewer may do builds the
+    /// [`review`] itself and applies it with an orchestrator carrying its
+    /// policy.
     ///
-    /// Applies once: the review is bound to the report as it is
-    /// now, and applying it changes that.
+    /// Applies once: the review is bound to the report as it is now, and
+    /// applying it changes that.
     ///
     /// # Errors
     ///
-    /// Returns the first [`EditError`] [`review`](Self::review)
-    /// finds, or [`Refused`](EditError::Refused) when elide declines
-    /// the review, having applied nothing either way.
+    /// Returns the first [`EditError`] [`review`] finds, or [`Refused`] when
+    /// elide declines the review, having applied nothing either way.
+    ///
+    /// [`review`]: Self::review
+    /// [`Refused`]: EditError::Refused
     pub fn apply(&self, report: &mut Report, by: &str) -> Result<(), EditError> {
         let review = self.review(report)?;
         if review.is_empty() {
@@ -76,13 +74,15 @@ impl EditSet {
 
     /// The elide [`Review`] these edits make of `report`.
     ///
-    /// [`validate`](Self::validate) runs first, and its error is
-    /// returned instead: elide would refuse what it rejects, but in
-    /// terms of its own edits rather than the reviewer's.
+    /// [`validate`] runs first, and its error is returned instead: elide would
+    /// refuse what it rejects, but in terms of its own edits rather than the
+    /// reviewer's.
     ///
     /// # Errors
     ///
     /// Returns the first [`EditError`] found.
+    ///
+    /// [`validate`]: Self::validate
     pub fn review(&self, report: &Report) -> Result<Review, EditError> {
         let items = HiddenItems::of(report);
         self.validate_with(report, &items)?;
@@ -136,8 +136,7 @@ where
     Ok(())
 }
 
-/// The part `review` edits as `M`, attributed to `reason` when one
-/// was given.
+/// The part `review` edits as `M`, attributed to `reason` when one was given.
 fn open<'r, M: Modality>(
     review: &'r mut Review,
     part: &PartId,

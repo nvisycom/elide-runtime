@@ -1,5 +1,4 @@
-//! [`Salt`]: the random bytes a certificate's source digest is
-//! sealed with.
+//! [`Salt`]: the random bytes a certificate's source digest is sealed with.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -13,22 +12,24 @@ use sha2::Digest;
 use crate::Sha256;
 use crate::digest::hex32;
 
-/// 32 random bytes that seal a digest of a file, written as 64
-/// lowercase hex digits.
+/// 32 random bytes that seal a digest of a file, written as 64 lowercase hex
+/// digits.
 ///
-/// A certificate travels with a redacted file, and its recipient
-/// knows all of the original but the values withheld. A plain digest
-/// of the original would let them fill in a guess for a low-entropy
-/// value (a date of birth, an account number), hash the result, and
-/// confirm it. A [sealed](Self::seal) digest cannot be recomputed
-/// without the salt, which stays with the issuer: whoever is given
-/// both the original and the salt can check it, decoding the salt's
-/// hex to its 32 bytes first:
+/// A certificate travels with a redacted file, and its recipient knows all of
+/// the original but the values withheld. A plain digest of the original would
+/// let them fill in a guess for a low-entropy value (a date of birth, an
+/// account number), hash the result, and confirm it. A [sealed] digest cannot
+/// be recomputed without the salt, which stays with the issuer: whoever is
+/// given both the original and the salt can check it, decoding the salt's hex
+/// to its 32 bytes first:
 /// `{ printf %s "$SALT" | xxd -r -p; cat original; } | sha256sum`.
 ///
-/// Each document gets its own, so one leaked salt unseals one
-/// certificate, and two certificates of the same original do not
-/// show it. Its [`Debug`](fmt::Debug) form does not print it.
+/// Each document gets its own, so one leaked salt unseals one certificate, and
+/// two certificates of the same original do not show it. Its [`Debug`] form
+/// does not print it.
+///
+/// [sealed]: Self::seal
+/// [`Debug`]: fmt::Debug
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Salt([u8; 32]);
 
@@ -37,8 +38,10 @@ impl Salt {
     ///
     /// # Errors
     ///
-    /// Returns [`Processing`](ErrorKind::Processing) when the
-    /// operating system has no randomness to give.
+    /// Returns [`Processing`] when the operating system has no randomness to
+    /// give.
+    ///
+    /// [`Processing`]: ErrorKind::Processing
     pub fn random() -> Result<Self, Error> {
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes).map_err(|err| {
@@ -82,13 +85,15 @@ impl fmt::Debug for Salt {
 impl FromStr for Salt {
     type Err = Error;
 
-    /// Read 64 lowercase hex digits, as [`Display`](fmt::Display)
-    /// writes them.
+    /// Read 64 lowercase hex digits, as [`Display`] writes them.
     ///
     /// # Errors
     ///
-    /// Returns [`MalformedInput`](ErrorKind::MalformedInput) for
-    /// anything else, without repeating the input.
+    /// Returns [`MalformedInput`] for anything else, without repeating the
+    /// input.
+    ///
+    /// [`Display`]: fmt::Display
+    /// [`MalformedInput`]: ErrorKind::MalformedInput
     fn from_str(hex: &str) -> Result<Self, Self::Err> {
         hex32(hex).map(Self).ok_or_else(|| {
             Error::new(

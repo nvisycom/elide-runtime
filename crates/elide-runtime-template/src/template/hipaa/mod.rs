@@ -1,34 +1,29 @@
 //! HIPAA §164.514 de-identification.
 //!
-//! §164.514(b) offers two paths to de-identification: **Safe
-//! Harbor** (a fixed rule set: remove eighteen identifier
-//! categories with age/date special dispatch) and **Expert
-//! Determination** (a statistician-signed attestation of "very
-//! small" re-identification risk). §164.514(e) then defines the
-//! **Limited Data Set**: a narrower subtraction that keeps
-//! dates and coarse geography for research handoffs governed by
-//! a Data Use Agreement.
+//! §164.514(b) offers two paths to de-identification: **Safe Harbor** (a fixed
+//! rule set: remove eighteen identifier categories with age/date special
+//! dispatch) and **Expert Determination** (a statistician-signed attestation of
+//! "very small" re-identification risk). §164.514(e) then defines the **Limited
+//! Data Set**: a narrower subtraction that keeps dates and coarse geography for
+//! research handoffs governed by a Data Use Agreement.
 //!
 //! This module ships all three:
 //!
-//! - [`HipaaDeidMethod::SafeHarbor`]: every §164.514(b)(2)
-//!   identifier removed. Ages ≥ 90 [`Clamp`]ed to `"90 or older"`,
-//!   dates related to an individual [`GeneralizeDate`]d to the
-//!   year, the remainder [`Remove`]d.
-//! - [`HipaaDeidMethod::LimitedDataSet`]: the sixteen-identifier
-//!   subtraction §164.514(e)(2) defines. Names, street address,
-//!   contact info, IDs, biometrics, and other unique identifiers
-//!   erase; dates, town/city, state, ZIP, and ages survive
-//!   verbatim (the DUA is the caller's out-of-band obligation).
-//! - [`HipaaDeidMethod::ExpertDetermination`]: a starting
-//!   scaffold for §164.514(b)(1). Same 18-identifier label set
-//!   as Safe Harbor, same age/date table dispatch, but the bulk
-//!   terminal is [`Pseudonymize`] instead of [`Remove`] to
-//!   preserve coreference across mentions (the analytics need
-//!   that most Expert Determination processes target). Does not
-//!   certify de-identification; a qualified statistician must
-//!   still document that re-identification risk is "very small"
-//!   under the applicable methodology.
+//! - [`HipaaDeidMethod::SafeHarbor`]: every §164.514(b)(2) identifier removed.
+//!   Ages ≥ 90 [`Clamp`]ed to `"90 or older"`, dates related to an individual
+//!   [`GeneralizeDate`]d to the year, the remainder [`Remove`]d.
+//! - [`HipaaDeidMethod::LimitedDataSet`]: the sixteen-identifier subtraction
+//!   §164.514(e)(2) defines. Names, street address, contact info, IDs,
+//!   biometrics, and other unique identifiers erase; dates, town/city, state,
+//!   ZIP, and ages survive verbatim (the DUA is the caller's out-of-band
+//!   obligation).
+//! - [`HipaaDeidMethod::ExpertDetermination`]: a starting scaffold for
+//!   §164.514(b)(1). Same 18-identifier label set as Safe Harbor, same age/date
+//!   table dispatch, but the bulk terminal is [`Pseudonymize`] instead of
+//!   [`Remove`] to preserve coreference across mentions (the analytics need
+//!   that most Expert Determination processes target). Does not certify
+//!   de-identification; a qualified statistician must still document that
+//!   re-identification risk is "very small" under the applicable methodology.
 //!
 //! [`Clamp`]: elide_runtime_governance::redaction::TextRedaction::Clamp
 //! [`Remove`]: elide_runtime_governance::redaction::TextRedaction::Remove
@@ -56,31 +51,31 @@ use self::expert_determination::expert_determination_template;
 use self::limited_data_set::limited_data_set_template;
 use self::safe_harbor::safe_harbor_template;
 
-/// §164.514 effective date (final Privacy Rule). Shared across
-/// all three postures.
+/// §164.514 effective date (final Privacy Rule). Shared across all three
+/// postures.
 pub(super) const EFFECTIVE_DATE: Date = Date::constant(2003, 4, 14);
 
 /// Which HIPAA §164.514 de-identification method to apply.
 ///
 /// The tradeoff is analytic yield vs. downstream constraint:
 ///
-/// - [`safe_harbor`](Self::SafeHarbor): strips all eighteen
-///   identifier categories. No Data Use Agreement or statistician
-///   required, but dates, coarse geography, and ages ≥ 90 all
-///   disappear or collapse.
-/// - [`limited_data_set`](Self::LimitedDataSet): narrower
-///   subtraction (§164.514(e)(2)) that keeps dates, town/city,
-///   state, ZIP, and ages verbatim. Suitable for research and
-///   public-health handoffs *only when* a Data Use Agreement
-///   governs the recipient's use.
-/// - [`expert_determination`](Self::ExpertDetermination) -
-///   starting scaffold for §164.514(b)(1). Same label set as
-///   Safe Harbor with pseudonymization as the default terminal
+/// - [`safe_harbor`][]: strips all eighteen identifier categories. No Data Use
+///   Agreement or statistician required, but dates, coarse geography, and ages
+///   ≥ 90 all disappear or collapse.
+/// - [`limited_data_set`][]: narrower subtraction (§164.514(e)(2)) that keeps
+///   dates, town/city, state, ZIP, and ages verbatim. Suitable for research and
+///   public-health handoffs *only when* a Data Use Agreement governs the
+///   recipient's use.
+/// - [`expert_determination`] - starting scaffold for §164.514(b)(1). Same
+///   label set as Safe Harbor with pseudonymization as the default terminal
 ///   (identity-preserving across mentions). **Does not certify
-///   de-identification**: a qualified statistician must
-///   document that re-identification risk is "very small" under
-///   the applicable methodology before the output can be treated
-///   as de-identified.
+///   de-identification**: a qualified statistician must document that
+///   re-identification risk is "very small" under the applicable methodology
+///   before the output can be treated as de-identified.
+///
+/// [`expert_determination`]: Self::ExpertDetermination
+/// [`safe_harbor`]: Self::SafeHarbor
+/// [`limited_data_set`]: Self::LimitedDataSet
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -88,33 +83,33 @@ pub enum HipaaDeidMethod {
     /// Safe Harbor de-identification per §164.514(b)(2).
     #[default]
     SafeHarbor,
-    /// Limited Data Set per §164.514(e)(2), which requires a Data Use
-    /// Agreement out-of-band.
+    /// Limited Data Set per §164.514(e)(2), which requires a Data Use Agreement
+    /// out-of-band.
     LimitedDataSet,
-    /// Expert Determination scaffold for §164.514(b)(1), not a
-    /// certification on its own.
+    /// Expert Determination scaffold for §164.514(b)(1), not a certification on
+    /// its own.
     ///
-    /// Requires a qualified statistician to document that
-    /// re-identification risk is "very small": the shipped template
-    /// alone does not certify de-identification.
+    /// Requires a qualified statistician to document that re-identification
+    /// risk is "very small": the shipped template alone does not certify
+    /// de-identification.
     ExpertDetermination,
 }
 
 impl HipaaDeidMethod {
     /// Every shipped method, in widening-constraint order.
     ///
-    /// Exhaustive by construction: adding a variant without adding
-    /// it here leaves the `match` below non-exhaustive, so the
-    /// compiler catches the omission rather than a test silently
-    /// covering one fewer posture.
+    /// Exhaustive by construction: adding a variant without adding it here
+    /// leaves the `match` below non-exhaustive, so the compiler catches the
+    /// omission rather than a test silently covering one fewer posture.
     pub const ALL: &[Self] = &[
         Self::SafeHarbor,
         Self::LimitedDataSet,
         Self::ExpertDetermination,
     ];
 
-    /// Compile-time proof that [`ALL`](Self::ALL) lists every
-    /// variant. Never called.
+    /// Compile-time proof that [`ALL`] lists every variant. Never called.
+    ///
+    /// [`ALL`]: Self::ALL
     const fn _exhaustive(self) {
         match self {
             Self::SafeHarbor | Self::LimitedDataSet | Self::ExpertDetermination => {}
@@ -122,9 +117,8 @@ impl HipaaDeidMethod {
     }
 }
 
-/// Build the §164.514 template for `method` at the given account
-/// tier. Dispatched from
-/// [`crate::PolicyTemplate::HipaaDeidentification`].
+/// Build the §164.514 template for `method` at the given account tier.
+/// Dispatched from [`crate::PolicyTemplate::HipaaDeidentification`].
 pub(crate) fn template(method: HipaaDeidMethod, accounts: HipaaAccountNumbers) -> Template {
     match method {
         HipaaDeidMethod::SafeHarbor => safe_harbor_template(accounts),
@@ -135,11 +129,10 @@ pub(crate) fn template(method: HipaaDeidMethod, accounts: HipaaAccountNumbers) -
 
 /// `base` with the account tier folded in.
 ///
-/// The tiers emit different label sets (`Extended` adds
-/// `crypto_address`), so they must not share a template id: an
-/// audit keyed on one could not tell the coverages apart.
-/// `Standard` is the default and appends nothing, so its ids stay
-/// as originally shipped.
+/// The tiers emit different label sets (`Extended` adds `crypto_address`), so
+/// they must not share a template id: an audit keyed on one could not tell the
+/// coverages apart. `Standard` is the default and appends nothing, so its ids
+/// stay as originally shipped.
 pub(super) fn template_id(base: &str, accounts: HipaaAccountNumbers) -> String {
     match accounts {
         HipaaAccountNumbers::Standard => base.to_owned(),

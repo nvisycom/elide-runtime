@@ -1,33 +1,30 @@
-//! Compile a slice of [`Policy`] into an
-//! [`LabelCatalog`].
+//! Compile a slice of [`Policy`] into an [`LabelCatalog`].
 //!
-//! Walks every policy's [`labels`] block and unions the builtin
-//! selections and the inline custom schemas into one catalog. The
-//! union is strict: an unknown builtin name, two policies
-//! contributing a custom [`Label`] with the same id but different
-//! contents, or a custom label whose id shadows a builtin all
-//! fail the request with a [`Configuration`](ErrorKind::Configuration)
-//! error at request-compile time. Silent last-write-wins semantics
-//! would let policy A's authoring intent be quietly overwritten by
-//! policy B's: the wrong posture for a governance surface.
+//! Walks every policy's [`labels`] block and unions the builtin selections and
+//! the inline custom schemas into one catalog. The union is strict: an unknown
+//! builtin name, two policies contributing a custom [`Label`] with the same id
+//! but different contents, or a custom label whose id shadows a builtin all
+//! fail the request with a [`Configuration`] error at request-compile time.
+//! Silent last-write-wins semantics would let policy A's authoring intent be
+//! quietly overwritten by policy B's: the wrong posture for a governance
+//! surface.
 //!
-//! Groups do not stamp synthetic tags on the catalog. Group
-//! membership is resolved by the selector when it compiles
-//! [`Predicate::LabelInScope`], so no shared string namespace
-//! exists that a [`Predicate::TagOneOf`] could exploit to bypass
-//! per-policy group scoping.
+//! Groups do not stamp synthetic tags on the catalog. Group membership is
+//! resolved by the selector when it compiles [`Predicate::LabelInScope`], so no
+//! shared string namespace exists that a [`Predicate::TagOneOf`] could exploit
+//! to bypass per-policy group scoping.
 //!
-//! Lives here because the collision policy is authoring policy:
-//! what makes a *set* of policies well-formed is the same kind of
-//! question as what makes one policy well-formed, and both belong
-//! to the crate that defines them. The engine only consumes the
-//! catalog this produces.
+//! Lives here because the collision policy is authoring policy: what makes a
+//! *set* of policies well-formed is the same kind of question as what makes one
+//! policy well-formed, and both belong to the crate that defines them. The
+//! engine only consumes the catalog this produces.
 //!
 //! [`Label`]: elide::entity::Label
 //! [`Policy`]: crate::policy::Policy
 //! [`labels`]: crate::policy::Policy::label_scope
 //! [`Predicate::LabelInScope`]: crate::policy::Predicate::LabelInScope
 //! [`Predicate::TagOneOf`]: crate::policy::Predicate::TagOneOf
+//! [`Configuration`]: ErrorKind::Configuration
 
 use std::sync::OnceLock;
 
@@ -40,35 +37,33 @@ use crate::validate::{validate_matchers, validate_policies};
 
 /// Compile the label catalog for a request from its policy set.
 ///
-/// Every policy contributes its [`labels`] block; builtins are
-/// resolved once against the cached full builtin catalog, custom
-/// labels are inserted as-is.
+/// Every policy contributes its [`labels`] block; builtins are resolved once
+/// against the cached full builtin catalog, custom labels are inserted as-is.
 ///
-/// Rejects the request as a [`Configuration`](ErrorKind::Configuration)
-/// error if:
+/// Rejects the request as a [`Configuration`] error if:
 ///
-/// - a rule references a scope its own policy never declared, a
-///   policy declares a scope twice, or a policy carrying operators
-///   declares scopes but no labels in any of them. These are checked
-///   first, so a catalog never compiles from a policy set whose
-///   rules would resolve against the wrong labels or none;
-/// - a `labels.builtins` entry names a label the shipped elide
-///   catalog does not know about (typo caught at request compile,
-///   not silent underfire at apply time);
-/// - a `labels.custom` id equals a shipped builtin id (silent
-///   builtin shadowing would strip elide's carefully-curated
-///   `pii` / `phi` / `pci` tags for every rule in the request);
-/// - two policies contribute a `labels.custom` [`Label`] with the
-///   same id but structurally different contents (byte-identical
-///   redeclaration across templates is fine);
-/// - the compiled catalog is empty — no policies, or none naming
-///   a label. Elide reads an empty catalog as a request for no
-///   entity types and detects nothing, so such a request can only
-///   ever return an empty report. Failing here names the cause
-///   rather than handing back a clean empty answer.
+/// - a rule references a scope its own policy never declared, a policy declares
+///   a scope twice, or a policy carrying operators declares scopes but no
+///   labels in any of them. These are checked first, so a catalog never
+///   compiles from a policy set whose rules would resolve against the wrong
+///   labels or none;
+/// - a `labels.builtins` entry names a label the shipped elide catalog does not
+///   know about (typo caught at request compile, not silent underfire at apply
+///   time);
+/// - a `labels.custom` id equals a shipped builtin id (silent builtin shadowing
+///   would strip elide's carefully-curated `pii` / `phi` / `pci` tags for every
+///   rule in the request);
+/// - two policies contribute a `labels.custom` [`Label`] with the same id but
+///   structurally different contents (byte-identical redeclaration across
+///   templates is fine);
+/// - the compiled catalog is empty — no policies, or none naming a label. Elide
+///   reads an empty catalog as a request for no entity types and detects
+///   nothing, so such a request can only ever return an empty report. Failing
+///   here names the cause rather than handing back a clean empty answer.
 ///
 /// [`labels`]: crate::policy::Policy::label_scope
 /// [`Label`]: elide::entity::Label
+/// [`Configuration`]: ErrorKind::Configuration
 pub fn compile_catalog(policies: &[Policy], recognition: &[Recognition]) -> Result<LabelCatalog> {
     validate_policies(policies)?;
     let mut catalog = LabelCatalog::new();
@@ -92,10 +87,10 @@ pub fn compile_catalog(policies: &[Policy], recognition: &[Recognition]) -> Resu
 
 /// Insert the labels this request introduces.
 ///
-/// Request-wide, so a label is declared once however many policies
-/// scope it. A custom id colliding with a shipped builtin is
-/// refused: it would shadow elide's own definition, and every rule
-/// naming that label would silently act on the wrong schema.
+/// Request-wide, so a label is declared once however many policies scope it. A
+/// custom id colliding with a shipped builtin is refused: it would shadow
+/// elide's own definition, and every rule naming that label would silently act
+/// on the wrong schema.
 fn insert_custom(catalog: &mut LabelCatalog, recognition: &[Recognition]) -> Result<()> {
     let builtins = builtin_catalog();
     for label in recognition.iter().flat_map(|r| &r.custom) {
@@ -161,10 +156,9 @@ fn insert_params(catalog: &mut LabelCatalog, policy: &Policy) -> Result<()> {
     Ok(())
 }
 
-/// The full builtin label catalog from `elide-core`, built once
-/// and reused for every request. [`LabelCatalog::with_builtins`]
-/// walks `BUILT_INS` and clones every label: cheap once, wasteful
-/// per-request.
+/// The full builtin label catalog from `elide-core`, built once and reused for
+/// every request. [`LabelCatalog::with_builtins`] walks `BUILT_INS` and clones
+/// every label: cheap once, wasteful per-request.
 ///
 /// [`LabelCatalog::with_builtins`]: elide::entity::LabelCatalog::with_builtins
 fn builtin_catalog() -> &'static LabelCatalog {
@@ -253,10 +247,10 @@ mod tests {
         assert!(catalog.contains(&LabelRef::new("project_code")));
     }
 
-    /// Two sources composing the same label is a shared vocabulary
-    /// and unions cleanly; two *different* definitions for one id is
-    /// a caller bug, and keeping the last silently would misredact
-    /// under the wrong schema and tags.
+    /// Two sources composing the same label is a shared vocabulary and unions
+    /// cleanly; two *different* definitions for one id is a caller bug, and
+    /// keeping the last silently would misredact under the wrong schema and
+    /// tags.
     #[test]
     fn conflicting_custom_definitions_are_refused() {
         let p = policy_scoping(vec![LabelRef::new("project_code")]);
@@ -282,9 +276,9 @@ mod tests {
         );
     }
 
-    /// A label the request introduces is shared: two policies both
-    /// scoping it is one label, not a collision. Declaring it per
-    /// policy is what made that a conflict to police.
+    /// A label the request introduces is shared: two policies both scoping it
+    /// is one label, not a collision. Declaring it per policy is what made that
+    /// a conflict to police.
     #[test]
     fn two_policies_may_scope_one_custom_label() {
         let a = policy_named(
@@ -377,9 +371,9 @@ mod tests {
         );
     }
 
-    /// A policy's scope is its scopes, whatever the label's origin.
-    /// A request-introduced label reaches a policy by being scoped,
-    /// exactly as a shipped one does.
+    /// A policy's scope is its scopes, whatever the label's origin. A
+    /// request-introduced label reaches a policy by being scoped, exactly as a
+    /// shipped one does.
     #[test]
     fn label_scope_is_the_union_of_the_scopes() {
         let p = policy_scoping(vec![
@@ -395,8 +389,8 @@ mod tests {
         assert_eq!(scope.len(), 2);
     }
 
-    /// A request declaring `matchers`, each detecting `project_code`,
-    /// which it introduces.
+    /// A request declaring `matchers`, each detecting `project_code`, which it
+    /// introduces.
     fn matching(matchers: Vec<CustomMatcher>) -> Recognition {
         Recognition {
             custom: vec![Label::new("project_code", "Project code")],
@@ -419,8 +413,7 @@ mod tests {
         }
     }
 
-    /// The reason `matchers` is refused under a policy scoping
-    /// `project_code`.
+    /// The reason `matchers` is refused under a policy scoping `project_code`.
     fn refusal(matchers: Vec<CustomMatcher>) -> String {
         let policy = policy_scoping(vec![LabelRef::new("project_code")]);
         let err = compile_catalog(std::slice::from_ref(&policy), &[matching(matchers)])
@@ -460,8 +453,8 @@ mod tests {
         assert!(message.contains("custom matchers"), "{message}");
     }
 
-    /// A clamp side applies only with both its threshold and its
-    /// bucket, so setting one alone is refused, naming the policy.
+    /// A clamp side applies only with both its threshold and its bucket, so
+    /// setting one alone is refused, naming the policy.
     #[test]
     fn a_clamp_side_needs_its_threshold_and_bucket_together() {
         let clamp = |ceiling, ceiling_bucket| TextRedaction::Clamp {

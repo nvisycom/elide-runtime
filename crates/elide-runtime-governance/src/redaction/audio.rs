@@ -1,19 +1,16 @@
-//! [`AudioRedaction`]: the operator spec an audio-modality policy
-//! rule carries.
+//! [`AudioRedaction`]: the operator spec an audio-modality policy rule carries.
 //!
-//! Each variant mirrors an elide built-in operator the engine
-//! constructs at apply time:
+//! Each variant mirrors an elide built-in operator the engine constructs at
+//! apply time:
 //!
-//! - [`AudioRedaction::Remove`] → `elide::redaction::operators::Remove`
-//!   cuts the interval out, shortening the clip.
-//! - [`AudioRedaction::Keep`] → `elide::redaction::operators::Keep`
-//!   passes the interval through unchanged.
-//! - [`AudioRedaction::Cover`] → `elide::redaction::operators::Cover`
-//!   silences the interval in place, preserving the clip's length
-//!   and downstream timing.
-//! - [`AudioRedaction::Beep`] → `elide::redaction::operators::Beep`
-//!   overlays a tone over the interval (the broadcast-bleep
-//!   treatment).
+//! - [`AudioRedaction::Remove`] → `elide::redaction::operators::Remove` cuts
+//!   the interval out, shortening the clip.
+//! - [`AudioRedaction::Keep`] → `elide::redaction::operators::Keep` passes the
+//!   interval through unchanged.
+//! - [`AudioRedaction::Cover`] → `elide::redaction::operators::Cover` silences
+//!   the interval in place, preserving the clip's length and downstream timing.
+//! - [`AudioRedaction::Beep`] → `elide::redaction::operators::Beep` overlays a
+//!   tone over the interval (the broadcast-bleep treatment).
 
 use elide::modality::audio::Waveform;
 use schemars::JsonSchema;
@@ -29,15 +26,14 @@ pub enum AudioRedaction {
     /// Pass the interval through unchanged.
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Keep,
-    /// Silence the matched interval in place, preserving clip length
-    /// and later timing.
+    /// Silence the matched interval in place, preserving clip length and later
+    /// timing.
     #[serde(deserialize_with = "elide_runtime_core::strict::unit_variant")]
     Cover,
-    /// Overlay a tone over the matched interval (the broadcast
-    /// "bleep"); preserves duration.
+    /// Overlay a tone over the matched interval (the broadcast "bleep");
+    /// preserves duration.
     Beep {
-        /// Tone frequency in Hertz, by default 1 kHz, the broadcast
-        /// convention.
+        /// Tone frequency in Hertz, by default 1 kHz, the broadcast convention.
         #[serde(default = "default_beep_hz")]
         hz: f32,
         /// Peak amplitude in `0.0..=1.0` of full scale, by default 0.5.

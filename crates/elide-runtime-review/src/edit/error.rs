@@ -1,9 +1,8 @@
 //! [`EditError`]: why an edit set cannot be applied to a report.
 //!
-//! Structured rather than a formatted string, because the caller
-//! that hits one is usually answering an HTTP request: it needs the
-//! entity to point at and the reason to classify, not prose to
-//! re-parse.
+//! Structured rather than a formatted string, because the caller that hits one
+//! is usually answering an HTTP request: it needs the entity to point at and
+//! the reason to classify, not prose to re-parse.
 
 use core::fmt;
 
@@ -11,22 +10,22 @@ use elide::modality::Modality;
 use elide::{Error, ErrorKind};
 use uuid::Uuid;
 
-/// Why an [`EditSet`](super::EditSet) cannot be applied to a report: a
-/// contradiction, a bad target, or a refusal.
+/// Why an [`EditSet`] cannot be applied to a report: a contradiction, a bad
+/// target, or a refusal.
 ///
-/// Both variants name the entity at fault, so a caller answering a
-/// request can point the reviewer at the edit to fix. Who made that
-/// edit is not here: the caller still holds the set it submitted,
-/// and the entity plus the operation names identify the pair.
+/// Both variants name the entity at fault, so a caller answering a request can
+/// point the reviewer at the edit to fix. Who made that edit is not here: the
+/// caller still holds the set it submitted, and the entity plus the operation
+/// names identify the pair.
+///
+/// [`EditSet`]: super::EditSet
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum EditError {
-    /// Two edits answer the same question about one entity
-    /// differently.
+    /// Two edits answer the same question about one entity differently.
     ///
-    /// Two labels for one retag, say. Neither can be preferred
-    /// without discarding a decision a reviewer made, so the set is
-    /// rejected instead.
+    /// Two labels for one retag, say. Neither can be preferred without
+    /// discarding a decision a reviewer made, so the set is rejected instead.
     Contradiction {
         /// The entity both edits name.
         entity_id: Uuid,
@@ -37,63 +36,61 @@ pub enum EditError {
         /// The operation that contradicts it.
         later: &'static str,
     },
-    /// An add names a part the report does not hold *for this
-    /// modality*.
+    /// An add names a part the report does not hold *for this modality*.
     ///
-    /// The path is unknown, or a real one holding another medium.
-    /// Rejected rather than skipped for the same reason as an
-    /// unknown target: landing drops an add whose part does not
-    /// resolve, as another modality or not at all, so the addition
-    /// would vanish and the reviewer would be told it landed.
+    /// The path is unknown, or a real one holding another medium. Rejected
+    /// rather than skipped for the same reason as an unknown target: landing
+    /// drops an add whose part does not resolve, as another modality or not at
+    /// all, so the addition would vanish and the reviewer would be told it
+    /// landed.
     UnknownPart {
-        /// The part path the edit names within the document, empty
-        /// for the document's own content.
+        /// The part path the edit names within the document, empty for the
+        /// document's own content.
         part: Vec<String>,
-        /// The modality the add carries, which is what the part was
-        /// searched for.
+        /// The modality the add carries, which is what the part was searched
+        /// for.
         modality: &'static str,
     },
     /// An edit names an entity the report does not hold.
     ///
-    /// The id is stale, or filed under the wrong modality.
-    /// Rejected rather than skipped: applying is silent about a
-    /// target it cannot find, so a reviewer would be told their
-    /// decision took effect when the document says otherwise.
+    /// The id is stale, or filed under the wrong modality. Rejected rather than
+    /// skipped: applying is silent about a target it cannot find, so a reviewer
+    /// would be told their decision took effect when the document says
+    /// otherwise.
     UnknownTarget {
         /// The entity the edit names.
         entity_id: Uuid,
-        /// The modality bucket it was filed under, which is where
-        /// the report was searched.
+        /// The modality bucket it was filed under, which is where the report
+        /// was searched.
         modality: &'static str,
     },
-    /// A hidden-content decision names an id that is not a
-    /// hidden-content item on the report.
+    /// A hidden-content decision names an id that is not a hidden-content item
+    /// on the report.
     ///
-    /// The id is stale, or names a detection rather than a metadata
-    /// field or collaboration item. Rejected for the same reason as an
-    /// unknown target: removing or keeping it would do nothing, and
-    /// the reviewer would be told it did.
+    /// The id is stale, or names a detection rather than a metadata field or
+    /// collaboration item. Rejected for the same reason as an unknown target:
+    /// removing or keeping it would do nothing, and the reviewer would be told
+    /// it did.
     NotHiddenContent {
         /// The id the decision names.
         entity_id: Uuid,
     },
     /// An add, retag, or suppress names a hidden-content item.
     ///
-    /// Such an item is decided through the set's `hidden` decisions
-    /// alone. Rejected rather than applied beside them: suppressing an
-    /// item while also removing it answers what happens to it twice.
+    /// Such an item is decided through the set's `hidden` decisions alone.
+    /// Rejected rather than applied beside them: suppressing an item while also
+    /// removing it answers what happens to it twice.
     HiddenContentItem {
         /// The item's id.
         entity_id: Uuid,
         /// The modality bucket the edit was filed under.
         modality: &'static str,
     },
-    /// elide refused the review the edits make, so none of them is
-    /// applied.
+    /// elide refused the review the edits make, so none of them is applied.
     ///
-    /// The cause is no actor named, a report changed since the edits
-    /// were made against it, or a review policy declining an edit.
-    /// elide checks every edit before it records any.
+    /// The cause is no actor named, a report changed since the edits were made
+    /// against it, or a review policy declining an edit. elide checks every
+    /// edit before it records any.
     Refused {
         /// What kind of failure elide reported.
         kind: ErrorKind,
@@ -210,8 +207,8 @@ impl fmt::Display for EditError {
 impl core::error::Error for EditError {}
 
 impl From<EditError> for Error {
-    /// So a caller with no interest in the distinction can use `?`
-    /// against elide's own error type.
+    /// So a caller with no interest in the distinction can use `?` against
+    /// elide's own error type.
     fn from(error: EditError) -> Self {
         let kind = match &error {
             EditError::Refused { kind, .. } => *kind,

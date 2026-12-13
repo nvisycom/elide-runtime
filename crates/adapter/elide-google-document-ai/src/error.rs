@@ -1,8 +1,8 @@
 //! Error translation: [`google_cloud_documentai_v1::Error`] →
 //! [`elide_core::Error`].
 //!
-//! Crate-private — the public API reports [`elide_core::Error`]; this is
-//! the internal seam the backend uses before bubbling up.
+//! Crate-private — the public API reports [`elide_core::Error`]; this is the
+//! internal seam the backend uses before bubbling up.
 
 use elide_core::{Error, ErrorKind};
 use google_cloud_documentai_v1::Error as DocumentAiError;
@@ -20,9 +20,9 @@ pub(crate) enum DocumentAiBackendError {
 
 impl From<DocumentAiBackendError> for Error {
     /// [`ErrorKind::Transport`] for a call that failed before the service
-    /// answered and may be worth retrying; [`ErrorKind::Provider`] for
-    /// anything the service answered, and for the client-side failures
-    /// that would repeat.
+    /// answered and may be worth retrying; [`ErrorKind::Provider`] for anything
+    /// the service answered, and for the client-side failures that would
+    /// repeat.
     fn from(err: DocumentAiBackendError) -> Self {
         let kind = match &err {
             // Encoding the request or decoding its reply failed. Neither

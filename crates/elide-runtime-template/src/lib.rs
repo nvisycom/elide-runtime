@@ -2,50 +2,41 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![doc = include_str!("../README.md")]
 
-//! Layers on top of the [elide] toolkit. This crate adds
-//! ready-to-run [`Policy`]s for common regulatory
-//! postures (HIPAA §164.514, GDPR Article 9, PCI DSS, CCPA / CPRA)
-//! so callers submit a template instead of authoring the
+//! Layers on top of the [elide] toolkit. This crate adds ready-to-run
+//! [`Policy`]s for common regulatory postures (HIPAA §164.514, GDPR Article 9,
+//! PCI DSS, CCPA / CPRA) so callers submit a template instead of authoring the
 //! governance surface by hand.
-//!
-//! [elide]: elide
 //!
 //! ## Architecture
 //!
-//! [`PolicyTemplate`] enumerates the regulatory postures this
-//! crate ships. Variants that admit more than one shipped posture
-//! carry their axes as fields: e.g.
-//! [`PolicyTemplate::PciDss`] carries a [`PciDssPart`] picking
-//! between §3.5.1 PAN render (with a nested [`PciPanRender`]
-//! choice) and §3.3.1 SAV erasure;
-//! [`PolicyTemplate::GdprArticle9`] carries a
-//! [`GdprArticle9Treatment`] picking erasure vs. pseudonymization
-//! for the Article 9(2) lawful-basis case, plus a
-//! [`GdprSensitiveScope`] widening the label set.
+//! [`PolicyTemplate`] enumerates the regulatory postures this crate ships.
+//! Variants that admit more than one shipped posture carry their axes as
+//! fields: e.g. [`PolicyTemplate::PciDss`] carries a [`PciDssPart`] picking
+//! between §3.5.1 PAN render (with a nested [`PciPanRender`] choice) and §3.3.1
+//! SAV erasure; [`PolicyTemplate::GdprArticle9`] carries a
+//! [`GdprArticle9Treatment`] picking erasure vs. pseudonymization for the
+//! Article 9(2) lawful-basis case, plus a [`GdprSensitiveScope`] widening the
+//! label set.
 //!
-//! [`PolicyTemplate::build`] materializes the picked variant
-//! into a [`Template`]: the [`Policy`] carrying its
-//! own inline [`LabelScope`]s, matched to how the engine
-//! consumes it. Callers hand `template.policy` (as a
-//! one-element slice via [`std::slice::from_ref`]) to
-//! `Engine::analyze` / `Engine::anonymize`, or compose several
-//! templates' policies into one slice when they want more than
-//! one regulatory posture per request.
+//! [`PolicyTemplate::build`] materializes the picked variant into a
+//! [`Template`]: the [`Policy`] carrying its own inline [`LabelScope`]s,
+//! matched to how the engine consumes it. Callers hand `template.policy` (as a
+//! one-element slice via [`std::slice::from_ref`]) to `Engine::analyze` /
+//! `Engine::anonymize`, or compose several templates' policies into one slice
+//! when they want more than one regulatory posture per request.
 //!
-//! Templates are plain data. Nothing is registered globally, and
-//! no template constructor talks to the engine or hits I/O. A
-//! caller wanting to diverge from the shipped operator (say,
-//! swap the default [`TextRedaction::Remove`] for a
-//! [`TextRedaction::Pseudonymize`] for retained analytics use)
-//! mutates the returned [`Policy`] before submitting.
+//! Templates are plain data. Nothing is registered globally, and no template
+//! constructor talks to the engine or hits I/O. A caller wanting to diverge
+//! from the shipped operator (say, swap the default [`TextRedaction::Remove`]
+//! for a [`TextRedaction::Pseudonymize`] for retained analytics use) mutates
+//! the returned [`Policy`] before submitting.
 //!
-//! Every [`Template`] carries a machine [`Template::id`]
-//! (snake_case) distinct from its display [`Template::name`],
-//! mirroring how elide's `Label` splits identity from display.
-//! Plus its own [`Version`] and the [`Date`] the regulatory
-//! text became effective, distinct from the runtime's release
-//! version: a customer that must pin to a snapshot pins
-//! [`Template::version`], not the crate version.
+//! Every [`Template`] carries a machine [`Template::id`] (snake_case) distinct
+//! from its display [`Template::name`], mirroring how elide's `Label` splits
+//! identity from display. Plus its own [`Version`] and the [`Date`] the
+//! regulatory text became effective, distinct from the runtime's release
+//! version: a customer that must pin to a snapshot pins [`Template::version`],
+//! not the crate version.
 //!
 //! [`Date`]: jiff::civil::Date
 //! [`LabelScope`]: elide_runtime_governance::policy::LabelScope
@@ -67,12 +58,12 @@ use self::template::{ccpa, gdpr, hipaa, pci};
 
 /// A regulatory posture the runtime ships a [`Template`] for.
 ///
-/// An object tagged by `kind`, like a [`Predicate`] or a
-/// [`TextRedaction`]: a posture's options sit beside its `kind`, and
-/// an option that is itself tagged nests.
+/// An object tagged by `kind`, like a [`Predicate`] or a [`TextRedaction`]: a
+/// posture's options sit beside its `kind`, and an option that is itself tagged
+/// nests.
 ///
-/// `kind` names the posture, not a template's [`id`]: one posture
-/// yields different templates depending on its options.
+/// `kind` names the posture, not a template's [`id`]: one posture yields
+/// different templates depending on its options.
 ///
 /// [`Predicate`]: elide_runtime_governance::policy::Predicate
 /// [`TextRedaction`]: elide_runtime_governance::redaction::TextRedaction
@@ -90,59 +81,58 @@ use self::template::{ccpa, gdpr, hipaa, pci};
 pub enum PolicyTemplate {
     /// HIPAA §164.514 de-identification.
     HipaaDeidentification {
-        /// Which §164.514 method to apply; [`HipaaDeidMethod`] sets
-        /// out the tradeoff.
+        /// Which §164.514 method to apply; [`HipaaDeidMethod`] sets out the
+        /// tradeoff.
         method: HipaaDeidMethod,
-        /// Which §(J) account-identifier labels to remove,
-        /// [`standard`](HipaaAccountNumbers::Standard) by default.
+        /// Which §(J) account-identifier labels to remove, [`standard`] by
+        /// default.
         ///
-        /// The default covers bank account, IBAN, and payment card.
-        /// Pick [`extended`](HipaaAccountNumbers::Extended) to add crypto
-        /// wallet addresses under the §(R) catch-all reading.
+        /// The default covers bank account, IBAN, and payment card. Pick
+        /// [`extended`] to add crypto wallet addresses under the §(R) catch-all
+        /// reading.
+        ///
+        /// [`standard`]: HipaaAccountNumbers::Standard
+        /// [`extended`]: HipaaAccountNumbers::Extended
         #[serde(default)]
         accounts: HipaaAccountNumbers,
     },
-    /// GDPR Article 9 special categories of personal data, optionally
-    /// widened.
+    /// GDPR Article 9 special categories of personal data, optionally widened.
     ///
-    /// `scope` can widen them with re-identification
-    /// quasi-identifiers or Article 10 criminal-justice labels.
+    /// `scope` can widen them with re-identification quasi-identifiers or
+    /// Article 10 criminal-justice labels.
     GdprArticle9 {
-        /// Which operator to apply to matches;
-        /// [`GdprArticle9Treatment`] sets out the tradeoff.
+        /// Which operator to apply to matches; [`GdprArticle9Treatment`] sets
+        /// out the tradeoff.
         treatment: GdprArticle9Treatment,
-        /// Which sensitive-data labels to cover,
-        /// [`article9`](GdprSensitiveScope::Article9) by default.
+        /// Which sensitive-data labels to cover, [`article9`] by default.
         ///
-        /// The default covers the nine Article 9(1) categories only.
-        /// Pick [`article9_with_reid_hardening`] to add the
-        /// quasi-identifier set, or [`article9_and10`] to also cover
-        /// Article 10 criminal-justice data.
+        /// The default covers the nine Article 9(1) categories only. Pick
+        /// [`article9_with_reid_hardening`] to add the quasi-identifier set, or
+        /// [`article9_and10`] to also cover Article 10 criminal-justice data.
         ///
         /// [`article9_with_reid_hardening`]: GdprSensitiveScope::Article9WithReidHardening
         /// [`article9_and10`]: GdprSensitiveScope::Article9And10
+        /// [`article9`]: GdprSensitiveScope::Article9
         #[serde(default)]
         scope: GdprSensitiveScope,
     },
-    /// PCI DSS, for stored-PAN rendering or Sensitive Authentication
-    /// Data erasure.
+    /// PCI DSS, for stored-PAN rendering or Sensitive Authentication Data
+    /// erasure.
     ///
-    /// `part` picks between §3.5.1 stored-PAN render postures (with a
-    /// nested [`PciPanRender`] choice) and §3.3.1 Sensitive
-    /// Authentication Data erasure.
+    /// `part` picks between §3.5.1 stored-PAN render postures (with a nested
+    /// [`PciPanRender`] choice) and §3.3.1 Sensitive Authentication Data
+    /// erasure.
     PciDss {
-        /// Which DSS subsection this template addresses;
-        /// [`PciDssPart`] lists the shipped ones.
+        /// Which DSS subsection this template addresses; [`PciDssPart`] lists
+        /// the shipped ones.
         part: PciDssPart,
     },
-    /// CCPA "personal information" categories per Cal. Civ. Code
-    /// §1798.140(v).
+    /// CCPA "personal information" categories per Cal. Civ. Code §1798.140(v).
     ///
-    /// Ships a `ccpa_personal_information` [`LabelScope`] naming the
-    /// enumerated categories, plus a [`Policy`] using a
-    /// [`label_in_scope`] predicate to erase every match. Customers
-    /// commonly override the operator to [`pseudonymize`] where the
-    /// retained data drives analytics.
+    /// Ships a `ccpa_personal_information` [`LabelScope`] naming the enumerated
+    /// categories, plus a [`Policy`] using a [`label_in_scope`] predicate to
+    /// erase every match. Customers commonly override the operator to
+    /// [`pseudonymize`] where the retained data drives analytics.
     ///
     /// [`LabelScope`]: elide_runtime_governance::policy::LabelScope
     /// [`Policy`]: elide_runtime_governance::policy::Policy
@@ -152,11 +142,10 @@ pub enum PolicyTemplate {
 }
 
 impl PolicyTemplate {
-    /// Materialize this variant into a fresh [`Template`], the same one
-    /// on every call.
+    /// Materialize this variant into a fresh [`Template`], the same one on
+    /// every call.
     ///
-    /// Every id is derived from the template's own id, never
-    /// generated.
+    /// Every id is derived from the template's own id, never generated.
     #[must_use]
     pub fn build(self) -> Template {
         match self {
@@ -198,9 +187,9 @@ mod tests {
         postures.into_iter().map(PolicyTemplate::build).collect()
     }
 
-    /// A shipped policy names the very template and version it came
-    /// from, so a certificate's record of a policy's origin tells one
-    /// variant from another.
+    /// A shipped policy names the very template and version it came from, so a
+    /// certificate's record of a policy's origin tells one variant from
+    /// another.
     #[test]
     fn every_policy_names_its_own_template() {
         for template in every_template() {
@@ -214,8 +203,8 @@ mod tests {
         }
     }
 
-    /// Distinct postures have distinct identities, for the template
-    /// and for the policy it ships.
+    /// Distinct postures have distinct identities, for the template and for the
+    /// policy it ships.
     #[test]
     fn every_template_and_policy_is_distinct() {
         let templates = every_template();
@@ -226,9 +215,9 @@ mod tests {
         assert_eq!(policies.len(), templates.len(), "policy ids collide");
     }
 
-    /// A template choice refuses a field it does not know, at either
-    /// level: ignored, a misspelled option would quietly select the
-    /// default posture instead of the one asked for.
+    /// A template choice refuses a field it does not know, at either level:
+    /// ignored, a misspelled option would quietly select the default posture
+    /// instead of the one asked for.
     #[test]
     fn a_misspelled_option_is_refused() {
         let refused = |value: serde_json::Value| {
@@ -264,9 +253,8 @@ mod tests {
         assert!(refused(sav).contains("render"));
     }
 
-    /// Every schema example reads back as a template. schemars drops
-    /// an example that fails to serialize, so the count is checked
-    /// too.
+    /// Every schema example reads back as a template. schemars drops an example
+    /// that fails to serialize, so the count is checked too.
     #[test]
     fn the_schema_examples_read_back() {
         let schema = schemars::schema_for!(PolicyTemplate).to_value();

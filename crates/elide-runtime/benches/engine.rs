@@ -1,16 +1,14 @@
-//! The engine end to end: `analyze` then `anonymize`, through the
-//! same calls a host makes.
+//! The engine end to end: `analyze` then `anonymize`, through the same calls a
+//! host makes.
 //!
-//! elide's own pipeline bench covers detection and redaction over a
-//! hand-built orchestrator. This one goes through `Engine`, so it
-//! also carries what the runtime adds per request: decoding the
-//! document, compiling the policy set, recording each entity's
-//! policy pick, and re-encoding.
+//! elide's own pipeline bench covers detection and redaction over a hand-built
+//! orchestrator. This one goes through `Engine`, so it also carries what the
+//! runtime adds per request: decoding the document, compiling the policy set,
+//! recording each entity's policy pick, and re-encoding.
 //!
-//! The `Engine` is built once, as a deployment would. Each
-//! iteration starts from fresh bytes, since anonymize consumes the
-//! decoded document. Throughput is the document's byte size, so the
-//! figure extrapolates to real documents.
+//! The `Engine` is built once, as a deployment would. Each iteration starts
+//! from fresh bytes, since anonymize consumes the decoded document. Throughput
+//! is the document's byte size, so the figure extrapolates to real documents.
 
 use std::hint::black_box;
 
@@ -27,16 +25,14 @@ use tokio::runtime::{Builder, Runtime};
 /// Who runs every redaction here, as its certificate names them.
 const REDACTOR: &str = "redactor@example.com";
 
-/// PII-dense prose: every paragraph carries several labels a
-/// template scopes, so detection and redaction both have work to
-/// do rather than scanning filler.
+/// PII-dense prose: every paragraph carries several labels a template scopes,
+/// so detection and redaction both have work to do rather than scanning filler.
 ///
-/// The card is the published Visa test number, which is Luhn-valid
-/// — the shipped pattern checks the digits, so an invented one
-/// would go undetected and quietly stop exercising `payment_card`,
-/// a label the CCPA scope covers. Split across a `concat!` so no
-/// PAN-shaped literal sits in the source for a secret scanner to
-/// flag.
+/// The card is the published Visa test number, which is Luhn-valid — the
+/// shipped pattern checks the digits, so an invented one would go undetected
+/// and quietly stop exercising `payment_card`, a label the CCPA scope covers.
+/// Split across a `concat!` so no PAN-shaped literal sits in the source for a
+/// secret scanner to flag.
 const PARAGRAPH: &str = concat!(
     "Contact alice.johnson@example.com or call +1 (628) 555-0175. ",
     "Card 4012 ",
@@ -60,9 +56,8 @@ fn runtime() -> Runtime {
         .expect("tokio runtime")
 }
 
-/// CCPA: one policy scoping many labels with a single terminal, so
-/// the number reflects the pipeline rather than a template's own
-/// rule count.
+/// CCPA: one policy scoping many labels with a single terminal, so the number
+/// reflects the pipeline rather than a template's own rule count.
 fn policies() -> Vec<Policy> {
     vec![PolicyTemplate::Ccpa.build().policy]
 }

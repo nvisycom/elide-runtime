@@ -1,12 +1,11 @@
 //! [`EditSet`]: every reviewer edit for one document, by modality.
 //!
-//! A list per modality rather than a map keyed by entity id: edits
-//! feed independent channels, so one entity can legitimately carry
-//! both a retag and a suppression. A map would hold one and
-//! silently drop the other.
+//! A list per modality rather than a map keyed by entity id: edits feed
+//! independent channels, so one entity can legitimately carry both a retag and
+//! a suppression. A map would hold one and silently drop the other.
 //!
-//! Ordered, so a contradiction is reported against the edit that
-//! caused it rather than against whichever the hash landed on last.
+//! Ordered, so a contradiction is reported against the edit that caused it
+//! rather than against whichever the hash landed on last.
 
 use std::collections::HashMap;
 
@@ -52,17 +51,17 @@ pub struct EditSet {
 }
 
 impl EditSet {
-    /// Record an edit, filing it under the modality of the entity it
-    /// names.
+    /// Record an edit, filing it under the modality of the entity it names.
     ///
-    /// Appends rather than replaces: edits feed independent
-    /// channels, so retagging an entity and suppressing it are both
-    /// legitimate at once. Two that answer the same question
-    /// differently are rejected by [`validate`](Self::validate).
+    /// Appends rather than replaces: edits feed independent channels, so
+    /// retagging an entity and suppressing it are both legitimate at once. Two
+    /// that answer the same question differently are rejected by [`validate`].
     ///
-    /// The modality is the entity's own, so an edit carrying a
-    /// location carries that modality's — a text entity cannot be
-    /// given an image span, and the mismatch will not compile.
+    /// The modality is the entity's own, so an edit carrying a location carries
+    /// that modality's — a text entity cannot be given an image span, and the
+    /// mismatch will not compile.
+    ///
+    /// [`validate`]: Self::validate
     pub fn edit<M: EditBucket>(&mut self, edit: Edit<M>) -> &mut Self {
         M::bucket_mut(self).push(edit);
         self
@@ -87,8 +86,8 @@ impl EditSet {
         before - bucket.len()
     }
 
-    /// Whether no modality carries an edit and no hidden-content
-    /// decision is recorded.
+    /// Whether no modality carries an edit and no hidden-content decision is
+    /// recorded.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.text.is_empty()
@@ -110,35 +109,36 @@ impl EditSet {
 
     /// Reject an edit set this report cannot take.
     ///
-    /// Two things go wrong, and both are silent without this. Two
-    /// edits can answer the same question about one entity
-    /// differently — two labels for one retag — and preferring
-    /// either would discard a decision a reviewer made. Or an edit
-    /// can name an entity the report does not hold, which landing
-    /// skips without a word, so a reviewer would be told their
-    /// decision took effect when the document says otherwise.
+    /// Two things go wrong, and both are silent without this. Two edits can
+    /// answer the same question about one entity differently — two labels for
+    /// one retag — and preferring either would discard a decision a reviewer
+    /// made. Or an edit can name an entity the report does not hold, which
+    /// landing skips without a word, so a reviewer would be told their decision
+    /// took effect when the document says otherwise.
     ///
-    /// [`apply`](Self::apply) runs this itself, so a caller needs
-    /// it only to check a set against a report *before* deciding to
-    /// apply — surfacing a conflict to a reviewer while they can
-    /// still resolve it, rather than at the point of no return.
+    /// [`apply`] runs this itself, so a caller needs it only to check a set
+    /// against a report *before* deciding to apply — surfacing a conflict to a
+    /// reviewer while they can still resolve it, rather than at the point of no
+    /// return.
     ///
-    /// Edits on different channels still compose, and composable
-    /// pairs still merge: a retag beside a suppression is two
-    /// legitimate decisions, two retags setting disjoint fields are
-    /// one correction split in two, and a repeated suppress is a
-    /// duplicate rather than a conflict.
+    /// Edits on different channels still compose, and composable pairs still
+    /// merge: a retag beside a suppression is two legitimate decisions, two
+    /// retags setting disjoint fields are one correction split in two, and a
+    /// repeated suppress is a duplicate rather than a conflict.
     ///
     /// # Errors
     ///
-    /// Returns the first [`EditError`] found. The set is unchanged
-    /// either way — nothing is applied until [`apply`](Self::apply).
+    /// Returns the first [`EditError`] found. The set is unchanged either way —
+    /// nothing is applied until [`apply`].
+    ///
+    /// [`apply`]: Self::apply
     pub fn validate(&self, report: &Report) -> Result<(), EditError> {
         self.validate_with(report, &HiddenItems::of(report))
     }
 
-    /// [`validate`](Self::validate), against `items`, the report's
-    /// hidden content indexed once.
+    /// [`validate`], against `items`, the report's hidden content indexed once.
+    ///
+    /// [`validate`]: Self::validate
     pub(crate) fn validate_with(
         &self,
         report: &Report,
@@ -152,13 +152,12 @@ impl EditSet {
     }
 }
 
-/// Reject contradictions and unknown targets among one modality's
-/// edits.
+/// Reject contradictions and unknown targets among one modality's edits.
 ///
-/// Tracks every edit already seen on a channel, not just the last:
-/// a retag setting the label, then one setting the location, then a
-/// second setting the label is a contradiction with the *first*,
-/// and comparing only against the most recent would miss it.
+/// Tracks every edit already seen on a channel, not just the last: a retag
+/// setting the label, then one setting the location, then a second setting the
+/// label is a contradiction with the *first*, and comparing only against the
+/// most recent would miss it.
 fn validate_modality<M: RedactableModality>(
     edits: &[Edit<M>],
     report: &Report,
@@ -216,14 +215,13 @@ fn validate_modality<M: RedactableModality>(
 
 /// Reaching one modality's edits generically.
 ///
-/// Typed calls are generic over the modality, and [`EditSet`]'s
-/// four lists are plain fields, so this maps one to the other.
+/// Typed calls are generic over the modality, and [`EditSet`]'s four lists are
+/// plain fields, so this maps one to the other.
 pub trait EditBucket: RedactableModality + Sized {
     /// This modality's edits, in the order they were recorded.
     fn bucket(set: &EditSet) -> &Vec<Edit<Self>>;
 
-    /// This modality's edits as a mutable list, for recording one onto
-    /// it.
+    /// This modality's edits as a mutable list, for recording one onto it.
     fn bucket_mut(set: &mut EditSet) -> &mut Vec<Edit<Self>>;
 }
 

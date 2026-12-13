@@ -2,13 +2,12 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![doc = include_str!("../README.md")]
 
-//! The primitives every runtime crate shares: what a caller asserts
-//! about a document ([`DocumentContext`]), how a file is identified
-//! ([`Sha256`]), and one walk
-//! over every modality ([`each_modality!`]).
+//! The primitives every runtime crate shares: what a caller asserts about a
+//! document ([`DocumentContext`]), how a file is identified ([`Sha256`]), and
+//! one walk over every modality ([`each_modality!`]).
 //!
-//! Nothing here is governance, deployment, or engine: those have
-//! their own crates, each building on this one.
+//! Nothing here is governance, deployment, or engine: those have their own
+//! crates, each building on this one.
 
 mod context;
 mod digest;
@@ -19,8 +18,8 @@ pub mod strict;
 #[cfg_attr(docsrs, doc(cfg(feature = "testing")))]
 pub mod testing;
 
-/// The path [`each_modality!`] names elide's modality markers by, so
-/// the macro expands the same in any crate. Not part of the API.
+/// The path [`each_modality!`] names elide's modality markers by, so the macro
+/// expands the same in any crate. Not part of the API.
 #[doc(hidden)]
 pub use elide as __elide;
 

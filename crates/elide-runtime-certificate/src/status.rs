@@ -9,12 +9,12 @@ use crate::DocumentCertificate;
 
 /// Where a release stands in the host's review, as the host knows it.
 ///
-/// Approval happens after the redaction runs, and the certificate is
-/// sealed when it is issued, so it is the host's to say, not the
-/// certificate's. It carries no data of its own: who approved, and
-/// when, is the host's own event in the
-/// [activity](DocumentCertificate::activity), so the two cannot
-/// disagree.
+/// Approval happens after the redaction runs, and the certificate is sealed
+/// when it is issued, so it is the host's to say, not the certificate's. It
+/// carries no data of its own: who approved, and when, is the host's own event
+/// in the [activity], so the two cannot disagree.
+///
+/// [activity]: DocumentCertificate::activity
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -22,13 +22,11 @@ pub enum CertificateApproval {
     /// The host does not track approval for this release.
     #[default]
     Untracked,
-    /// A review is open, or the host requires one, and no one has
-    /// approved yet.
+    /// A review is open, or the host requires one, and no one has approved yet.
     Pending,
     /// A reviewer signed off on this redaction's output.
     Approved,
-    /// A later redaction of the same document was approved in its
-    /// place.
+    /// A later redaction of the same document was approved in its place.
     Superseded,
 }
 
@@ -36,28 +34,26 @@ pub enum CertificateApproval {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CertificateStatus {
-    /// The release is final: approved, or nothing in it is left for a
-    /// person to check.
+    /// The release is final: approved, or nothing in it is left for a person to
+    /// check.
     Complete,
     /// A person must still look at the release before it is final.
     ///
-    /// Either a sign-off is pending, or, with no review, a finding was
-    /// left visible because no rule matched it.
+    /// Either a sign-off is pending, or, with no review, a finding was left
+    /// visible because no rule matched it.
     NeedsReview,
-    /// A later approved redaction of the same document replaced this
-    /// one.
+    /// A later approved redaction of the same document replaced this one.
     Superseded,
 }
 
 impl DocumentCertificate {
     /// The status the certificate shows under the host's `approval`.
     ///
-    /// The host's word wins: superseded, then approved, which is
-    /// complete even with an unmatched finding visible, since the
-    /// reviewer approved the output with it in view. A pending
-    /// review needs review. With no review, a finding left visible
-    /// because no rule matched it needs review, and anything else is
-    /// complete.
+    /// The host's word wins: superseded, then approved, which is complete even
+    /// with an unmatched finding visible, since the reviewer approved the
+    /// output with it in view. A pending review needs review. With no review, a
+    /// finding left visible because no rule matched it needs review, and
+    /// anything else is complete.
     #[must_use]
     pub fn status(&self, approval: CertificateApproval) -> CertificateStatus {
         match approval {

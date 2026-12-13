@@ -1,15 +1,14 @@
-//! [`BentoNer`]: a [`Backend`] backed by the
-//! `elide-ner` BentoML service.
+//! [`BentoNer`]: a [`Backend`] backed by the `elide-ner` BentoML service.
 //!
-//! Wire contract: `POST /recognize` accepts a batched list of
-//! requests (one schema-driven entity-extraction call per item)
-//! and returns the matching list of responses. Each request carries
-//! an entity schema. The Python models own the wire contract. Per-call
-//! correlation IDs propagate as `x-request-id` headers when set.
+//! Wire contract: `POST /recognize` accepts a batched list of requests (one
+//! schema-driven entity-extraction call per item) and returns the matching list
+//! of responses. Each request carries an entity schema. The Python models own
+//! the wire contract. Per-call correlation IDs propagate as `x-request-id`
+//! headers when set.
 //!
-//! Wire types live in the private `request` (outgoing) and
-//! `response` (incoming) submodules; only the public
-//! [`BentoNer`] backend is part of this crate's API.
+//! Wire types live in the private `request` (outgoing) and `response`
+//! (incoming) submodules; only the public [`BentoNer`] backend is part of this
+//! crate's API.
 //!
 //! [`Backend`]: elide_core::backend::Backend
 
@@ -35,34 +34,31 @@ const ROUTE: &str = "recognize";
 
 /// BentoML NER backend: entity recognition over an `elide-ner` service.
 ///
-/// Owns a cached [`Endpoint`] pointing at the `elide-ner`
-/// `/recognize` route, plus the per-deployment model id (named
-/// on every response it decodes) and a default per-label
-/// confidence threshold the service applies when a schema entry
-/// does not pin its own.
+/// Owns a cached [`Endpoint`] pointing at the `elide-ner` `/recognize` route,
+/// plus the per-deployment model id (named on every response it decodes) and a
+/// default per-label confidence threshold the service applies when a schema
+/// entry does not pin its own.
 #[derive(Debug, Clone)]
 pub struct BentoNer {
-    /// Pre-built endpoint at the `/recognize` route. Cloned per
-    /// call so per-request headers (`x-request-id`) layer onto a
-    /// fresh instance without rebuilding the route.
-    /// Kept past construction so readiness can be probed: `/readyz` is a
-    /// service-level endpoint, not a route, and `Endpoint` does not expose the
-    /// client it was built from.
+    /// Pre-built endpoint at the `/recognize` route. Cloned per call so
+    /// per-request headers (`x-request-id`) layer onto a fresh instance without
+    /// rebuilding the route. Kept past construction so readiness can be probed:
+    /// `/readyz` is a service-level endpoint, not a route, and `Endpoint` does
+    /// not expose the client it was built from.
     client: Client,
     endpoint: Endpoint,
     /// Service-side model identifier each response names.
     model_id: HipStr<'static>,
-    /// Default per-label confidence cutoff sent on every request.
-    /// Per-label thresholds in the schema override it.
+    /// Default per-label confidence cutoff sent on every request. Per-label
+    /// thresholds in the schema override it.
     default_threshold: f32,
 }
 
 impl BentoNer {
     /// Build from a service URL and the deployment's model id.
     ///
-    /// The default per-label threshold starts at `0.5`, which matches
-    /// the service's own default; use [`with_default_threshold`] to
-    /// override it.
+    /// The default per-label threshold starts at `0.5`, which matches the
+    /// service's own default; use [`with_default_threshold`] to override it.
     ///
     /// [`with_default_threshold`]: Self::with_default_threshold
     pub fn new(base_url: impl Into<String>, model_id: impl Into<HipStr<'static>>) -> Result<Self> {
@@ -78,8 +74,7 @@ impl BentoNer {
         })
     }
 
-    /// Wait for the service to report itself ready, or give up after
-    /// `timeout`.
+    /// Wait for the service to report itself ready, or give up after `timeout`.
     ///
     /// Construction does not connect, so the first call to a service that is
     /// still loading its model fails as a transport error — and the window is
@@ -88,9 +83,11 @@ impl BentoNer {
     /// alongside the service should wait here rather than discover this one
     /// failed request at a time.
     ///
-    /// Not called from [`new`](Self::new): construction stays non-async and
-    /// free, so a caller that already knows the service is up pays nothing,
-    /// and one that does not chooses its own deadline.
+    /// Not called from [`new`]: construction stays non-async and free, so a
+    /// caller that already knows the service is up pays nothing, and one that
+    /// does not chooses its own deadline.
+    ///
+    /// [`new`]: Self::new
     pub async fn wait_until_ready(&self, timeout: Duration, interval: Duration) -> Result<()> {
         self.client
             .wait_until_ready(timeout, interval)
@@ -101,19 +98,18 @@ impl BentoNer {
 
     /// Override the default confidence threshold sent on each request.
     ///
-    /// The service applies it when a schema entity has no per-label
-    /// `threshold` of its own.
+    /// The service applies it when a schema entity has no per-label `threshold`
+    /// of its own.
     #[must_use]
     pub fn with_default_threshold(mut self, threshold: f32) -> Self {
         self.default_threshold = threshold;
         self
     }
 
-    /// Send one batched `/recognize` POST end-to-end: encode
-    /// each [`NerRequest`] to its wire form, POST the batch
-    /// (layering `x-request-id` when any request carries a
-    /// correlation id), decode the wire responses back to
-    /// [`NerResponse`]s.
+    /// Send one batched `/recognize` POST end-to-end: encode each
+    /// [`NerRequest`] to its wire form, POST the batch (layering `x-request-id`
+    /// when any request carries a correlation id), decode the wire responses
+    /// back to [`NerResponse`]s.
     async fn post_recognize(
         &self,
         requests: &[NerRequest],
@@ -170,8 +166,7 @@ impl BentoNer {
 }
 
 impl BentoNer {
-    /// The model each response names: the one this deployment
-    /// configured.
+    /// The model each response names: the one this deployment configured.
     fn model(&self) -> ModelId {
         ModelId::new(self.model_id.clone())
     }
@@ -196,15 +191,17 @@ impl Backend for BentoNer {
 
     /// Overridden: the `elide-ner` service takes a batch in one POST, so the
     /// whole slice goes in a single round trip rather than the default's
-    /// sequential fan-out over [`call`](Self::call).
+    /// sequential fan-out over [`call`].
     ///
     /// Responses come back in request order. An empty batch makes no call.
     ///
-    /// The slice is sent as one POST, however long it is: the service splits
-    /// it into its own batch windows server-side. One POST must still finish
+    /// The slice is sent as one POST, however long it is: the service splits it
+    /// into its own batch windows server-side. One POST must still finish
     /// inside the service's request timeout, so a caller coalescing a whole
-    /// document wraps this in `elide::backend::limit::BatchChunked` to
-    /// spread it over several requests.
+    /// document wraps this in `elide::backend::limit::BatchChunked` to spread
+    /// it over several requests.
+    ///
+    /// [`call`]: Self::call
     async fn call_batch(&self, requests: Vec<NerRequest>) -> Result<Vec<NerResponse>> {
         if requests.is_empty() {
             return Ok(Vec::new());

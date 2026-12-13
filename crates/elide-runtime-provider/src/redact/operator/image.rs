@@ -1,9 +1,9 @@
 //! Image-modality operator builder.
 //!
 //! Symmetric with [`super::text`]: builds an [`ImageOp`] from an
-//! `ImageRedaction` spec, dispatches it onto a [`Target`] with
-//! the right concrete elide operator type. Image operators do
-//! not cross modalities, so the vocabulary lives on its own.
+//! `ImageRedaction` spec, dispatches it onto a [`Target`] with the right
+//! concrete elide operator type. Image operators do not cross modalities, so
+//! the vocabulary lives on its own.
 
 use elide::modality::image::Image;
 use elide::redaction::Anonymizer;
@@ -13,12 +13,13 @@ use elide_runtime_governance::redaction::ImageRedaction;
 
 use crate::redact::dispatch::Target;
 
-/// The operator an `ImageRedaction` names, attached by
-/// [`attach_to`](Self::attach_to).
+/// The operator an `ImageRedaction` names, attached by [`attach_to`].
 ///
-/// An enum rather than text's shared `Arc<dyn DynOperator<M>>`: no
-/// image operator seeds another's fallback, so each spec maps to one
-/// concrete operator, attached by value with no boxing.
+/// An enum rather than text's shared `Arc<dyn DynOperator<M>>`: no image
+/// operator seeds another's fallback, so each spec maps to one concrete
+/// operator, attached by value with no boxing.
+///
+/// [`attach_to`]: Self::attach_to
 pub(in crate::redact) enum ImageOp {
     Keep,
     Blur(Blur),
@@ -43,9 +44,11 @@ impl TryFrom<&ImageRedaction> for ImageOp {
 
     /// Build the operator `spec` names.
     ///
-    /// Fails with [`Configuration`](elide::ErrorKind::Configuration)
-    /// when elide rejects a parameter: a blur under one pixel or a
-    /// mosaic block under two would leave the region readable.
+    /// Fails with [`Configuration`] when elide rejects a parameter: a blur
+    /// under one pixel or a mosaic block under two would leave the region
+    /// readable.
+    ///
+    /// [`Configuration`]: elide::ErrorKind::Configuration
     fn try_from(spec: &ImageRedaction) -> Result<Self> {
         Ok(match spec {
             ImageRedaction::Keep => Self::Keep,

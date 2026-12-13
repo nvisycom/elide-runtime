@@ -1,7 +1,7 @@
 //! Helpers shared by the runtime's integration tests.
 //!
-//! Each test binary includes this module and uses a different part
-//! of it, so an item one binary leaves unused is expected.
+//! Each test binary includes this module and uses a different part of it, so an
+//! item one binary leaves unused is expected.
 #![allow(dead_code, unused_imports, unused_macros)]
 
 use std::io::{Cursor, Read};
@@ -37,8 +37,8 @@ pub const SAMPLE_TXT: &[u8] = include_bytes!("../testdata/sample.txt");
 /// The name the sample is analyzed and anonymized under.
 pub const SAMPLE_NAME: &str = "sample.txt";
 
-/// An engine over the default deployment: the built-in recognizers,
-/// no hosted backends.
+/// An engine over the default deployment: the built-in recognizers, no hosted
+/// backends.
 pub fn engine() -> Engine {
     Engine::new(Provider::new(Deployment::default()))
 }
@@ -53,8 +53,8 @@ pub fn sample() -> Document {
     doc(SAMPLE_NAME, SAMPLE_TXT)
 }
 
-/// A policy named `name` detecting `labels` under one scope named
-/// `scope`, with no rules and no fallback.
+/// A policy named `name` detecting `labels` under one scope named `scope`, with
+/// no rules and no fallback.
 pub fn scoped(name: &str, scope: &str, labels: &[&str]) -> Policy {
     Policy::new(Uuid::now_v7(), name.to_owned()).with_scopes(vec![LabelScope::new(
         scope.to_owned(),
@@ -62,8 +62,8 @@ pub fn scoped(name: &str, scope: &str, labels: &[&str]) -> Policy {
     )])
 }
 
-/// Remove text entities outright, leaving every other modality to
-/// the next rule.
+/// Remove text entities outright, leaving every other modality to the next
+/// rule.
 pub fn remove() -> ModalityRedactions {
     ModalityRedactions::text(TextRedaction::Remove)
 }
@@ -123,8 +123,7 @@ pub async fn anonymize(
         .expect("anonymize succeeds")
 }
 
-/// Analyze `document` under `policies`, then anonymize it, run by
-/// `by`.
+/// Analyze `document` under `policies`, then anonymize it, run by `by`.
 pub async fn redact(
     engine: &Engine,
     document: Document,
@@ -140,8 +139,8 @@ pub fn body(anonymized: &Anonymized) -> String {
     String::from_utf8(anonymized.document.bytes.to_vec()).expect("the redacted file is UTF-8")
 }
 
-/// `audit` written as JSON and read back against its digest, as a
-/// host stores and restores it between the passes.
+/// `audit` written as JSON and read back against its digest, as a host stores
+/// and restores it between the passes.
 pub fn round_trip(audit: &Audit) -> Audit {
     let json = serde_json::to_string(audit).expect("an audit serializes");
     let mut de = serde_json::Deserializer::from_str(&json);
@@ -173,12 +172,12 @@ pub fn zip_entry(archive: &[u8], name: &str) -> Vec<u8> {
     out
 }
 
-/// Write `bytes` to `tests/testdata/{stem}.{tag}` so a human can open
-/// the artefact after a run. Gitignored.
+/// Write `bytes` to `tests/testdata/{stem}.{tag}` so a human can open the
+/// artefact after a run. Gitignored.
 ///
-/// `tag` is everything after the stem's dot: `"out.docx"` for a
-/// redacted document, `"audit.json"` for a JSON audit,
-/// `"audit-entities.csv"` for a CSV table.
+/// `tag` is everything after the stem's dot: `"out.docx"` for a redacted
+/// document, `"audit.json"` for a JSON audit, `"audit-entities.csv"` for a CSV
+/// table.
 pub fn write_artefact(stem: &str, tag: &str, bytes: &[u8]) {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/testdata")
@@ -196,8 +195,7 @@ pub trait RootPart {
     ///
     /// # Errors
     ///
-    /// When the report holds no root part, or holds it as another
-    /// modality.
+    /// When the report holds no root part, or holds it as another modality.
     fn root<M: Modality>(&self) -> Result<Part<'_, M>> {
         self.report_parts().get::<M>(&PartId::root())
     }

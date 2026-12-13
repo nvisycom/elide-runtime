@@ -10,15 +10,14 @@ use uuid::Uuid;
 
 use crate::DocumentCertificate;
 
-/// One event in a document's history that only the host saw, such as
-/// its upload: `by` did `action`.
+/// One event in a document's history that only the host saw, such as its
+/// upload: `by` did `action`.
 ///
-/// The action is the host's own: its type `A` is whatever the host
-/// names its events by. A host serving the activity as data gives an
-/// enum its clients can translate. The PDF prints an action by its
-/// `Display`, after the actor's name, so the same history serves
-/// both: `Uploaded` displays as "uploaded the file". `String`, the
-/// default, is an action already worded.
+/// The action is the host's own: its type `A` is whatever the host names its
+/// events by. A host serving the activity as data gives an enum its clients can
+/// translate. The PDF prints an action by its `Display`, after the actor's
+/// name, so the same history serves both: `Uploaded` displays as "uploaded the
+/// file". `String`, the default, is an action already worded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(
     description = "One event in a document's history that only the host saw, such \
@@ -48,9 +47,11 @@ impl<A> HistoryEvent<A> {
 
 /// One entry in a document's activity: who did what, and when.
 ///
-/// `A` is the host's action type, as its [`HistoryEvent`]s give it.
-/// It reads flat, its [kind](CertificateActivityKind) beside who and when:
+/// `A` is the host's action type, as its [`HistoryEvent`]s give it. It reads
+/// flat, its [kind] beside who and when:
 /// `{ "at", "by", "kind": "reviewed", "findings": 2 }`.
+///
+/// [kind]: CertificateActivityKind
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(
     description = "One entry in a document's activity: who did what, and when. It \
@@ -70,12 +71,11 @@ pub struct CertificateActivity<A = String> {
 
 /// What happened in one [`CertificateActivity`].
 ///
-/// One `kind` names it, whoever's it is: `reviewed` and `redacted`
-/// with their `findings`, or the host's action itself. An action
-/// whose serde form is a string (`Uploaded` as `"uploaded"`) is the
-/// kind. Name no action `reviewed` or `redacted`: the schema reserves
-/// those kinds for the runtime's own, and an entry carrying
-/// `findings` reads back as one of them.
+/// One `kind` names it, whoever's it is: `reviewed` and `redacted` with their
+/// `findings`, or the host's action itself. An action whose serde form is a
+/// string (`Uploaded` as `"uploaded"`) is the kind. Name no action `reviewed`
+/// or `redacted`: the schema reserves those kinds for the runtime's own, and an
+/// entry carrying `findings` reads back as one of them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[schemars(transform = one_of)]
@@ -87,8 +87,8 @@ pub struct CertificateActivity<A = String> {
 pub enum CertificateActivityKind<A = String> {
     /// A reviewer's decisions, at their last one.
     Reviewed {
-        /// How many findings they decided on, each counted once
-        /// however many decisions they made about it.
+        /// How many findings they decided on, each counted once however many
+        /// decisions they made about it.
         findings: usize,
     },
     /// The redaction itself.
@@ -98,8 +98,8 @@ pub enum CertificateActivityKind<A = String> {
     },
     /// An event the host saw, as its history gave it.
     ///
-    /// Untagged, and last, so its action is the `kind` itself, read
-    /// only when no kind of the runtime's own matched.
+    /// Untagged, and last, so its action is the `kind` itself, read only when
+    /// no kind of the runtime's own matched.
     #[serde(untagged)]
     #[schemars(
         description = "An event the host saw, as its history gave it: its `kind` is \
@@ -112,15 +112,15 @@ pub enum CertificateActivityKind<A = String> {
     },
 }
 
-/// Describe the kinds as `oneOf`, where schemars gives an enum with
-/// an untagged variant `anyOf`.
+/// Describe the kinds as `oneOf`, where schemars gives an enum with an untagged
+/// variant `anyOf`.
 ///
-/// Code generators read `anyOf` beside an object's own properties as a
-/// loose union, and `oneOf` as the tagged one it is. For exactly one
-/// kind to match whatever the host's action type, the host's `kind`
-/// excludes the runtime's own, as reading one back does: a `String`
-/// action would otherwise match `"redacted"` too. The host's kind is
-/// the last, as serde requires of an untagged variant.
+/// Code generators read `anyOf` beside an object's own properties as a loose
+/// union, and `oneOf` as the tagged one it is. For exactly one kind to match
+/// whatever the host's action type, the host's `kind` excludes the runtime's
+/// own, as reading one back does: a `String` action would otherwise match
+/// `"redacted"` too. The host's kind is the last, as serde requires of an
+/// untagged variant.
 fn one_of(schema: &mut schemars::Schema) {
     let Some(mut kinds) = schema.remove("anyOf") else {
         return;
@@ -146,14 +146,12 @@ fn one_of(schema: &mut schemars::Schema) {
 impl DocumentCertificate {
     /// The document's activity, from the host's events to the redaction.
     ///
-    /// `history` gives the host's own events; the certificate adds one
-    /// entry per reviewer and one for the redaction, all in the order
-    /// they happened.
+    /// `history` gives the host's own events; the certificate adds one entry
+    /// per reviewer and one for the redaction, all in the order they happened.
     ///
-    /// A reviewer's entry sits at their last decision. The
-    /// redaction's sits when elide recorded it, or when the
-    /// certificate was issued if nothing was redacted. Entries at the
-    /// same time keep that order.
+    /// A reviewer's entry sits at their last decision. The redaction's sits
+    /// when elide recorded it, or when the certificate was issued if nothing
+    /// was redacted. Entries at the same time keep that order.
     #[must_use]
     pub fn activity<A: Clone>(&self, history: &[HistoryEvent<A>]) -> Vec<CertificateActivity<A>> {
         let mut activity: Vec<CertificateActivity<A>> = history

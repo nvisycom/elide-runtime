@@ -49,8 +49,8 @@ fn dropped_phone() -> Entity<Text> {
     entity
 }
 
-/// A document whose body holds `body`, and which embeds an image
-/// nothing was found in.
+/// A document whose body holds `body`, and which embeds an image nothing was
+/// found in.
 fn report(body: Vec<Entity<Text>>) -> Report {
     Report::new(["report.docx"].digest())
         .insert_part::<Text>(PartId::root(), body)

@@ -1,37 +1,35 @@
-//! GDPR Article 9: special categories of personal data, with
-//! optional extensions to Article 10 and Recital 26.
+//! GDPR Article 9: special categories of personal data, with optional
+//! extensions to Article 10 and Recital 26.
 //!
-//! Article 9(1) prohibits processing of nine categories of
-//! personal data by default (racial/ethnic origin, political
-//! opinions, religious/philosophical beliefs, trade-union
-//! membership, genetic data, biometric data used to uniquely
-//! identify a person, health data, sex life, sexual orientation).
+//! Article 9(1) prohibits processing of nine categories of personal data by
+//! default (racial/ethnic origin, political opinions, religious/philosophical
+//! beliefs, trade-union membership, genetic data, biometric data used to
+//! uniquely identify a person, health data, sex life, sexual orientation).
 //!
-//! Article 9(2) enumerates ten lawful-basis carve-outs (explicit
-//! consent, employment law, vital interests, public interest in
-//! public health, ...) that permit processing. Callers invoking
-//! one of those carve-outs commonly need to retain the
-//! special-category data with per-entity identity preserved
-//! across mentions: pseudonymization rather than erasure.
+//! Article 9(2) enumerates ten lawful-basis carve-outs (explicit consent,
+//! employment law, vital interests, public interest in public health, ...) that
+//! permit processing. Callers invoking one of those carve-outs commonly need to
+//! retain the special-category data with per-entity identity preserved across
+//! mentions: pseudonymization rather than erasure.
 //!
 //! Two shape axes:
 //!
-//! - [`GdprArticle9Treatment`] picks between the two shipped
-//!   postures: [`Erase`](GdprArticle9Treatment::Erase) for the
-//!   default no-lawful-basis posture, and
-//!   [`Pseudonymize`](GdprArticle9Treatment::Pseudonymize) for
-//!   the carve-out-backed retention posture.
-//! - [`GdprSensitiveScope`] widens the label set: the default
-//!   [`Article9`](GdprSensitiveScope::Article9) covers the nine
-//!   Article 9(1) categories only;
-//!   [`Article9WithReidHardening`](GdprSensitiveScope::Article9WithReidHardening)
-//!   adds a product-defined quasi-identifier set to raise the cost
-//!   of re-identification joins; and
-//!   [`Article9And10`](GdprSensitiveScope::Article9And10) further
-//!   adds Article 10's criminal-justice labels
-//!   (`criminal_record`, `criminal_charge`, `judicial_narrative`).
+//! - [`GdprArticle9Treatment`] picks between the two shipped postures:
+//!   [`Erase`] for the default no-lawful-basis posture, and [`Pseudonymize`]
+//!   for the carve-out-backed retention posture.
+//! - [`GdprSensitiveScope`] widens the label set: the default [`Article9`]
+//!   covers the nine Article 9(1) categories only;
+//!   [`Article9WithReidHardening`] adds a product-defined quasi-identifier set
+//!   to raise the cost of re-identification joins; and [`Article9And10`]
+//!   further adds Article 10's criminal-justice labels (`criminal_record`,
+//!   `criminal_charge`, `judicial_narrative`).
 //!
 //! [`Predicated`]: elide_runtime_governance::policy::RuleDispatch::Predicated
+//! [`Erase`]: GdprArticle9Treatment::Erase
+//! [`Pseudonymize`]: GdprArticle9Treatment::Pseudonymize
+//! [`Article9`]: GdprSensitiveScope::Article9
+//! [`Article9WithReidHardening`]: GdprSensitiveScope::Article9WithReidHardening
+//! [`Article9And10`]: GdprSensitiveScope::Article9And10
 
 use elide::redaction::Attribution;
 use jiff::civil::Date;
@@ -51,43 +49,41 @@ pub(super) const EFFECTIVE_DATE: Date = Date::constant(2018, 5, 25);
 
 /// Which operator to apply to Article 9 special-category entities.
 ///
-/// - [`erase`](Self::Erase): the default no-lawful-basis posture.
-///   Every match is removed.
-/// - [`pseudonymize`](Self::Pseudonymize): identity-preserving
-///   surrogate. Suitable when an Article 9(2) carve-out
-///   (explicit consent, employment law, public-health public
-///   interest, ...) authorizes retention and downstream
-///   analytics need per-entity coreference across mentions. The
-///   9(2) basis itself remains the caller's out-of-band
-///   obligation to establish and document.
+/// - [`erase`][]: the default no-lawful-basis posture. Every match is removed.
+/// - [`pseudonymize`][]: identity-preserving surrogate. Suitable when an
+///   Article 9(2) carve-out (explicit consent, employment law, public-health
+///   public interest, ...) authorizes retention and downstream analytics need
+///   per-entity coreference across mentions. The 9(2) basis itself remains the
+///   caller's out-of-band obligation to establish and document.
+///
+/// [`erase`]: Self::Erase
+/// [`pseudonymize`]: Self::Pseudonymize
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GdprArticle9Treatment {
-    /// Erase every match, the default posture when no Article 9(2)
-    /// carve-out applies.
+    /// Erase every match, the default posture when no Article 9(2) carve-out
+    /// applies.
     #[default]
     Erase,
-    /// Pseudonymize every match with an identity-preserving
-    /// surrogate.
+    /// Pseudonymize every match with an identity-preserving surrogate.
     ///
-    /// Requires an Article 9(2) lawful-basis carve-out established
-    /// out-of-band.
+    /// Requires an Article 9(2) lawful-basis carve-out established out-of-band.
     Pseudonymize,
 }
 
 impl GdprArticle9Treatment {
-    /// Every shipped treatment, so a test or caller can cover each
-    /// posture in turn.
+    /// Every shipped treatment, so a test or caller can cover each posture in
+    /// turn.
     ///
-    /// Exhaustive by construction: adding a variant without adding
-    /// it here leaves `_exhaustive` non-exhaustive, so the compiler
-    /// catches the omission rather than a test silently covering
-    /// one fewer posture.
+    /// Exhaustive by construction: adding a variant without adding it here
+    /// leaves `_exhaustive` non-exhaustive, so the compiler catches the
+    /// omission rather than a test silently covering one fewer posture.
     pub const ALL: &[Self] = &[Self::Erase, Self::Pseudonymize];
 
-    /// Compile-time proof that [`ALL`](Self::ALL) lists every
-    /// variant. Never called.
+    /// Compile-time proof that [`ALL`] lists every variant. Never called.
+    ///
+    /// [`ALL`]: Self::ALL
     const fn _exhaustive(self) {
         match self {
             Self::Erase | Self::Pseudonymize => {}
@@ -95,8 +91,8 @@ impl GdprArticle9Treatment {
     }
 }
 
-/// Build the Article 9 template for `treatment` over `scope`.
-/// Dispatched from [`crate::PolicyTemplate::GdprArticle9`].
+/// Build the Article 9 template for `treatment` over `scope`. Dispatched from
+/// [`crate::PolicyTemplate::GdprArticle9`].
 pub(crate) fn template(treatment: GdprArticle9Treatment, scope: GdprSensitiveScope) -> Template {
     match treatment {
         GdprArticle9Treatment::Erase => erase::template(scope),
@@ -104,8 +100,8 @@ pub(crate) fn template(treatment: GdprArticle9Treatment, scope: GdprSensitiveSco
     }
 }
 
-/// The Article 9(1) authority both postures' scopes answer to.
-/// Shared so erase and pseudonymize cite it identically.
+/// The Article 9(1) authority both postures' scopes answer to. Shared so erase
+/// and pseudonymize cite it identically.
 fn article_9_attribution() -> Attribution {
     cited(
         "GDPR",
@@ -125,12 +121,11 @@ const fn article_9_group_description() -> &'static str {
 
 /// `base` with the sensitive scope folded in.
 ///
-/// The scopes emit materially different label sets (Article 9(1)
-/// alone versus Article 9 plus quasi-identifiers plus Article 10
-/// criminal-justice data), so they must not share a template id: an
-/// audit keyed on one could not tell whether criminal-justice data
-/// was in scope. `Article9` is the default and appends nothing, so
-/// its ids stay as originally shipped.
+/// The scopes emit materially different label sets (Article 9(1) alone versus
+/// Article 9 plus quasi-identifiers plus Article 10 criminal-justice data), so
+/// they must not share a template id: an audit keyed on one could not tell
+/// whether criminal-justice data was in scope. `Article9` is the default and
+/// appends nothing, so its ids stay as originally shipped.
 pub(super) fn template_id(base: &str, scope: GdprSensitiveScope) -> String {
     match scope {
         GdprSensitiveScope::Article9 => base.to_owned(),

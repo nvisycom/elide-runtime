@@ -1,11 +1,10 @@
 //! Hidden content end to end: analyze lists every metadata field and
-//! collaboration item, marked sensitive or not; a reviewer removes,
-//! keeps, or removes all; anonymize does exactly what the preview
-//! said.
+//! collaboration item, marked sensitive or not; a reviewer removes, keeps, or
+//! removes all; anonymize does exactly what the preview said.
 //!
-//! Every test goes through a serialized audit between the passes,
-//! the path a stateless host takes, so the flagged items and the
-//! reviewer's decisions have to survive it.
+//! Every test goes through a serialized audit between the passes, the path a
+//! stateless host takes, so the flagged items and the reviewer's decisions have
+//! to survive it.
 
 mod support;
 
@@ -18,18 +17,16 @@ use elide_runtime::{Audit, Engine};
 use elide_runtime_governance::policy::Policy;
 use support::{REVIEWER, analyze, anonymize, body, doc, engine, round_trip, scoped, zip_entry};
 
-/// A page carrying three hidden items: an author `<meta>` naming a
-/// person, a description `<meta>` holding an address, and a
-/// reviewer's HTML comment.
+/// A page carrying three hidden items: an author `<meta>` naming a person, a
+/// description `<meta>` holding an address, and a reviewer's HTML comment.
 const PAGE: &[u8] = b"<html><head>\
     <meta name=\"author\" content=\"Ada Lovelace\">\
     <meta name=\"description\" content=\"write to ada@example.com\">\
     <title>Plan</title></head>\
     <body><!-- reviewer note: call back --><p>Hello</p></body></html>";
 
-/// A DOCX whose core properties name its last editor and carry its
-/// created and modified dates, and whose extended properties name a
-/// template.
+/// A DOCX whose core properties name its last editor and carry its created and
+/// modified dates, and whose extended properties name a template.
 const PROPERTIES_DOCX: &[u8] = include_bytes!("testdata/properties.docx");
 
 /// The last editor `PROPERTIES_DOCX` names.
@@ -46,14 +43,14 @@ fn docx() -> Document {
     doc("plan.docx", PROPERTIES_DOCX)
 }
 
-/// A policy whose catalog is `labels` and that redacts nothing by
-/// rule: what happens to hidden content is the plan's alone.
+/// A policy whose catalog is `labels` and that redacts nothing by rule: what
+/// happens to hidden content is the plan's alone.
 fn catalog(labels: &[&str]) -> Policy {
     scoped("hidden", "sensitive", labels)
 }
 
-/// Analyze `document`, apply what `review` records, and serialize
-/// the audit and read it back, as a host stores one between passes.
+/// Analyze `document`, apply what `review` records, and serialize the audit and
+/// read it back, as a host stores one between passes.
 async fn reviewed(
     engine: &Engine,
     document: Document,
@@ -81,8 +78,8 @@ async fn page_after(policy: &Policy, review: impl FnOnce(&[HiddenItem], &mut Edi
     body(&anonymize(&engine, page(), audit, policies, REVIEWER).await)
 }
 
-/// The docx, reviewed by `review` under `policy`, anonymized: its
-/// output core properties.
+/// The docx, reviewed by `review` under `policy`, anonymized: its output core
+/// properties.
 async fn core_after(policy: &Policy, review: impl FnOnce(&[HiddenItem], &mut EditSet)) -> String {
     let engine = engine();
     let audit = reviewed(&engine, docx(), policy, review)

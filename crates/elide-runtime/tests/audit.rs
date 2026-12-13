@@ -1,11 +1,10 @@
 //! End-to-end audit export tests over a small plaintext sample.
 //!
-//! Analyze `sample.txt`, exercise each `Audit::write_*` writer,
-//! assert the output has the shape the module docs promise, and
-//! drop the exports as `sample.audit.{json,entities.csv,...}`
-//! artefacts under `tests/testdata/` for humans to inspect.
-//! Reviewer-override paths are exercised by tagging one detected
-//! entity with a `review` before the CSV export runs.
+//! Analyze `sample.txt`, exercise each `Audit::write_*` writer, assert the
+//! output has the shape the module docs promise, and drop the exports as
+//! `sample.audit.{json,entities.csv,...}` artefacts under `tests/testdata/` for
+//! humans to inspect. Reviewer-override paths are exercised by tagging one
+//! detected entity with a `review` before the CSV export runs.
 
 mod support;
 
@@ -25,9 +24,9 @@ use support::{
 
 use self::support::write_artefact;
 
-/// Detect the sample's contact labels without redacting them: a
-/// request names the labels to find, and these tests exercise the
-/// export writers over what detection produced.
+/// Detect the sample's contact labels without redacting them: a request names
+/// the labels to find, and these tests exercise the export writers over what
+/// detection produced.
 fn detect_only() -> Policy {
     scoped(
         "detect-contacts",
@@ -40,8 +39,8 @@ async fn analyze() -> Audit {
     support::analyze(&engine(), sample(), &[detect_only()]).await
 }
 
-/// The body's text entity ids, in the order the recognizer emitted
-/// them. Decisions key by id, so this is what a caller indexes.
+/// The body's text entity ids, in the order the recognizer emitted them.
+/// Decisions key by id, so this is what a caller indexes.
 fn text_entity_ids(audit: &Audit) -> Vec<uuid::Uuid> {
     audit
         .report
@@ -51,13 +50,13 @@ fn text_entity_ids(audit: &Audit) -> Vec<uuid::Uuid> {
         .collect()
 }
 
-/// Suppress the first detected entity as a reviewer would, so the
-/// review-export path has something to emit.
+/// Suppress the first detected entity as a reviewer would, so the review-export
+/// path has something to emit.
 ///
-/// The edits are *applied*: an `EditSet` on its own leaves no trace
-/// on the report, and it is the `Manual` event `apply` stamps that
-/// the reviews table projects. Before this applied them, the two
-/// tests below asserted over an audit no reviewer had touched.
+/// The edits are *applied*: an `EditSet` on its own leaves no trace on the
+/// report, and it is the `Manual` event `apply` stamps that the reviews table
+/// projects. Before this applied them, the two tests below asserted over an
+/// audit no reviewer had touched.
 fn suppress_first_as_reviewer(audit: &mut Audit, reason: Option<&str>) -> uuid::Uuid {
     let ids = text_entity_ids(audit);
     assert!(!ids.is_empty(), "sample fixture must produce entities");
@@ -94,10 +93,10 @@ async fn write_json_round_trips_via_serde_and_drops_artefact() {
     );
 }
 
-/// An audit reads back under the registry a host reads everything
-/// else with, not only elide's built-in one: one that reads its
-/// report's modality takes it, one that does not refuses it rather
-/// than dropping its entities, and the schema describes the same.
+/// An audit reads back under the registry a host reads everything else with,
+/// not only elide's built-in one: one that reads its report's modality takes
+/// it, one that does not refuses it rather than dropping its entities, and the
+/// schema describes the same.
 #[tokio::test]
 async fn an_audit_reads_back_under_the_hosts_registry() {
     let audit = analyze().await;
@@ -200,9 +199,9 @@ async fn write_provenance_csv_emits_one_row_per_event() {
     );
 }
 
-/// Anonymize consumes the audit and hands back the applied report,
-/// so what was redacted exports from [`Anonymized`], in the same
-/// tables: each entity's provenance now ends in its redaction.
+/// Anonymize consumes the audit and hands back the applied report, so what was
+/// redacted exports from [`Anonymized`], in the same tables: each entity's
+/// provenance now ends in its redaction.
 ///
 /// [`Anonymized`]: elide_runtime::Anonymized
 #[tokio::test]

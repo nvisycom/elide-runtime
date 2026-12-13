@@ -7,27 +7,28 @@ use crate::file::{Salt, Sha256};
 
 /// The file an audit's detections were read from.
 ///
-/// Both fields let whoever holds the redacted file test a guess at a
-/// withheld value, which is why the certificate carries neither: keep
-/// them with the issuer.
+/// Both fields let whoever holds the redacted file test a guess at a withheld
+/// value, which is why the certificate carries neither: keep them with the
+/// issuer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Source {
     /// The file's digest.
     ///
-    /// [Anonymize](crate::Engine::anonymize) refuses any
-    /// other file: the report's entities sit at offsets into these
-    /// bytes, and in others they would land on different content.
-    pub sha256: Sha256,
-    /// The salt the [certificate] seals the file's digest with, drawn
-    /// fresh by each analyze.
+    /// [Anonymize] refuses any other file: the report's entities sit at offsets
+    /// into these bytes, and in others they would land on different content.
     ///
-    /// The certificate's recipient could confirm a guessed withheld
-    /// value against a plain digest of the original, so it carries
-    /// the [sealed](Salt::seal) one. Given this and the original,
-    /// anyone can check it.
+    /// [Anonymize]: crate::Engine::anonymize
+    pub sha256: Sha256,
+    /// The salt the [certificate] seals the file's digest with, drawn fresh by
+    /// each analyze.
+    ///
+    /// The certificate's recipient could confirm a guessed withheld value
+    /// against a plain digest of the original, so it carries the [sealed] one.
+    /// Given this and the original, anyone can check it.
     ///
     /// [certificate]: crate::certificate::DocumentCertificate
+    /// [sealed]: Salt::seal
     pub salt: Salt,
 }
 

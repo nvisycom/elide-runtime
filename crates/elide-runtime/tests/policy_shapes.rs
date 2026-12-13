@@ -1,9 +1,9 @@
 //! End-to-end tests for the wire shapes in [`elide_runtime_governance`]:
-//! per-label table rules, label-group predicates, and any other
-//! policy-side sugar the engine flattens at compile time.
+//! per-label table rules, label-group predicates, and any other policy-side
+//! sugar the engine flattens at compile time.
 //!
-//! Runs against the plaintext sample so assertions can inspect the
-//! per-entity provenance chain directly.
+//! Runs against the plaintext sample so assertions can inspect the per-entity
+//! provenance chain directly.
 
 mod support;
 
@@ -29,10 +29,9 @@ use support::{
 };
 use uuid::Uuid;
 
-/// Count redaction events on every text-modality entity of
-/// the applied report whose label matches `label`. A redaction event is
-/// stamped once per operator run, so this is the number of
-/// operator hits on the labeled entities.
+/// Count redaction events on every text-modality entity of the applied report
+/// whose label matches `label`. A redaction event is stamped once per operator
+/// run, so this is the number of operator hits on the labeled entities.
 fn redaction_hits(report: &AppliedReport, label: &str) -> usize {
     let Some(entities) = report.root::<Text>().ok().map(|part| part.entities()) else {
         return 0;
@@ -45,8 +44,8 @@ fn redaction_hits(report: &AppliedReport, label: &str) -> usize {
         .count()
 }
 
-/// The attribution the redaction of the first `label` entity in
-/// `report`'s text body was stamped with.
+/// The attribution the redaction of the first `label` entity in `report`'s text
+/// body was stamped with.
 #[track_caller]
 fn attribution_of<'a>(report: &'a AppliedReport, label: &str) -> &'a Attribution {
     report
@@ -62,14 +61,14 @@ fn attribution_of<'a>(report: &'a AppliedReport, label: &str) -> &'a Attribution
         .unwrap_or_else(|| panic!("the redaction of {label} must stamp an attribution"))
 }
 
-/// A policy detecting the custom `employee_id` label, with no
-/// operators: the request introduces the label and how to find it.
+/// A policy detecting the custom `employee_id` label, with no operators: the
+/// request introduces the label and how to find it.
 fn employee_id_policy() -> Policy {
     scoped("custom", "internal", &["employee_id"])
 }
 
-/// A request introducing the custom `employee_id` label, found by a
-/// matcher on `on`.
+/// A request introducing the custom `employee_id` label, found by a matcher on
+/// `on`.
 fn employee_id_request(on: MatchOn) -> RequestContext {
     RequestContext::new().with_recognition([Recognition {
         custom: vec![Label::new("employee_id", "Employee ID")],
@@ -82,9 +81,9 @@ fn employee_id_request(on: MatchOn) -> RequestContext {
     }])
 }
 
-/// Assert that a `RuleDispatch` routes each label to its paired
-/// operator: both email and phone entities in the sample get a
-/// redaction event, driven by the table under one shared UUID.
+/// Assert that a `RuleDispatch` routes each label to its paired operator: both
+/// email and phone entities in the sample get a redaction event, driven by the
+/// table under one shared UUID.
 #[tokio::test]
 async fn table_rule_dispatches_per_label_under_one_identity() {
     let engine = engine();
@@ -158,10 +157,9 @@ async fn table_rule_dispatches_per_label_under_one_identity() {
     );
 }
 
-/// A `Predicate::LabelInScope` predicate drives the same redaction
-/// path as a `TagOneOf` over the synthetic `group:<name>` tag -
-/// asserts the group compilation and predicate rewrite are wired
-/// end-to-end.
+/// A `Predicate::LabelInScope` predicate drives the same redaction path as a
+/// `TagOneOf` over the synthetic `group:<name>` tag - asserts the group
+/// compilation and predicate rewrite are wired end-to-end.
 #[tokio::test]
 async fn label_in_group_predicate_fires_on_grouped_labels() {
     let engine = engine();
@@ -195,11 +193,10 @@ async fn label_in_group_predicate_fires_on_grouped_labels() {
     // group predicate wired through the compile path.
 }
 
-/// Per-policy label scoping: a rule inside policy A cannot fire
-/// on an entity whose label another policy contributed to the
-/// request-wide recognition pass. Policy A lists only `email_address`;
-/// its `TagOneOf { tags: ["pii"] }` rule must NOT match `phone_number`
-/// entities that policy B enabled.
+/// Per-policy label scoping: a rule inside policy A cannot fire on an entity
+/// whose label another policy contributed to the request-wide recognition pass.
+/// Policy A lists only `email_address`; its `TagOneOf { tags: ["pii"] }` rule
+/// must NOT match `phone_number` entities that policy B enabled.
 #[tokio::test]
 async fn per_policy_label_scoping_blocks_cross_policy_tag_bleed() {
     let engine = engine();
@@ -239,12 +236,11 @@ async fn per_policy_label_scoping_blocks_cross_policy_tag_bleed() {
     );
 }
 
-/// Fallbacks compose across policies via a two-pass attach:
-/// every policy's rules attach first, then every policy's
-/// fallback. A coarse baseline policy's fallback must NOT
-/// shadow a subsequent specific policy's rule on the same
-/// label; the specific rule wins because it was attached
-/// before the fallback in the elide rule chain.
+/// Fallbacks compose across policies via a two-pass attach: every policy's
+/// rules attach first, then every policy's fallback. A coarse baseline policy's
+/// fallback must NOT shadow a subsequent specific policy's rule on the same
+/// label; the specific rule wins because it was attached before the fallback in
+/// the elide rule chain.
 #[tokio::test]
 async fn coarse_fallback_does_not_shadow_specific_later_rule() {
     let engine = engine();
@@ -285,10 +281,9 @@ async fn coarse_fallback_does_not_shadow_specific_later_rule() {
     );
 }
 
-/// The engine rejects a rule inside policy A that references a
-/// group name only policy B declares: groups are per-policy
-/// namespaces (strict scoping), enforced at request-compile
-/// before any redaction runs.
+/// The engine rejects a rule inside policy A that references a group name only
+/// policy B declares: groups are per-policy namespaces (strict scoping),
+/// enforced at request-compile before any redaction runs.
 #[tokio::test]
 async fn cross_policy_group_reference_fails_the_request() {
     let engine = engine();
@@ -318,10 +313,9 @@ async fn cross_policy_group_reference_fails_the_request() {
     );
 }
 
-/// Two scopes sharing a name make `LabelInScope` resolve one
-/// labelset while `label_scope()` unions both, so recognition and
-/// redaction would disagree about what the name means. Reject the
-/// request instead.
+/// Two scopes sharing a name make `LabelInScope` resolve one labelset while
+/// `label_scope()` unions both, so recognition and redaction would disagree
+/// about what the name means. Reject the request instead.
 #[tokio::test]
 async fn duplicate_scope_names_fail_the_request() {
     let engine = engine();
@@ -356,10 +350,10 @@ async fn duplicate_scope_names_fail_the_request() {
     );
 }
 
-/// A policy that redacts entirely through its fallback still cites
-/// the authority its scope carries. Without this, CCPA and GDPR
-/// would lose their regulatory attribution: every one of their
-/// redactions runs through the fallback.
+/// A policy that redacts entirely through its fallback still cites the
+/// authority its scope carries. Without this, CCPA and GDPR would lose their
+/// regulatory attribution: every one of their redactions runs through the
+/// fallback.
 #[tokio::test]
 async fn fallback_carries_the_scope_attribution() {
     let engine = engine();
@@ -383,10 +377,10 @@ async fn fallback_carries_the_scope_attribution() {
     );
 }
 
-/// A cited scope beside an uncited one is ambiguous: stamping the
-/// citation on entities from the uncited scope would attribute a
-/// redaction to an authority that does not cover it. The fallback
-/// falls back to the policy's own name instead.
+/// A cited scope beside an uncited one is ambiguous: stamping the citation on
+/// entities from the uncited scope would attribute a redaction to an authority
+/// that does not cover it. The fallback falls back to the policy's own name
+/// instead.
 #[tokio::test]
 async fn mixed_scope_attribution_does_not_borrow_a_citation() {
     let engine = engine();
@@ -412,16 +406,14 @@ async fn mixed_scope_attribution_does_not_borrow_a_citation() {
     );
 }
 
-/// A scope with no labels contributes nothing to detection, and a
-/// rule matches an entity only when the scope contains its label,
-/// so the policy's operators match nothing — while another
-/// policy's labels still reach it as entities it cannot act on.
-/// The request used to succeed, handing back a document that
+/// A scope with no labels contributes nothing to detection, and a rule matches
+/// an entity only when the scope contains its label, so the policy's operators
+/// match nothing — while another policy's labels still reach it as entities it
+/// cannot act on. The request used to succeed, handing back a document that
 /// looked processed.
 ///
-/// The empty-scoped policy rides alongside one that names a label,
-/// so the request-level "no labels at all" check cannot be what
-/// rejects it.
+/// The empty-scoped policy rides alongside one that names a label, so the
+/// request-level "no labels at all" check cannot be what rejects it.
 #[tokio::test]
 async fn a_policy_scoping_no_labels_is_rejected() {
     let engine = engine();
@@ -440,14 +432,13 @@ async fn a_policy_scoping_no_labels_is_rejected() {
     );
 }
 
-/// The counterpart: a policy with no scopes *at all* says nothing
-/// about coverage and stays legal, as does one that redacts
-/// nothing. Only "declares scopes, names no labels, and carries an
-/// operator" is incoherent.
+/// The counterpart: a policy with no scopes *at all* says nothing about
+/// coverage and stays legal, as does one that redacts nothing. Only "declares
+/// scopes, names no labels, and carries an operator" is incoherent.
 ///
-/// Each shape rides alongside a policy that does name a label:
-/// a request naming no labels at all is rejected separately, and
-/// pairing them keeps that from masking the shape under test.
+/// Each shape rides alongside a policy that does name a label: a request naming
+/// no labels at all is rejected separately, and pairing them keeps that from
+/// masking the shape under test.
 #[tokio::test]
 async fn a_policy_with_no_scopes_or_no_operators_is_fine() {
     let engine = engine();
@@ -470,11 +461,10 @@ async fn a_policy_with_no_scopes_or_no_operators_is_fine() {
         .expect("a policy that redacts nothing is a legitimate no-op");
 }
 
-/// A request that names no labels anywhere can only ever return an
-/// empty report, since elide reads an empty catalog as a request
-/// for no entity types. It is refused rather than answered with a
-/// clean empty result a caller cannot distinguish from a clean
-/// document.
+/// A request that names no labels anywhere can only ever return an empty
+/// report, since elide reads an empty catalog as a request for no entity types.
+/// It is refused rather than answered with a clean empty result a caller cannot
+/// distinguish from a clean document.
 #[tokio::test]
 async fn a_request_naming_no_labels_is_rejected() {
     let engine = engine();
@@ -488,9 +478,8 @@ async fn a_request_naming_no_labels_is_rejected() {
     );
 }
 
-/// A custom label is only vocabulary; a matcher is what finds it.
-/// Both arms reach the document: a regex over the text, and a
-/// literal term list.
+/// A custom label is only vocabulary; a matcher is what finds it. Both arms
+/// reach the document: a regex over the text, and a literal term list.
 #[tokio::test]
 async fn a_custom_matcher_detects_and_redacts_its_label() {
     async fn redact_by(on: MatchOn, text: &'static str) -> String {
@@ -543,8 +532,8 @@ async fn a_custom_matcher_detects_and_redacts_its_label() {
 }
 
 /// A matcher the engine cannot honour is refused, not ignored: a
-/// silently-dropped matcher would leave the caller believing their
-/// label is detected while nothing looks for it.
+/// silently-dropped matcher would leave the caller believing their label is
+/// detected while nothing looks for it.
 #[tokio::test]
 async fn a_matcher_the_engine_cannot_honour_is_refused() {
     async fn refuse(on: MatchOn) -> ErrorKind {
@@ -569,10 +558,9 @@ async fn a_matcher_the_engine_cannot_honour_is_refused() {
     }
 }
 
-/// A label named in many languages digests the same on every read:
-/// its localizations serialize in key order, not a hash map's, so
-/// an audit carrying it reads back against the digest it was
-/// written with every time.
+/// A label named in many languages digests the same on every read: its
+/// localizations serialize in key order, not a hash map's, so an audit carrying
+/// it reads back against the digest it was written with every time.
 #[tokio::test]
 async fn an_audit_with_a_localized_vocabulary_reads_back_every_time() {
     let engine = engine();
@@ -595,14 +583,13 @@ async fn an_audit_with_a_localized_vocabulary_reads_back_every_time() {
     }
 }
 
-/// The request's vocabulary is recorded onto the audit, so a
-/// stateless host that persists one and comes back still redacts
-/// its custom labels.
+/// The request's vocabulary is recorded onto the audit, so a stateless host
+/// that persists one and comes back still redacts its custom labels.
 ///
-/// Without it, anonymize compiles a catalog that has never heard
-/// of the label: the entity is detected, nothing matches it, and
-/// the document comes back with the finding intact under a clean
-/// `Ok` — the failure this recording exists to prevent.
+/// Without it, anonymize compiles a catalog that has never heard of the label:
+/// the entity is detected, nothing matches it, and the document comes back with
+/// the finding intact under a clean `Ok` — the failure this recording exists to
+/// prevent.
 #[tokio::test]
 async fn the_vocabulary_survives_an_audit_round_trip() {
     let engine = engine();
@@ -629,14 +616,14 @@ async fn the_vocabulary_survives_an_audit_round_trip() {
     );
 }
 
-/// An audit whose vocabulary is gone is refused rather than
-/// anonymized against a catalog that cannot resolve its labels.
+/// An audit whose vocabulary is gone is refused rather than anonymized against
+/// a catalog that cannot resolve its labels.
 ///
-/// Twice over. Dropped on the wire, the audit no longer matches its
-/// digest and is refused as it is read back. Dropped from an audit
-/// held in memory, `compile_catalog` rejects the policy's scope
-/// naming a label it cannot resolve. Pinned because the alternative
-/// is the silent one — redacting nothing and reporting success.
+/// Twice over. Dropped on the wire, the audit no longer matches its digest and
+/// is refused as it is read back. Dropped from an audit held in memory,
+/// `compile_catalog` rejects the policy's scope naming a label it cannot
+/// resolve. Pinned because the alternative is the silent one — redacting
+/// nothing and reporting success.
 #[tokio::test]
 async fn an_audit_without_its_vocabulary_is_refused() {
     let engine = engine();

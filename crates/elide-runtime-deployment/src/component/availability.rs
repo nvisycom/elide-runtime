@@ -1,22 +1,18 @@
 //! Restricting which registered components a request may run.
 //!
-//! Two halves, deliberately separate because they answer to
-//! different people:
+//! Two halves, deliberately separate because they answer to different people:
 //!
-//! - [`Availability`] is what a caller *may* use. It is fixed when
-//!   an `Engine` is built, by whoever embeds this runtime — not
-//!   by the caller. The runtime does not interpret *why* something
-//!   is unavailable; a deployment restricting by plan, by data
-//!   residency, or by what is still in staging writes the same
-//!   thing.
-//! - [`ComponentSelection`] is what one request *wants*, within that. It
-//!   rides `RequestContext` on a request, and narrowing is all
-//!   it can do.
+//! - [`Availability`] is what a caller *may* use. It is fixed when an `Engine`
+//!   is built, by whoever embeds this runtime — not by the caller. The runtime
+//!   does not interpret *why* something is unavailable; a deployment
+//!   restricting by plan, by data residency, or by what is still in staging
+//!   writes the same thing.
+//! - [`ComponentSelection`] is what one request *wants*, within that. It rides
+//!   `RequestContext` on a request, and narrowing is all it can do.
 //!
-//! Asking for something unavailable is refused rather than
-//! quietly dropped: a caller that silently got weaker detection
-//! than it asked for cannot tell that result from a clean
-//! document.
+//! Asking for something unavailable is refused rather than quietly dropped: a
+//! caller that silently got weaker detection than it asked for cannot tell that
+//! result from a clean document.
 
 use elide::{Error, ErrorKind, Result};
 use schemars::JsonSchema;
@@ -27,12 +23,15 @@ use crate::component::{Component, Enrichers, Recognizers};
 
 /// Which registered components a caller may run.
 ///
-/// Set when the engine is built. [`all`](Self::All) is the default,
-/// so a deployment that restricts nothing configures nothing.
+/// Set when the engine is built. [`all`] is the default, so a deployment that
+/// restricts nothing configures nothing.
 ///
-/// Both restricting forms match a component by its name or by any
-/// of its [`tags`](Component::tags), so a deployment can name a
-/// family once instead of enumerating its members.
+/// Both restricting forms match a component by its name or by any of its
+/// [`tags`], so a deployment can name a family once instead of enumerating its
+/// members.
+///
+/// [`all`]: Self::All
+/// [`tags`]: Component::tags
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -42,15 +41,14 @@ pub enum Availability {
     All,
     /// Only components matching one of these names or tags.
     ///
-    /// Closed: a component added to the configuration later is
-    /// unavailable until this list names it or one of its tags.
+    /// Closed: a component added to the configuration later is unavailable
+    /// until this list names it or one of its tags.
     Only(Vec<String>),
-    /// Every component except those matching one of these names or
-    /// tags.
+    /// Every component except those matching one of these names or tags.
     ///
-    /// Open: a component added later is available unless this list
-    /// excludes it. The form to reach for when new components
-    /// should reach existing callers by default.
+    /// Open: a component added later is available unless this list excludes it.
+    /// The form to reach for when new components should reach existing callers
+    /// by default.
     Except(Vec<String>),
 }
 
@@ -67,16 +65,15 @@ impl Availability {
 
 /// Which of the available components one request wants to run.
 ///
-/// Empty by default, meaning every component the caller has
-/// available. A request that expresses no opinion gets full
-/// detection — the opposite would let an omitted field quietly
-/// disable redaction.
+/// Empty by default, meaning every component the caller has available. A
+/// request that expresses no opinion gets full detection — the opposite would
+/// let an omitted field quietly disable redaction.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct ComponentSelection {
-    /// Names or tags to run, or [`None`] for all available; `skip`
-    /// applies either way.
+    /// Names or tags to run, or [`None`] for all available; `skip` applies
+    /// either way.
     ///
     /// Never an empty list: [`ComponentKeys`] holds at least one.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -87,8 +84,8 @@ pub struct ComponentSelection {
     pub only: Option<ComponentKeys>,
     /// Names or tags to skip, applied after `only`.
     ///
-    /// Lets a caller run everything but one component without
-    /// enumerating the rest.
+    /// Lets a caller run everything but one component without enumerating the
+    /// rest.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub skip: Vec<String>,
 }
@@ -137,10 +134,11 @@ impl ComponentSelection {
 
 /// The names or tags a selection runs: at least one.
 ///
-/// An empty list would select nothing, and a request that can detect
-/// nothing is a mistake rather than a request for an empty report,
-/// so there is no empty value: [`new`](Self::new) returns [`None`]
-/// for one, and reading one is refused.
+/// An empty list would select nothing, and a request that can detect nothing is
+/// a mistake rather than a request for an empty report, so there is no empty
+/// value: [`new`] returns [`None`] for one, and reading one is refused.
+///
+/// [`new`]: Self::new
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(transparent)]
 #[schemars(
@@ -187,18 +185,17 @@ impl<'de> Deserialize<'de> for ComponentKeys {
     }
 }
 
-/// The two halves applied together: what the caller may run, and
-/// what this request wants of it.
+/// The two halves applied together: what the caller may run, and what this
+/// request wants of it.
 ///
-/// They are held as one because every question worth asking needs
-/// both — a component runs only if availability permits it *and*
-/// the selection picks it — and because resolving through a single
-/// value keeps the two from being passed in the wrong order or
-/// consulted separately.
+/// They are held as one because every question worth asking needs both — a
+/// component runs only if availability permits it *and* the selection picks it
+/// — and because resolving through a single value keeps the two from being
+/// passed in the wrong order or consulted separately.
 ///
-/// Borrowed rather than owned: availability lives on the provider
-/// for the life of the engine and selection on the request, so a
-/// resolver is made per request and discarded.
+/// Borrowed rather than owned: availability lives on the provider for the life
+/// of the engine and selection on the request, so a resolver is made per
+/// request and discarded.
 pub struct Resolver<'a> {
     /// What this caller may run at all.
     availability: &'a Availability,
@@ -206,13 +203,11 @@ pub struct Resolver<'a> {
     selection: &'a ComponentSelection,
 }
 
-/// One key a selection named, and what the registered lineups make
-/// of it.
+/// One key a selection named, and what the registered lineups make of it.
 ///
-/// Validation spans every lineup rather than each one alone: a key
-/// naming a NER component is legitimate even though the LLM lineup
-/// has never heard of it, so "unknown" only means unknown
-/// *everywhere*.
+/// Validation spans every lineup rather than each one alone: a key naming a NER
+/// component is legitimate even though the LLM lineup has never heard of it, so
+/// "unknown" only means unknown *everywhere*.
 #[derive(Default)]
 struct KeyStatus {
     /// Whether any registered component matches the key.
@@ -221,8 +216,8 @@ struct KeyStatus {
     permitted: bool,
 }
 
-/// A registered lineup, erased so keys can be checked across
-/// lineups of different backend types in one pass.
+/// A registered lineup, erased so keys can be checked across lineups of
+/// different backend types in one pass.
 trait Lineup {
     /// Fold this lineup's verdict on `key` into `status`.
     fn observe(&self, status: &mut KeyStatus, key: &str, availability: &Availability);
@@ -250,17 +245,16 @@ impl<'a> Resolver<'a> {
 
     /// Check every key the selection names against every registered lineup.
     ///
-    /// Refuses before any lineup is filtered. Takes both configs
-    /// rather than a list of lineups: the check only means anything
-    /// when it spans all four, and a caller assembling that list by
-    /// hand could leave one out and turn a valid key into a refusal.
+    /// Refuses before any lineup is filtered. Takes both configs rather than a
+    /// list of lineups: the check only means anything when it spans all four,
+    /// and a caller assembling that list by hand could leave one out and turn a
+    /// valid key into a refusal.
     ///
-    /// Refuses rather than narrows: a key matching a component this
-    /// caller may not use is a permission error, and a key matching
-    /// no registered component at all is a typo. Both would
-    /// otherwise present as a quietly smaller lineup, which a
-    /// caller cannot distinguish from a document that simply had
-    /// less in it.
+    /// Refuses rather than narrows: a key matching a component this caller may
+    /// not use is a permission error, and a key matching no registered
+    /// component at all is a typo. Both would otherwise present as a quietly
+    /// smaller lineup, which a caller cannot distinguish from a document that
+    /// simply had less in it.
     pub fn validate_keys(&self, recognizers: &Recognizers, enrichers: &Enrichers) -> Result<()> {
         let lineups: [&dyn Lineup; 4] = [
             &recognizers.ner.as_slice(),
@@ -291,9 +285,11 @@ impl<'a> Resolver<'a> {
 
     /// Filter one lineup to the components that will run.
     ///
-    /// Assumes [`validate_keys`](Self::validate_keys) has already
-    /// passed, so an empty result here means this lineup
-    /// contributed nothing — not that the request was malformed.
+    /// Assumes [`validate_keys`] has already passed, so an empty result here
+    /// means this lineup contributed nothing — not that the request was
+    /// malformed.
+    ///
+    /// [`validate_keys`]: Self::validate_keys
     pub fn resolve<'c, B>(&self, components: &'c [Component<B>]) -> Vec<&'c Component<B>> {
         components
             .iter()
@@ -301,17 +297,16 @@ impl<'a> Resolver<'a> {
             .collect()
     }
 
-    /// The single enricher this request runs from `lineup`, or
-    /// [`None`] for none.
+    /// The single enricher this request runs from `lineup`, or [`None`] for
+    /// none.
     ///
-    /// A deployment may offer several — three OCR engines with
-    /// different strengths, say — but elide attaches at most one
-    /// per analyzer, so the cap is on what a request *resolves to*
-    /// rather than on what is configured. Resolving to none is
-    /// legitimate: an absent enricher means the modality is not
-    /// enriched, unlike an empty recognizer set, which means
-    /// nothing can be detected at all. Resolving to several is
-    /// ambiguous, and `kind` names the lineup in that error.
+    /// A deployment may offer several — three OCR engines with different
+    /// strengths, say — but elide attaches at most one per analyzer, so the cap
+    /// is on what a request *resolves to* rather than on what is configured.
+    /// Resolving to none is legitimate: an absent enricher means the modality
+    /// is not enriched, unlike an empty recognizer set, which means nothing can
+    /// be detected at all. Resolving to several is ambiguous, and `kind` names
+    /// the lineup in that error.
     pub fn pick_one<'c, B>(
         &self,
         lineup: &'c [Component<B>],
@@ -335,17 +330,16 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// Refuse a selection that narrowed every registered recognizer
-    /// away.
+    /// Refuse a selection that narrowed every registered recognizer away.
     ///
-    /// A request that can detect nothing is a mistake rather than a
-    /// request for an empty report — the same reading as an empty
-    /// label catalog. Left to itself it would return a confidently
-    /// clean audit for a document full of sensitive data.
+    /// A request that can detect nothing is a mistake rather than a request for
+    /// an empty report — the same reading as an empty label catalog. Left to
+    /// itself it would return a confidently clean audit for a document full of
+    /// sensitive data.
     ///
-    /// A deployment that wired no recognizer at all is not
-    /// selecting them away, so it is left alone: only a lineup that
-    /// had something to lose can lose it.
+    /// A deployment that wired no recognizer at all is not selecting them away,
+    /// so it is left alone: only a lineup that had something to lose can lose
+    /// it.
     pub fn refuse_if_no_recognizer(
         &self,
         recognizers: &Recognizers,

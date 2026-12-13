@@ -1,7 +1,6 @@
-//! The certificate anonymize issues: it names the file it read and
-//! the one it wrote, the policies it ran under, and the applied
-//! report it was read from, and anonymize refuses a file other
-//! than the one analyzed.
+//! The certificate anonymize issues: it names the file it read and the one it
+//! wrote, the policies it ran under, and the applied report it was read from,
+//! and anonymize refuses a file other than the one analyzed.
 
 mod support;
 
@@ -30,8 +29,8 @@ fn policy() -> Policy {
     ))
 }
 
-/// A request asserting a purpose, so the certificate has something
-/// of the caller's to carry.
+/// A request asserting a purpose, so the certificate has something of the
+/// caller's to carry.
 fn request() -> RequestContext {
     let mut request = RequestContext::new();
     request.context.metadata.purpose = Some("records-request".into());
@@ -42,8 +41,8 @@ async fn anonymize(policy: &Policy) -> Anonymized {
     anonymize_sealed(policy).await.0
 }
 
-/// Anonymize under `policy`, with the salt the audit sealed the
-/// certificate's source digest with.
+/// Anonymize under `policy`, with the salt the audit sealed the certificate's
+/// source digest with.
 async fn anonymize_sealed(policy: &Policy) -> (Anonymized, Salt) {
     let engine = engine();
     let policies = std::slice::from_ref(policy);
@@ -186,9 +185,9 @@ async fn anonymize_refuses_a_request_naming_no_one() {
     }
 }
 
-/// The letterhead a host would add: its name, the certificate's id
-/// and where to verify it, and the zone its users read times in. The
-/// logo is the default, the elide mark.
+/// The letterhead a host would add: its name, the certificate's id and where to
+/// verify it, and the zone its users read times in. The logo is the default,
+/// the elide mark.
 fn letterhead() -> Letterhead {
     Letterhead::new("nvisy.com")
         .with_reference("CERT-01A23177")

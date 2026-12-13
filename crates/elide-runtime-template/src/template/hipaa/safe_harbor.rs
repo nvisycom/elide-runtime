@@ -10,13 +10,12 @@ use super::{EFFECTIVE_DATE, HipaaAccountNumbers, Template, template_id};
 /// Name of the scope Safe Harbor declares.
 pub(super) const SAFE_HARBOR_SCOPE_NAME: &str = "hipaa_safe_harbor";
 
-/// Machine key for the Safe Harbor template, before the account
-/// tier is folded in.
+/// Machine key for the Safe Harbor template, before the account tier is folded
+/// in.
 pub(super) const SAFE_HARBOR_ID: &str = "hipaa_deid_safe_harbor";
 
-/// Every label the Safe Harbor bulk-erase rule targets.
-/// `age`, `date_of_birth`, `individual_date` are absent: the
-/// table rule owns them.
+/// Every label the Safe Harbor bulk-erase rule targets. `age`, `date_of_birth`,
+/// `individual_date` are absent: the table rule owns them.
 pub(super) const SAFE_HARBOR_LABELS: &[LabelRef] = &[
     LabelRef::from_static("person_name"),
     // §(B) geographic subdivisions smaller than state: every
@@ -72,24 +71,22 @@ pub(super) const SAFE_HARBOR_LABELS: &[LabelRef] = &[
     LabelRef::from_static("unresolved"),
 ];
 
-/// Labels Safe Harbor's table rule dispatches per-operator.
-/// Kept separate from [`SAFE_HARBOR_LABELS`] so the bulk-erase
-/// rule never matches them.
+/// Labels Safe Harbor's table rule dispatches per-operator. Kept separate from
+/// [`SAFE_HARBOR_LABELS`] so the bulk-erase rule never matches them.
 ///
-/// `date_time` deliberately absent: §(C) targets dates *directly
-/// related to an individual*; generic `date_time` (invoice
-/// dates, meeting timestamps) shouldn't be generalized. Elide's
-/// `individual_date` label is the narrower fit.
+/// `date_time` deliberately absent: §(C) targets dates *directly related to an
+/// individual*; generic `date_time` (invoice dates, meeting timestamps)
+/// shouldn't be generalized. Elide's `individual_date` label is the narrower
+/// fit.
 pub(super) const SAFE_HARBOR_TABLE_LABELS: &[LabelRef] = &[
     LabelRef::from_static("age"),
     LabelRef::from_static("date_of_birth"),
     LabelRef::from_static("individual_date"),
 ];
 
-/// `SAFE_HARBOR_LABELS` fused with the caller's §(J) account
-/// tier: the full Safe Harbor label set. Shared with the
-/// Expert Determination posture, which carries the same
-/// 18-identifier scope.
+/// `SAFE_HARBOR_LABELS` fused with the caller's §(J) account tier: the full
+/// Safe Harbor label set. Shared with the Expert Determination posture, which
+/// carries the same 18-identifier scope.
 pub(super) fn labels(accounts: HipaaAccountNumbers) -> Vec<LabelRef> {
     SAFE_HARBOR_LABELS
         .iter()
@@ -152,9 +149,9 @@ fn safe_harbor_scope(accounts: HipaaAccountNumbers) -> LabelScope {
     }
 }
 
-/// §(C) ages > 89 collapse to `"90 or older"`; dates directly
-/// related to an individual reduce to the year. Anything the
-/// rule doesn't match falls through to the bulk erase.
+/// §(C) ages > 89 collapse to `"90 or older"`; dates directly related to an
+/// individual reduce to the year. Anything the rule doesn't match falls through
+/// to the bulk erase.
 fn safe_harbor_table_rule(accounts: HipaaAccountNumbers) -> PolicyRule {
     PolicyRule {
         id: derived_id(&format!(

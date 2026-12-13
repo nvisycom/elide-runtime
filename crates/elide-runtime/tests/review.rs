@@ -1,12 +1,11 @@
-//! The three things a reviewer can do to a detection, end to end
-//! through a stateless JSON round-trip.
+//! The three things a reviewer can do to a detection, end to end through a
+//! stateless JSON round-trip.
 //!
-//! Each action has one home, and this asserts each reaches apply:
-//! `suppress` leaves an entity alone, `include` redacts one
-//! recognition missed, and `review` swaps the operator the policy
-//! would have used. The round-trip is the point: a host persists
-//! the audit and posts it back, so a decision that does not
-//! survive serialization is a decision silently dropped.
+//! Each action has one home, and this asserts each reaches apply: `suppress`
+//! leaves an entity alone, `include` redacts one recognition missed, and
+//! `review` swaps the operator the policy would have used. The round-trip is
+//! the point: a host persists the audit and posts it back, so a decision that
+//! does not survive serialization is a decision silently dropped.
 
 mod support;
 
@@ -29,13 +28,13 @@ use support::{
 };
 use uuid::Uuid;
 
-/// The sample this file reviews. Not the shared sample: these tests
-/// need two addresses and a span no recognizer flags.
+/// The sample this file reviews. Not the shared sample: these tests need two
+/// addresses and a span no recognizer flags.
 const SAMPLE: &[u8] = b"Email alice@example.com or bob@example.com. Case SECRET-9 open.";
 const POLICY_ID: uuid::Uuid = uuid::Uuid::from_u128(0x0123_4567_89ab_7000_8000_0000_0000_0042);
 
-/// Byte range of `needle` in the sample, so a hand-built entity
-/// lands on a real span instead of a hardcoded offset.
+/// Byte range of `needle` in the sample, so a hand-built entity lands on a real
+/// span instead of a hardcoded offset.
 fn span_of(needle: &[u8]) -> TextLocation {
     let start = SAMPLE
         .windows(needle.len())
@@ -57,9 +56,8 @@ fn doc() -> Document {
     support::doc(SAMPLE_NAME, SAMPLE)
 }
 
-/// Analyze, collect reviewer edits, apply them, then round-trip the
-/// audit through JSON before anonymizing: the path a stateless host
-/// actually takes.
+/// Analyze, collect reviewer edits, apply them, then round-trip the audit
+/// through JSON before anonymizing: the path a stateless host actually takes.
 async fn review_and_apply(review: impl FnOnce(&Audit, &mut EditSet)) -> (String, AppliedReport) {
     let engine = engine();
     let policies = [policy()];
@@ -79,9 +77,9 @@ async fn review_and_apply(review: impl FnOnce(&Audit, &mut EditSet)) -> (String,
     (body(&out), out.report)
 }
 
-/// Every finding the applied report's certificate discloses because
-/// no rule of the policy matched it: what passed through unredacted
-/// with nothing recording why.
+/// Every finding the applied report's certificate discloses because no rule of
+/// the policy matched it: what passed through unredacted with nothing recording
+/// why.
 fn unmatched(report: &AppliedReport) -> Vec<Finding> {
     report
         .certificate()
@@ -92,10 +90,10 @@ fn unmatched(report: &AppliedReport) -> Vec<Finding> {
         .collect()
 }
 
-/// Body finding ids in document order, so index 0 is the first
-/// entity in the text rather than whatever order the recognizer
-/// emitted. Decisions key by id, so this is what a caller indexes.
-/// Detection drops stay in the report, suppressed, and are left out.
+/// Body finding ids in document order, so index 0 is the first entity in the
+/// text rather than whatever order the recognizer emitted. Decisions key by id,
+/// so this is what a caller indexes. Detection drops stay in the report,
+/// suppressed, and are left out.
 fn ordered(audit: &Audit) -> Vec<Uuid> {
     let mut entities: Vec<&Entity<Text>> = audit
         .report
@@ -564,9 +562,9 @@ async fn unhandled_reaches_into_container_parts() {
     );
 }
 
-/// A document renamed between the two passes still redacts: the
-/// audit is tied to the bytes analyzed, not to what the file is
-/// called, and the certificate records the name it was given now.
+/// A document renamed between the two passes still redacts: the audit is tied
+/// to the bytes analyzed, not to what the file is called, and the certificate
+/// records the name it was given now.
 #[tokio::test]
 async fn anonymize_redacts_a_document_renamed_since_analyze() {
     let engine = engine();

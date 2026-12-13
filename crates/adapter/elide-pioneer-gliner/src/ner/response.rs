@@ -1,16 +1,15 @@
 //! Incoming wire types for `POST /gliner-2`.
 //!
-//! Pioneer groups entities by label — `{"entities": {"person": [{...}]}}`
-//! — where elide wants a flat list of spans, so the label comes from the
-//! map key rather than from each entry.
+//! Pioneer groups entities by label — `{"entities": {"person": [{...}]}}` —
+//! where elide wants a flat list of spans, so the label comes from the map key
+//! rather than from each entry.
 //!
-//! The offsets need converting, not just copying. Pioneer reports
-//! **character** positions (its own client documents them as
-//! "character-level start/end positions"); [`NerSpan::offset`] is a byte
-//! range into the source `&str`. The two coincide only for ASCII, so a
-//! multilingual PII model — the reason to use this backend at all — would
-//! otherwise silently shift every span in a document containing an
-//! accented name.
+//! The offsets need converting, not just copying. Pioneer reports **character**
+//! positions (its own client documents them as "character-level start/end
+//! positions"); [`NerSpan::offset`] is a byte range into the source `&str`. The
+//! two coincide only for ASCII, so a multilingual PII model — the reason to use
+//! this backend at all — would otherwise silently shift every span in a
+//! document containing an accented name.
 //!
 //! [`NerSpan::offset`]: elide_ner::backend::NerSpan
 
@@ -31,8 +30,8 @@ pub(super) struct WireResponse {
 /// One extracted entity.
 #[derive(Debug, Deserialize)]
 pub(super) struct WireEntity {
-    /// The matched substring. Used to validate the offsets rather than to
-    /// carry text: elide slices the source itself.
+    /// The matched substring. Used to validate the offsets rather than to carry
+    /// text: elide slices the source itself.
     pub text: String,
     /// Confidence in `[0, 1]`. Absent unless `include_confidence` was set.
     #[serde(default)]
@@ -47,8 +46,8 @@ pub(super) struct WireEntity {
 
 /// A lookup from character index to byte index for `text`.
 ///
-/// Built once per call and indexed by character position, with a final
-/// entry for the end of the string so an exclusive end offset resolves.
+/// Built once per call and indexed by character position, with a final entry
+/// for the end of the string so an exclusive end offset resolves.
 fn char_to_byte(text: &str) -> Vec<usize> {
     let mut map: Vec<usize> = text.char_indices().map(|(byte, _)| byte).collect();
     map.push(text.len());
@@ -79,11 +78,11 @@ impl WireEntity {
     /// One span, or `None` when it cannot be placed in the source.
     ///
     /// A span is dropped rather than repaired when it has no offsets (the
-    /// request always asks for them, so their absence means the provider
-    /// did not honour it), when it is inverted, or when it runs past the
-    /// end of the submitted text. Each of those means the provider and the
-    /// caller disagree about the text, and a mis-placed span in a redaction
-    /// pipeline redacts the wrong bytes.
+    /// request always asks for them, so their absence means the provider did
+    /// not honour it), when it is inverted, or when it runs past the end of the
+    /// submitted text. Each of those means the provider and the caller disagree
+    /// about the text, and a mis-placed span in a redaction pipeline redacts
+    /// the wrong bytes.
     fn decode(self, label: &str, offsets: &[usize]) -> Option<NerSpan> {
         let (start, end) = (self.start?, self.end?);
         // `offsets` has one entry per character plus a final end marker, so
@@ -131,9 +130,9 @@ mod tests {
 
     /// Character offsets become byte offsets.
     ///
-    /// The whole point of the conversion: "Zoë" is 3 characters but 4
-    /// bytes, so a span after it would land a byte early if the character
-    /// offsets were used verbatim — redacting the wrong bytes.
+    /// The whole point of the conversion: "Zoë" is 3 characters but 4 bytes, so
+    /// a span after it would land a byte early if the character offsets were
+    /// used verbatim — redacting the wrong bytes.
     #[test]
     fn character_offsets_become_byte_offsets() {
         let source = "Zoë lives in Paris";
@@ -154,8 +153,8 @@ mod tests {
         assert_eq!(&source[span.offset.clone()], "Paris");
     }
 
-    /// The label comes from the map key, since Pioneer groups by label
-    /// rather than repeating it on each entity.
+    /// The label comes from the map key, since Pioneer groups by label rather
+    /// than repeating it on each entity.
     #[test]
     fn label_comes_from_the_group_key() {
         let span = decode_one("Ada lives in Paris", "city", entity("Paris", 13, 18)).unwrap();
@@ -178,9 +177,9 @@ mod tests {
         assert!(decode_one(source, "city", entity("", 13, 13)).is_none());
     }
 
-    /// Offsets are requested on every call, so their absence means the
-    /// provider did not honour the request; the span is dropped rather
-    /// than placed at a guess.
+    /// Offsets are requested on every call, so their absence means the provider
+    /// did not honour the request; the span is dropped rather than placed at a
+    /// guess.
     #[test]
     fn drops_entities_without_offsets() {
         let without = WireEntity {
@@ -192,8 +191,8 @@ mod tests {
         assert!(decode_one("Ada lives in Paris", "city", without).is_none());
     }
 
-    /// The echoed text must match the span's byte length, or the offsets
-    /// do not describe the text that was sent.
+    /// The echoed text must match the span's byte length, or the offsets do not
+    /// describe the text that was sent.
     #[test]
     fn drops_spans_disagreeing_with_the_echoed_text() {
         // Offsets cover "Paris" (5 bytes) but the echo claims "Par".

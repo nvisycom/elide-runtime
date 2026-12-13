@@ -18,23 +18,22 @@ pub struct Unhandled {
 }
 
 impl Audit {
-    /// Entities no policy acted on: a preview, read on the audit
-    /// analyze returns.
+    /// Entities no policy acted on: a preview, read on the audit analyze
+    /// returns.
     ///
-    /// An entity here was detected, was not suppressed, and had no
-    /// operator picked for it, so it would pass into the output with
-    /// nothing recording why. The usual cause is a rule naming an
-    /// operator for one modality and not the entity's. Keyed on the
-    /// missing pick rather than a missing redaction, so a value an
-    /// operator chose to keep is not a gap.
+    /// An entity here was detected, was not suppressed, and had no operator
+    /// picked for it, so it would pass into the output with nothing recording
+    /// why. The usual cause is a rule naming an operator for one modality and
+    /// not the entity's. Keyed on the missing pick rather than a missing
+    /// redaction, so a value an operator chose to keep is not a gap.
     ///
-    /// Analyze picks for every detection a policy covers; an entity
-    /// a reviewer adds is picked only at anonymize, so it reads here
-    /// until then. After anonymize, the applied report's
-    /// [certificate](elide::report::AppliedReport::certificate)
-    /// discloses each as [`Unmatched`].
+    /// Analyze picks for every detection a policy covers; an entity a reviewer
+    /// adds is picked only at anonymize, so it reads here until then. After
+    /// anonymize, the applied report's [certificate] discloses each as
+    /// [`Unmatched`].
     ///
     /// [`Unmatched`]: elide::certificate::Disclosure::Unmatched
+    /// [certificate]: elide::report::AppliedReport::certificate
     #[must_use]
     pub fn unhandled(&self) -> Vec<Unhandled> {
         // Every part, nested ones too: a DOCX's embedded image is

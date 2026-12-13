@@ -1,38 +1,38 @@
 //! [`HiddenContentPlan`]: which flagged hidden content a pass removes.
 //!
-//! Decode makes every metadata field and collaboration item its
-//! format labels an entity, under the hidden-content policy the
-//! runtime decodes with. Each one is then either removed or kept,
-//! never masked or replaced. An item is removed when:
+//! Decode makes every metadata field and collaboration item its format labels
+//! an entity, under the hidden-content policy the runtime decodes with. Each
+//! one is then either removed or kept, never masked or replaced. An item is
+//! removed when:
 //!
-//! - **a reviewer removed it**: its latest verdict is a `Confirm`,
-//!   which is what a reviewer's remove, and remove-all, record;
-//! - **its label is sensitive**: the request's catalog declares the
-//!   label the format gave it (an EXIF position is a location, a
-//!   document's `creator` a person);
+//! - **a reviewer removed it**: its latest verdict is a `Confirm`, which is
+//!   what a reviewer's remove, and remove-all, record;
+//! - **its label is sensitive**: the request's catalog declares the label the
+//!   format gave it (an EXIF position is a location, a document's `creator` a
+//!   person);
 //! - **its value is sensitive**: a live finding, a recognizer's or a
-//!   reviewer's, lies inside it or across its edge, an address in a
-//!   description or a name in a comment.
+//!   reviewer's, lies inside it or across its edge, an address in a description
+//!   or a name in a comment.
 //!
-//! Everything else is kept, and so is an item a reviewer chose to
-//! keep: its latest verdict is a `Suppress`. The item's own trail
-//! decides, so when reviews disagree over time the latest one wins.
+//! Everything else is kept, and so is an item a reviewer chose to keep: its
+//! latest verdict is a `Suppress`. The item's own trail decides, so when
+//! reviews disagree over time the latest one wins.
 //!
-//! A reviewer's keep suppresses everything within the item at the
-//! time, which elide's redaction pass skips. A span a reviewer adds
-//! inside a kept item afterwards is its own decision: it is redacted
-//! like any finding, and the rest of the item is kept. Removing the
-//! whole item takes a remove on the item itself. A removed item's
-//! `Remove` covers whatever lies inside it.
+//! A reviewer's keep suppresses everything within the item at the time, which
+//! elide's redaction pass skips. A span a reviewer adds inside a kept item
+//! afterwards is its own decision: it is redacted like any finding, and the
+//! rest of the item is kept. Removing the whole item takes a remove on the item
+//! itself. A removed item's `Remove` covers whatever lies inside it.
 //!
-//! Worked out over the whole report rather than per entity because a
-//! value's sensitivity is about two entities at once: a finding and
-//! the item containing it. A rule only ever sees one.
+//! Worked out over the whole report rather than per entity because a value's
+//! sensitivity is about two entities at once: a finding and the item containing
+//! it. A rule only ever sees one.
 //!
-//! The plan only decides: [`removed`](HiddenContentPlan::removed) is
-//! the set of flagged items that go. The provider's text and metadata
-//! anonymizers, the only streams that flag items, turn it into the
-//! rules that remove those and keep the rest.
+//! The plan only decides: [`removed`] is the set of flagged items that go. The
+//! provider's text and metadata anonymizers, the only streams that flag items,
+//! turn it into the rules that remove those and keep the rest.
+//!
+//! [`removed`]: HiddenContentPlan::removed
 
 use std::any::Any;
 use std::collections::HashSet;
@@ -52,15 +52,13 @@ use uuid::Uuid;
 
 use crate::index::HiddenItems;
 
-/// Why a hidden-content item is removed: its label, its value, or a
-/// reviewer.
+/// Why a hidden-content item is removed: its label, its value, or a reviewer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Removal {
     /// The request's catalog declares the label its format gave it.
     Label,
-    /// A live finding, a recognizer's or a reviewer's, lies inside its
-    /// value.
+    /// A live finding, a recognizer's or a reviewer's, lies inside its value.
     Value,
     /// A reviewer removed it.
     Reviewer,
@@ -71,19 +69,18 @@ pub enum Removal {
 pub struct HiddenItem {
     /// The item's entity id: what a reviewer's decision names.
     pub id: Uuid,
-    /// The part holding it, as its path within the document: empty
-    /// for the document's own content.
+    /// The part holding it, as its path within the document: empty for the
+    /// document's own content.
     pub part: Vec<String>,
-    /// The modality it was decoded as: `metadata` for a field,
-    /// `text` for a comment or tracked change.
+    /// The modality it was decoded as: `metadata` for a field, `text` for a
+    /// comment or tracked change.
     pub modality: &'static str,
     /// What kind of hidden content it is.
     #[schemars(with = "String")]
     pub content: HiddenContentKind,
     /// The label its format gave it.
     pub label: String,
-    /// The field's key, for a metadata field (`"creator"`,
-    /// `"GPSLatitude"`).
+    /// The field's key, for a metadata field (`"creator"`, `"GPSLatitude"`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<String>,
     /// Why it is removed, or `None` when it is kept.
@@ -103,8 +100,8 @@ pub struct HiddenContentPlan {
 }
 
 impl HiddenContentPlan {
-    /// Work out the plan over every part of `report`, against the
-    /// request's `catalog`.
+    /// Work out the plan over every part of `report`, against the request's
+    /// `catalog`.
     #[must_use]
     pub fn new(report: &Report, catalog: &LabelCatalog) -> Self {
         let index = HiddenItems::of(report);
@@ -138,12 +135,10 @@ impl HiddenContentPlan {
         self.items
     }
 
-    /// The flagged items this plan removes; every other flagged item
-    /// is kept.
+    /// The flagged items this plan removes; every other flagged item is kept.
     ///
-    /// The decision alone: turning it into redaction is the
-    /// anonymizer's job, which removes these and keeps the rest, ahead
-    /// of any policy rule.
+    /// The decision alone: turning it into redaction is the anonymizer's job,
+    /// which removes these and keeps the rest, ahead of any policy rule.
     #[must_use]
     pub fn removed(&self) -> &Arc<HashSet<Uuid>> {
         &self.removed
@@ -205,8 +200,8 @@ impl Planning {
     }
 }
 
-/// The key of the metadata field at `location`, or `None` for an
-/// item of another modality, which has no key.
+/// The key of the metadata field at `location`, or `None` for an item of
+/// another modality, which has no key.
 fn field_key<M: Modality>(location: &M::Location) -> Option<String> {
     let location: &dyn Any = location;
     location
@@ -214,8 +209,8 @@ fn field_key<M: Modality>(location: &M::Location) -> Option<String> {
         .map(|location| location.key.to_string())
 }
 
-/// The kind of hidden content `entity` was flagged as, or `None`
-/// when it is a detection.
+/// The kind of hidden content `entity` was flagged as, or `None` when it is a
+/// detection.
 fn flagged_as<M: Modality>(entity: &Entity<M>) -> Option<HiddenContentKind> {
     entity
         .audit()
@@ -227,8 +222,8 @@ fn flagged_as<M: Modality>(entity: &Entity<M>) -> Option<HiddenContentKind> {
         })
 }
 
-/// Why `item` is removed, given the `entities` of its part, or
-/// `None` when it is kept.
+/// Why `item` is removed, given the `entities` of its part, or `None` when it
+/// is kept.
 fn removal<M: Modality>(
     item: &Entity<M>,
     entities: &[Entity<M>],

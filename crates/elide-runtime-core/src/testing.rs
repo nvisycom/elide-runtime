@@ -1,16 +1,16 @@
 //! Assertions for the runtime crates' tests, behind the `testing` feature.
 //!
-//! A crate turns the feature on in its dev-dependencies only, so no
-//! production build carries them.
+//! A crate turns the feature on in its dev-dependencies only, so no production
+//! build carries them.
 
 use elide::{Error, ErrorKind};
 
-/// The error `$result` holds, or a panic saying `$why` (formatted
-/// like `panic!`) when it holds a value.
+/// The error `$result` holds, or a panic saying `$why` (formatted like
+/// `panic!`) when it holds a value.
 ///
-/// A macro rather than `Result::expect_err`, which needs the value to
-/// be `Debug`: an audit, an analysis, or a redacted file is not. It
-/// takes any expression, an `.await` included.
+/// A macro rather than `Result::expect_err`, which needs the value to be
+/// `Debug`: an audit, an analysis, or a redacted file is not. It takes any
+/// expression, an `.await` included.
 ///
 /// ```
 /// use elide::{Error, ErrorKind};
@@ -31,11 +31,11 @@ macro_rules! expect_err {
 
 /// Assert `$result` holds an error of `$kind` whose message says `$needle`.
 ///
-/// Panics with the optional `$why` (formatted like `panic!`) when it
-/// holds a value instead.
+/// Panics with the optional `$why` (formatted like `panic!`) when it holds a
+/// value instead.
 ///
-/// [`expect_err!`] and [`assert_error`] in one step, for a test that
-/// needs nothing of the error beyond what it says.
+/// [`expect_err!`] and [`assert_error`] in one step, for a test that needs
+/// nothing of the error beyond what it says.
 ///
 /// ```
 /// use elide::{Error, ErrorKind};

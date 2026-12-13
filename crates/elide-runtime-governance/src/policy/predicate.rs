@@ -1,17 +1,14 @@
-//! Predicate that gates whether a rule fires against a
-//! candidate entity.
+//! Predicate that gates whether a rule fires against a candidate entity.
 //!
-//! [`Predicate`] runs per entity; a rule fires only when its
-//! predicate holds against the candidate entity's facts (label,
-//! tag, confidence, coref).
+//! [`Predicate`] runs per entity; a rule fires only when its predicate holds
+//! against the candidate entity's facts (label, tag, confidence, coref).
 //!
-//! Engine compiles a `Predicate` into an elide [`Rule`]:
-//! single-label predicates route through [`Rule::label`],
-//! single-tag through [`Rule::tag`], and everything else through
-//! [`Rule::predicate`] with a closure over the [`MatchContext`].
-//! Leaf variants inspect entity facts; the composing variants
-//! ([`Predicate::All`], [`Predicate::Any`], [`Predicate::Not`])
-//! wire boolean algebra over them.
+//! Engine compiles a `Predicate` into an elide [`Rule`]: single-label
+//! predicates route through [`Rule::label`], single-tag through [`Rule::tag`],
+//! and everything else through [`Rule::predicate`] with a closure over the
+//! [`MatchContext`]. Leaf variants inspect entity facts; the composing variants
+//! ([`Predicate::All`], [`Predicate::Any`], [`Predicate::Not`]) wire boolean
+//! algebra over them.
 //!
 //! [`Rule`]: elide::redaction::Rule
 //! [`Rule::label`]: elide::redaction::Rule::label
@@ -24,11 +21,10 @@ use elide::primitive::ConfidenceThreshold;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// A predicate over a recognized entity, which decides whether a rule
-/// fires.
+/// A predicate over a recognized entity, which decides whether a rule fires.
 ///
-/// Tagged by `kind`, so authors write
-/// `{ "kind": "confidence", "min": 0.7 }` and so on.
+/// Tagged by `kind`, so authors write `{ "kind": "confidence", "min": 0.7 }`
+/// and so on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Predicate {
@@ -42,25 +38,22 @@ pub enum Predicate {
         /// Allowed labels.
         labels: Vec<LabelRef>,
     },
-    /// Entity label carries one of `tags`, per the per-request
-    /// label catalog.
+    /// Entity label carries one of `tags`, per the per-request label catalog.
     TagOneOf {
         /// Allowed tags.
         tags: Vec<String>,
     },
-    /// Entity label is in the named [`LabelScope`] declared by
-    /// the same [`Policy`] this rule lives in.
+    /// Entity label is in the named [`LabelScope`] declared by the same
+    /// [`Policy`] this rule lives in.
     ///
-    /// Only useful when a policy declares more than one scope, or
-    /// when a rule should act on part of the vocabulary while
-    /// [`fallback`] sweeps the rest. A policy with one scope whose
-    /// rule targets all of it can drop the rule and let the
-    /// fallback do the work.
+    /// Only useful when a policy declares more than one scope, or when a rule
+    /// should act on part of the vocabulary while [`fallback`] sweeps the rest.
+    /// A policy with one scope whose rule targets all of it can drop the rule
+    /// and let the fallback do the work.
     ///
-    /// Scopes are policy-local: a rule cannot reference a scope
-    /// declared by another policy in the same request. An unknown
-    /// scope name is a request-validation error, not a silent
-    /// no-op.
+    /// Scopes are policy-local: a rule cannot reference a scope declared by
+    /// another policy in the same request. An unknown scope name is a
+    /// request-validation error, not a silent no-op.
     ///
     /// [`LabelScope`]: super::LabelScope
     /// [`Policy`]: super::Policy

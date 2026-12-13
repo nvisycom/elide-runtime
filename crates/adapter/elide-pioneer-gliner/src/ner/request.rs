@@ -1,9 +1,9 @@
 //! Outgoing wire types for `POST /gliner-2`.
 //!
-//! Mirrors the body the `gliner2` Python client sends. Pioneer's own
-//! enrichment tasks (classification, structured records, relations) are
-//! not modelled: elide's [`Backend`] asks for entity spans, and the
-//! extra results would be discarded on the way out.
+//! Mirrors the body the `gliner2` Python client sends. Pioneer's own enrichment
+//! tasks (classification, structured records, relations) are not modelled:
+//! elide's [`Backend`] asks for entity spans, and the extra results would be
+//! discarded on the way out.
 //!
 //! [`Backend`]: elide_core::backend::Backend
 
@@ -17,24 +17,23 @@ const TASK: &str = "extract_entities";
 pub(super) struct WireRequest<'a> {
     pub task: &'static str,
     pub text: &'a str,
-    /// The labels to extract. Bare names: Pioneer's wire schema is a list
-    /// of strings, and the descriptions elide's `Label` can carry have no
-    /// slot in it.
+    /// The labels to extract. Bare names: Pioneer's wire schema is a list of
+    /// strings, and the descriptions elide's `Label` can carry have no slot in
+    /// it.
     pub schema: Vec<String>,
     pub threshold: f32,
-    /// Both always on: without them the response carries no confidence and
-    /// no offsets, which are exactly what a `NerSpan` is made of.
+    /// Both always on: without them the response carries no confidence and no
+    /// offsets, which are exactly what a `NerSpan` is made of.
     pub include_confidence: bool,
     pub include_spans: bool,
     /// Keeps the label-keyed shape this crate decodes.
     pub format_results: bool,
     /// Ask Pioneer not to persist this request or its response.
     ///
-    /// Omitted rather than sent as `true`, so a deployment that has not
-    /// opted in gets Pioneer's default rather than a silently different
-    /// one. Their documentation scopes zero-retention to "eligible use
-    /// cases" without enumerating them, so this is a request, not a
-    /// guarantee.
+    /// Omitted rather than sent as `true`, so a deployment that has not opted
+    /// in gets Pioneer's default rather than a silently different one. Their
+    /// documentation scopes zero-retention to "eligible use cases" without
+    /// enumerating them, so this is a request, not a guarantee.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub store: Option<bool>,
 }
@@ -64,9 +63,8 @@ impl<'a> WireRequest<'a> {
 mod tests {
     use super::*;
 
-    /// `store` is omitted unless asked for, so a deployment that has not
-    /// opted in gets Pioneer's default rather than a silently different
-    /// one.
+    /// `store` is omitted unless asked for, so a deployment that has not opted
+    /// in gets Pioneer's default rather than a silently different one.
     #[test]
     fn store_is_omitted_by_default() {
         let body = serde_json::to_string(&WireRequest::new("x", vec![], 0.5, false)).unwrap();

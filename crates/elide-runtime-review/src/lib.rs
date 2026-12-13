@@ -40,6 +40,8 @@
 //!   across a report's body and its container parts.
 //! - `index` finds every hidden-content item, in part order.
 //! - `plan` decides which items a pass removes, and why.
+//! - `summary` is what a review screen reads: a report's entities
+//!   without their trails, and where each came from.
 //!
 //! [`Report`]: elide::report::Report
 //! [`validate`]: EditSet::validate
@@ -48,6 +50,7 @@ mod apply;
 mod edit;
 mod index;
 mod plan;
+mod summary;
 
 pub use self::edit::{
     Add, Edit, EditBucket, EditError, EditSet, HiddenChoice, HiddenChoices, HiddenContentEdits,
@@ -55,3 +58,4 @@ pub use self::edit::{
 };
 pub use self::index::{HiddenItems, HiddenRef};
 pub use self::plan::{HiddenContentPlan, HiddenItem, Removal};
+pub use self::summary::{EntityOrigin, EntitySummary, PartSummary, ReportSummary};

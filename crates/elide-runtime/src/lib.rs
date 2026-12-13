@@ -101,7 +101,9 @@ pub use elide_runtime_provider as provider;
 /// Review: a reviewer's edits over an audit's detections and hidden content.
 ///
 /// A reviewer adds, retags, and suppresses detections, and makes the
-/// choices over hidden content.
+/// choices over hidden content. A review screen reads a report through
+/// its [`ReportSummary`](elide_runtime_review::ReportSummary): the
+/// entities without their trails.
 ///
 /// Re-exported whole, like [`provider`]: elide reports what was
 /// detected, and this is the layer it does not model.

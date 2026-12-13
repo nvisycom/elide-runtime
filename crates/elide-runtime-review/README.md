@@ -31,6 +31,16 @@ decision is recorded on the report's audit trail, and the latest about
 an item wins. The plan of what a pass removes, which the reviewer
 previews and the anonymizer runs, lives here too.
 
+## What a reviewer sees
+
+`ReportSummary` is the report as a review screen reads it: every part
+and its entities, without their audit trails, and leaving out what
+detection dropped. Each entity carries what it says (label, location,
+confidence, language, as elide reads them from its trail), whether a
+reviewer suppressed it, and every origin it came from: a pattern
+or model recognition, a flagged item of hidden content, or a
+reviewer's inclusion.
+
 ## Who decided
 
 An edit says what was decided and why, not who decided it. The host

@@ -46,7 +46,7 @@ fn entities(report: &Report) -> &[Entity<Text>] {
 /// An empty report on a document: its own content is the root part,
 /// and anything it embeds is a child of the root.
 fn new_report() -> Report {
-    Report::new(AuditHash::of_fields(["report.docx"]))
+    Report::new(["report.docx"].digest())
 }
 
 fn report_with_one() -> (Report, Uuid) {

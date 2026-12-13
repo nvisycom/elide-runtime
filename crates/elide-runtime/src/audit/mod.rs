@@ -37,7 +37,7 @@ mod source;
 mod stored;
 mod unhandled;
 
-use elide::audit::AuditHash;
+use elide::audit::AuditDigest;
 use elide::report::Report;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -83,7 +83,7 @@ impl Audit {
     /// or signed with a key the deployment holds. It changes with
     /// the report, so take it again after a review.
     #[must_use]
-    pub fn digest(&self) -> AuditHash {
+    pub fn digest(&self) -> AuditDigest {
         elide::schema::digest(self)
     }
 }

@@ -55,17 +55,17 @@ fn region(block: &Block, dimensions: Dimensions<u32>) -> Option<LayoutRegion> {
     // denormalized guess would redact the wrong pixels.
     let unit = unit_box(bbox.left, bbox.top, bbox.width, bbox.height)?;
 
-    let location = ImageLocation {
-        bounding_box: unit.denormalize(dimensions),
-        polygon: None,
-        // Textract reports `page` only for multi-page inputs (PDF, TIFF);
-        // a single image carries none, and elide reads `None` as "the one
-        // page" rather than page zero.
-        page: block
-            .page
-            .and_then(|p| u32::try_from(p).ok())
-            .and_then(NonZeroU32::new),
-    };
+    let mut location = ImageLocation::new(unit.denormalize(dimensions));
+    // Textract reports `page` only for multi-page inputs (PDF, TIFF); a
+    // single image carries none, and elide reads no page as "the one page"
+    // rather than page zero.
+    if let Some(page) = block
+        .page
+        .and_then(|p| u32::try_from(p).ok())
+        .and_then(NonZeroU32::new)
+    {
+        location = location.with_page(page);
+    }
 
     let mut layout = LayoutRegion::new(location, text.to_owned());
     if let Some(confidence) = block.confidence {
@@ -137,7 +137,7 @@ mod tests {
         assert_eq!(region.text, "hello");
         // Ratios arrive as `f32`, so `0.1` is not exactly a tenth and the
         // widened product lands within a rounding step of the pixel.
-        let box_ = &region.region.bounding_box;
+        let box_ = region.region.bounding_box();
         assert!(
             (box_.min.x - 100.0).abs() < 1e-3,
             "min.x was {}",

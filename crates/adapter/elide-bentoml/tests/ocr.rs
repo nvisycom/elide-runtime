@@ -8,6 +8,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use elide_bentoml::ocr::BentoOcr;
 use elide_core::backend::Backend;
+use elide_core::modality::ModalityLocation;
 use elide_image::modality::ImageFormat;
 use elide_image::ocr::OcrRequest;
 use elide_image::primitive::Dimensions;
@@ -41,8 +42,8 @@ async fn ocr_roundtrip_decodes_image_filters_words_and_projects_pixels() {
         );
         let region = &response.regions[0];
         assert_eq!(region.text, "Ada");
-        assert_eq!(region.region.page.map(std::num::NonZeroU32::get), Some(1));
-        let bbox = region.region.bounding_box;
+        assert_eq!(region.region.page().map(std::num::NonZeroU32::get), Some(1));
+        let bbox = region.region.bounding_box();
         assert_eq!(
             [bbox.min.x, bbox.min.y, bbox.max.x, bbox.max.y],
             [10.0, 10.0, 40.0, 20.0]

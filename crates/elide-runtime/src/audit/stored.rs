@@ -2,6 +2,7 @@
 //! same [`Schema::read`] as a report, a review, or artifacts, under
 //! the registry the host reads them with.
 
+use elide::audit::AuditHasher;
 use elide::report::Report;
 use elide::schema::{Schema, SchemaPending, Stored, StoredSchema, digest};
 use elide::{Error, Result};
@@ -15,13 +16,14 @@ impl Stored for Audit {
 
     /// The report's own digest, then the source's digest and salt,
     /// then what it replays as JSON: anonymize acts on each.
-    fn digest_fields(&self) -> Vec<Vec<u8>> {
-        vec![
-            digest(&self.report).as_bytes().to_vec(),
-            self.source.sha256.as_bytes().to_vec(),
-            self.source.salt.as_bytes().to_vec(),
-            serde_json::to_vec(&self.replay).expect("an audit's replay serializes as JSON"),
-        ]
+    fn digest_fields(&self, hasher: &mut AuditHasher) {
+        let replay =
+            serde_json::to_vec(&self.replay).expect("an audit's replay serializes as JSON");
+        hasher
+            .write(&digest(&self.report))
+            .bytes(self.source.sha256.as_bytes())
+            .bytes(self.source.salt.as_bytes())
+            .bytes(&replay);
     }
 
     /// Fails as [`MalformedInput`](elide::ErrorKind::MalformedInput)

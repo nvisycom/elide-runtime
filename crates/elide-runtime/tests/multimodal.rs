@@ -221,7 +221,7 @@ async fn anonymize_rejects_an_audit_that_never_ran_analyze() {
     // is refused instead.
     let engine = engine();
     let audit = Audit {
-        report: Report::new(AuditHash::of_fields([SAMPLE_DOCX])),
+        report: Report::new([SAMPLE_DOCX].digest()),
         source: Source::of(SAMPLE_DOCX).expect("a source"),
         replay: Replay::default(),
     };

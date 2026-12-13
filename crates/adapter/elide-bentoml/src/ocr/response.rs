@@ -83,11 +83,10 @@ fn region(
     confidence: Option<f64>,
     page_number: Option<NonZeroU32>,
 ) -> LayoutRegion {
-    let location = ImageLocation {
-        bounding_box: bbox.into(),
-        polygon: None,
-        page: page_number,
-    };
+    let mut location = ImageLocation::new(bbox.into());
+    if let Some(page) = page_number {
+        location = location.with_page(page);
+    }
     let layout = LayoutRegion::new(location, text);
     match confidence {
         Some(c) => layout.with_confidence(Confidence::clamped(c as f32)),
@@ -97,6 +96,8 @@ fn region(
 
 #[cfg(test)]
 mod tests {
+    use elide_core::modality::ModalityLocation;
+
     use super::*;
     use crate::ocr::wire::{BlockKind, OcrOutput};
 
@@ -119,10 +120,10 @@ mod tests {
             for (region, expected) in regions.iter().zip(expected) {
                 assert_eq!(region.text, expected["text"].as_str().unwrap());
                 assert_eq!(
-                    region.region.page.unwrap().get(),
+                    region.region.page().unwrap().get(),
                     expected["page"].as_u64().unwrap() as u32
                 );
-                let bbox = region.region.bounding_box;
+                let bbox = region.region.bounding_box();
                 let expected_box = expected["bbox"].as_array().unwrap();
                 assert_eq!(
                     [bbox.min.x, bbox.min.y, bbox.width(), bbox.height()],

@@ -56,11 +56,10 @@ fn region(layout: &Layout, text: &str, page_number: Option<NonZeroU32>) -> Optio
     let bounding_box = layout.bounding_poly.as_ref().and_then(self::bounding_box)?;
     let content = self::text(layout, text)?;
 
-    let location = ImageLocation {
-        bounding_box,
-        polygon: None,
-        page: page_number,
-    };
+    let mut location = ImageLocation::new(bounding_box);
+    if let Some(page) = page_number {
+        location = location.with_page(page);
+    }
     // Confidence is already `0.0..=1.0` on the wire; `clamped` guards a
     // provider that ever reports outside it rather than rescaling.
     Some(
@@ -132,6 +131,7 @@ fn text(layout: &Layout, document_text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use elide_core::modality::ModalityLocation;
     use google_cloud_documentai_v1::model::Vertex;
     use google_cloud_documentai_v1::model::document::TextAnchor;
     use google_cloud_documentai_v1::model::document::text_anchor::TextSegment;
@@ -169,9 +169,9 @@ mod tests {
         .expect("a usable region");
 
         assert_eq!(decoded.text, "hello");
-        assert_eq!(decoded.region.bounding_box.min, Point::new(10.0, 20.0));
-        assert_eq!(decoded.region.bounding_box.max, Point::new(60.0, 40.0));
-        assert_eq!(decoded.region.page, NonZeroU32::new(1));
+        assert_eq!(decoded.region.bounding_box().min, Point::new(10.0, 20.0));
+        assert_eq!(decoded.region.bounding_box().max, Point::new(60.0, 40.0));
+        assert_eq!(decoded.region.page(), NonZeroU32::new(1));
         assert!(decoded.confidence.is_some());
     }
 

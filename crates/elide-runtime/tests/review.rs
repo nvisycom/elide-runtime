@@ -542,7 +542,7 @@ async fn unhandled_reaches_into_container_parts() {
     // A document detection and a nested-part detection, neither
     // acted on.
     let audit = Audit {
-        report: Report::new(AuditHash::of_fields([SAMPLE]))
+        report: Report::new([SAMPLE].digest())
             .insert_part::<Text>(PartId::root(), vec![detection("email_address")])
             .insert_part::<Text>(
                 PartId::leaf("word/embedded.txt"),

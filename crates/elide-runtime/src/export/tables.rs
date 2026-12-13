@@ -22,7 +22,7 @@ use std::{io, result};
 use elide::audit::review::ManualIntent;
 use elide::audit::{Actor, AuditEventView, AuditKindTag};
 use elide::redaction::Attribution;
-use elide::report::{PartEntity, Parts};
+use elide::report::Parts;
 use elide::{PartId, Result};
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
@@ -111,20 +111,17 @@ fn write_table<W: io::Write>(parts: Parts<'_>, table: Table, writer: W) -> Resul
 fn entity_rows(parts: Parts<'_>) -> Vec<EntityRow<'_>> {
     let mut rows: Vec<_> = parts
         .entities()
-        .map(
-            |PartEntity {
-                 part,
-                 modality,
-                 entity,
-             }| EntityRow {
-                part_id: encode_part_path(part),
-                modality,
+        .map(|found| {
+            let entity = found.entity();
+            EntityRow {
+                part_id: encode_part_path(found.part()),
+                modality: found.modality(),
                 entity_id: entity.id(),
                 label: entity.label().as_str(),
                 confidence: f32::from(entity.confidence()),
                 coref: entity.coref().map(|c| c.as_str()),
-            },
-        )
+            }
+        })
         .collect();
     rows.sort_by(|a, b| {
         a.part_id
@@ -138,7 +135,7 @@ fn entity_rows(parts: Parts<'_>) -> Vec<EntityRow<'_>> {
 /// `(entity_id, event_index)`.
 fn provenance_rows(parts: Parts<'_>) -> Vec<ProvenanceRow<'_>> {
     let mut rows = Vec::new();
-    for PartEntity { entity, .. } in parts.entities() {
+    for entity in parts.entities().map(|found| found.entity()) {
         for (index, event) in entity.events().enumerate() {
             let (actor, actor_version) = match event.actor() {
                 Some(Actor::Component(component)) => (
@@ -182,7 +179,7 @@ fn provenance_rows(parts: Parts<'_>) -> Vec<ProvenanceRow<'_>> {
 /// [`Provenance`]: Table::Provenance
 fn review_rows(parts: Parts<'_>) -> Vec<ReviewRow<'_>> {
     let mut rows = Vec::new();
-    for PartEntity { entity, .. } in parts.entities() {
+    for entity in parts.entities().map(|found| found.entity()) {
         for event in entity.events() {
             let intent = match (event.tag(), event.intent()) {
                 (AuditKindTag::Included, _) => "include",

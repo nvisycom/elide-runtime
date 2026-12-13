@@ -1,7 +1,6 @@
 //! [`Unhandled`]: a detection no policy acted on.
 
 use elide::audit::AuditKindTag;
-use elide::report::PartEntity;
 use uuid::Uuid;
 
 use super::Audit;
@@ -41,7 +40,8 @@ impl Audit {
         self.report
             .parts()
             .entities()
-            .filter(|PartEntity { entity, .. }| {
+            .filter(|found| {
+                let entity = found.entity();
                 // The pick on the entity's own line: one an absorbed
                 // detection carried in is not what it is picked for
                 // now.
@@ -50,15 +50,11 @@ impl Audit {
                         .line()
                         .any(|event| event.tag() == AuditKindTag::Selected)
             })
-            .map(
-                |PartEntity {
-                     modality, entity, ..
-                 }| Unhandled {
-                    entity_id: entity.id(),
-                    modality,
-                    label: entity.label().as_str().to_owned(),
-                },
-            )
+            .map(|found| Unhandled {
+                entity_id: found.entity().id(),
+                modality: found.modality(),
+                label: found.entity().label().as_str().to_owned(),
+            })
             .collect()
     }
 }

@@ -156,12 +156,14 @@ fn insert_params(catalog: &mut LabelCatalog, policy: &Policy) -> Result<()> {
     Ok(())
 }
 
-/// The full builtin label catalog from `elide-core`, built once and reused for
-/// every request. [`LabelCatalog::with_builtins`] walks `BUILT_INS` and clones
-/// every label: cheap once, wasteful per-request.
+/// Every label elide builds in, built once and reused for every request.
+///
+/// [`LabelCatalog::with_builtins`] clones every label: cheap once, wasteful
+/// per request.
 ///
 /// [`LabelCatalog::with_builtins`]: elide::entity::LabelCatalog::with_builtins
-fn builtin_catalog() -> &'static LabelCatalog {
+#[must_use]
+pub fn builtin_catalog() -> &'static LabelCatalog {
     static BUILTINS: OnceLock<LabelCatalog> = OnceLock::new();
     BUILTINS.get_or_init(LabelCatalog::with_builtins)
 }

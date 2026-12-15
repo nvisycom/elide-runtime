@@ -129,7 +129,7 @@
   ..d.hashes.map(h => (text(fill: muted, h.label), align(right, mono(h.value)))).flatten(),
 )
 #v(10pt)
-#text(small, fill: muted)[The original's digest is sealed with a salt its issuer keeps, and checks only with that salt.]
+#text(small, fill: muted)[The original's digest is sealed with a salt the issuer keeps; it can be checked only with that salt.]
 
 // The activity: a date column showing each day once, the time, and
 // one rail joining the events' dots.
@@ -189,22 +189,32 @@
     ))
     .flatten(),
 )
+// Groups of rows under one table, each led by its band.
+#let groups(..gs) = table(
+  columns: (1fr, 36pt, 1.4fr),
+  inset: (x: 7.5pt, y: 7.5pt),
+  align: horizon,
+  stroke: (_, y) => (
+    top: if y == 0 { 0.75pt + hairline },
+    bottom: 0.75pt + hairline,
+  ),
+  ..gs.pos().flatten(),
+)
 #if d.withheld.total + d.visible.total == 0 {
   text(fill: muted)[Nothing found.]
 } else {
-  table(
-    columns: (1fr, 36pt, 1.4fr),
-    inset: (x: 7.5pt, y: 7.5pt),
-    align: horizon,
-    stroke: (_, y) => (
-      top: if y == 0 { 0.75pt + hairline },
-      bottom: 0.75pt + hairline,
-    ),
-    ..if d.withheld.total > 0 { group(hidden, "Withheld", d.withheld) },
-    ..if d.visible.total > 0 { group(shown, "Visible", d.visible) },
+  groups(
+    if d.withheld.total > 0 { group(hidden, "Withheld", d.withheld) } else { () },
+    if d.visible.total > 0 { group(shown, "Visible", d.visible) } else { () },
   )
 }
-#if d.removed != none {
-  v(7.5pt)
-  text(small, fill: muted)[Also removed: #d.removed.]
+
+// Hidden content, counted by class: what the redacted file no longer
+// shows, and what it keeps.
+#if d.removed.total + d.kept.total > 0 {
+  heading("Hidden content")
+  groups(
+    if d.removed.total > 0 { group(hidden, "Removed", d.removed) } else { () },
+    if d.kept.total > 0 { group(shown, "Kept", d.kept) } else { () },
+  )
 }

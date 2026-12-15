@@ -12,8 +12,8 @@ impl PendingReport {
     /// Every hidden-content item in the report, and what anonymize would do
     /// with it under `policies`.
     ///
-    /// Analyze makes each metadata field and collaboration item (comment,
-    /// comment author, tracked change) an entity. An item is removed when the
+    /// Analyze makes each item of the hidden content the request flags (a
+    /// property, a comment, a tracked change) an entity. An item is removed when the
     /// policies' catalog declares its label, when a recognizer found something
     /// in its value, or when a reviewer removed it; every other item is kept
     /// whole. This is the plan anonymize applies, worked out the same way, so

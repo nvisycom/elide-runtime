@@ -1,11 +1,10 @@
 //! A certificate's [`CertificateStatus`], from the host's
 //! [`CertificateApproval`] and what the certificate left visible.
 
-use elide::certificate::Disclosure;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::DocumentCertificate;
+use crate::{Certificate, Disclosure};
 
 /// Where a release stands in the host's review, as the host knows it.
 ///
@@ -14,7 +13,7 @@ use crate::DocumentCertificate;
 /// carries no data of its own: who approved, and when, is the host's own event
 /// in the [activity], so the two cannot disagree.
 ///
-/// [activity]: DocumentCertificate::activity
+/// [activity]: Certificate::activity
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -46,7 +45,7 @@ pub enum CertificateStatus {
     Superseded,
 }
 
-impl DocumentCertificate {
+impl Certificate {
     /// The status the certificate shows under the host's `approval`.
     ///
     /// The host's word wins: superseded, then approved, which is complete even
@@ -69,10 +68,9 @@ impl DocumentCertificate {
 
     /// Whether a finding was left visible because no rule matched it.
     fn has_unmatched(&self) -> bool {
-        self.redaction
-            .disclosed
+        self.disclosed
             .iter()
-            .any(|item| matches!(item.why, Disclosure::Unmatched))
+            .any(|item| matches!(item.why, Disclosure::Unchosen))
     }
 }
 

@@ -67,8 +67,8 @@ pub enum EditError {
     /// A hidden-content decision names an id that is not a hidden-content item
     /// on the report.
     ///
-    /// The id is stale, or names a detection rather than a metadata field or
-    /// collaboration item. Rejected for the same reason as an unknown target:
+    /// The id is stale, or names a detection rather than flagged hidden
+    /// content. Rejected for the same reason as an unknown target:
     /// removing or keeping it would do nothing, and the reviewer would be told
     /// it did.
     NotHiddenContent {
@@ -188,8 +188,8 @@ impl fmt::Display for EditError {
             Self::NotHiddenContent { entity_id } => write!(
                 f,
                 "`{entity_id}` is not a hidden-content item in this report: the \
-                 id is stale, or names a detection rather than a metadata field \
-                 or collaboration item.",
+                 id is stale, or names a detection rather than flagged hidden \
+                 content.",
             ),
             Self::HiddenContentItem {
                 entity_id,

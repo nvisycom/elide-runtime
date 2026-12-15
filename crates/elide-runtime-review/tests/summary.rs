@@ -59,7 +59,7 @@ fn report(body: Vec<Entity<Text>>) -> Report {
 
 /// The summaries of the document body's entities.
 fn body(summary: &ReportSummary) -> &[EntitySummary<Text>] {
-    let Some(PartSummary::Text { id, entities }) = summary.parts.first() else {
+    let Some(PartSummary::Text { id, entities, .. }) = summary.parts.first() else {
         panic!("the body is the first part, as text");
     };
     assert_eq!(*id, PartId::root());
@@ -107,7 +107,7 @@ fn a_part_with_no_entities_is_kept() {
 
     assert_eq!(summary.parts.len(), 2);
     assert!(body(&summary).is_empty());
-    let Some(PartSummary::Image { id, entities }) = summary.parts.get(1) else {
+    let Some(PartSummary::Image { id, entities, .. }) = summary.parts.get(1) else {
         panic!("the embedded image is the second part");
     };
     assert_eq!(*id, PartId::leaf("word/media/image1.png"));
@@ -155,6 +155,7 @@ fn the_json_has_the_report_s_shape_without_trails() {
     let part = &json["parts"][0];
     assert_eq!(part["modality"], "text");
     assert_eq!(part["id"], serde_json::json!([]));
+    assert!(part.get("class").is_none(), "the body's class goes unsaid");
     let entity = &part["entities"][0];
     assert!(entity.get("audit").is_none(), "no trail");
     for field in [
@@ -216,7 +217,6 @@ fn every_modality_is_tagged_as_elide_names_it() {
     // string elide's own report writes for that part.
     use elide::modality::Modality;
     use elide::modality::audio::Audio;
-    use elide::modality::metadata::Metadata;
     use elide::modality::tabular::Tabular;
 
     let schema = serde_json::to_value(schemars::schema_for!(PartSummary)).expect("schema");
@@ -231,14 +231,5 @@ fn every_modality_is_tagged_as_elide_names_it() {
         })
         .collect();
 
-    assert_eq!(
-        tags,
-        [
-            Text::NAME,
-            Tabular::NAME,
-            Image::NAME,
-            Audio::NAME,
-            Metadata::NAME
-        ]
-    );
+    assert_eq!(tags, [Text::NAME, Tabular::NAME, Image::NAME, Audio::NAME]);
 }

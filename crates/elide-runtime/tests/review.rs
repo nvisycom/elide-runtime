@@ -11,16 +11,15 @@ mod support;
 
 use elide::ErrorKind;
 use elide::audit::{Actor, AuditKind};
-use elide::certificate::{Disclosure, Finding};
 use elide::entity::{Entity, LabelRef};
 use elide::modality::image::{Image, ImageLocation};
 use elide::modality::text::{Text, TextLocation};
 use elide::primitive::{BoundingBox, Point};
 use elide::redaction::Attribution;
-use elide::report::AppliedReport;
+use elide_runtime::certificate::{Disclosure, Finding};
 use elide_runtime::file::Document;
 use elide_runtime::review::{Add, Edit, EditError, EditSet, Retag, Suppress};
-use elide_runtime::{AnonymizeRequest, PendingReport, Replay, Source};
+use elide_runtime::{AnonymizeRequest, AnonymizedDocument, PendingReport, Replay, Source};
 use elide_runtime_governance::policy::Policy;
 use support::{
     REVIEWER, RootPart, SAMPLE_NAME, analyze, anonymize, assert_err, body, engine, removing,
@@ -61,7 +60,7 @@ fn doc() -> Document {
 /// takes.
 async fn review_and_apply(
     review: impl FnOnce(&PendingReport, &mut EditSet),
-) -> (String, AppliedReport) {
+) -> (String, AnonymizedDocument) {
     let engine = engine();
     let policies = [policy()];
     let mut pending = analyze(&engine, doc(), &policies).await;
@@ -77,18 +76,19 @@ async fn review_and_apply(
 
     let posted_back = round_trip(&pending);
     let out = anonymize(&engine, doc(), posted_back, &policies, REVIEWER).await;
-    (body(&out), out.report)
+    (body(&out), out)
 }
 
-/// Every finding the applied report's certificate discloses because no rule of
-/// the policy matched it: what passed through unredacted with nothing recording
+/// Every finding `anonymized`'s certificate discloses because no rule of the
+/// policy matched it: what passed through unredacted with nothing recording
 /// why.
-fn unmatched(report: &AppliedReport) -> Vec<Finding> {
-    report
-        .certificate()
+fn unmatched(anonymized: &AnonymizedDocument) -> Vec<Finding> {
+    anonymized
+        .certificate
         .disclosed
+        .clone()
         .into_iter()
-        .filter(|disclosed| matches!(disclosed.why, Disclosure::Unmatched))
+        .filter(|disclosed| matches!(disclosed.why, Disclosure::Unchosen))
         .map(|disclosed| disclosed.finding)
         .collect()
 }
@@ -128,7 +128,7 @@ async fn baseline_redacts_every_detection() {
 
 #[tokio::test]
 async fn suppress_leaves_the_entity_alone() {
-    let (out, report) = review_and_apply(|pending, edits| {
+    let (out, anonymized) = review_and_apply(|pending, edits| {
         let id = ordered(pending)[0];
         edits.edit(Edit::<Text>::Suppress(Suppress {
             id,
@@ -147,7 +147,8 @@ async fn suppress_leaves_the_entity_alone() {
     );
 
     // The decision is auditable, not merely effective.
-    let suppressed = report
+    let suppressed = anonymized
+        .report
         .text_entities()
         .iter()
         .find(|e| e.is_suppressed())
@@ -403,7 +404,7 @@ async fn an_add_edit_redacts_what_recognition_missed() {
     // recognizers never flagged, and the policy set redacts it like
     // any detection. No hand-built entity, no fabricated pattern
     // event — elide mints the id and stamps the a human origin.
-    let (out, report) = review_and_apply(|_, edits| {
+    let (out, anonymized) = review_and_apply(|_, edits| {
         edits.edit(Edit::Add(Add::<Text> {
             label: LabelRef::new("email_address"),
             location: span_of(b"SECRET-9"),
@@ -419,16 +420,17 @@ async fn an_add_edit_redacts_what_recognition_missed() {
     // hide the case that matters: an addition the policy set does
     // *not* cover, which survives into the output.
     assert!(
-        unmatched(&report).is_empty(),
+        unmatched(&anonymized).is_empty(),
         "a redacted addition is not left unmatched: {:?}",
-        unmatched(&report),
+        unmatched(&anonymized),
     );
     assert!(
         !out.contains("SECRET-9"),
         "a reviewer-added entity is redacted by the policy set: {out}",
     );
 
-    let added = report
+    let added = anonymized
+        .report
         .text_entities()
         .iter()
         .find(|e| *e.location() == span_of(b"SECRET-9"))
@@ -471,12 +473,12 @@ async fn a_retag_edit_moves_the_entity_out_of_policy_scope() {
 async fn unhandled_is_empty_when_the_policy_covered_everything() {
     // The policy scopes `email_address` and erases it, and the
     // sample carries nothing else, so every detection was acted on.
-    let (_, report) = review_and_apply(|_, _| {}).await;
+    let (_, anonymized) = review_and_apply(|_, _| {}).await;
 
     assert!(
-        unmatched(&report).is_empty(),
+        unmatched(&anonymized).is_empty(),
         "every detection carries a Selection: {:?}",
-        unmatched(&report),
+        unmatched(&anonymized),
     );
 }
 

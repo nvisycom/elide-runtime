@@ -146,7 +146,9 @@ impl Engine {
             &request.recognition,
             document.correlation_id,
         )?;
-        let mut handle = self.decode(&document, request.codec).await?;
+        let mut handle = self
+            .decode(&document, request.codec, &request.hidden_content_policy)
+            .await?;
         let orchestrator = self
             .provider()
             .analyze_orchestrator(&pass, &request.selection)?;

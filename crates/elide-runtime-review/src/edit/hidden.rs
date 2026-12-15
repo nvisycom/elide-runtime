@@ -1,8 +1,8 @@
 //! [`HiddenContentEdits`]: what a reviewer decides about hidden content.
 //!
-//! Analyze makes every metadata field and collaboration item (comment, comment
-//! author, tracked change) an entity, and marks the sensitive ones: a label the
-//! request declares, or a finding in the value. Anonymize removes those and
+//! Analyze makes every item of the hidden content the request flags (a
+//! property, a comment, a tracked change) an entity, and marks the sensitive
+//! ones: a label the request declares, or a finding in the value. Anonymize removes those and
 //! keeps the rest. A reviewer changes that by entity id, whatever the item's
 //! modality:
 //!

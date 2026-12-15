@@ -27,7 +27,7 @@ pub struct Source {
     /// against a plain digest of the original, so it carries the [sealed] one.
     /// Given this and the original, anyone can check it.
     ///
-    /// [certificate]: crate::certificate::DocumentCertificate
+    /// [certificate]: crate::certificate::Certificate
     /// [sealed]: Salt::seal
     pub salt: Salt,
 }

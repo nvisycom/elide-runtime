@@ -14,13 +14,20 @@ a court, a records requester, a regulator. It names:
   by its SHA-256;
 - each policy it ran under, by a digest of the policy's content;
 - what the caller asserted about the document;
-- elide's own certificate, tied to the applied report it was read from:
-  each finding withheld or left visible, why, and who reviewed it.
+- the applied report it was read from, by id and digest;
+- each finding withheld or left visible, why, and who reviewed it, with
+  the class of hidden content a flagged finding is;
+- the hidden content stripped as the document was read, by class;
+- the display name of each label a finding has, from the request's
+  catalog or elide's built-ins.
 
-The engine issues certificates; this crate defines them. The types
+The engine issues certificates with `Certificate::issue`, which reads
+each finding off the applied report; elide says whether the output
+withholds one, and this crate what a certificate shows of it. The types
 depend on elide and the governance schema alone, so the engine takes
-them without a typesetter. `withheld_by_label` and `disclosed_by_label`
-count the findings for a host's own summary, and agree with the PDF.
+them without a typesetter. `withheld_by_label`, `disclosed_by_label`,
+and `hidden_by_class` count for a host's own summary, and agree with
+the PDF; `label_name` names a label as the PDF does.
 
 ## The sealed digest
 
@@ -38,26 +45,26 @@ and the file can check it:
 
 ## Activity
 
-`DocumentCertificate::activity` gives the document's timeline as data:
+`Certificate::activity` gives the document's timeline as data:
 the host's own events (`HistoryEvent`s, such as an upload), one entry
-per reviewer at their last decision counting the findings they decided
-on, and one for the redaction counting what it withheld, in time
-order. Each entry names its actor by account id. The host's events
-carry its own action type, so a host serving the timeline as JSON can
-give an enum its clients translate, and keep one history for both the
-JSON and the PDF, which prints the same list.
+per reviewer at their last decision counting the findings and hidden
+items they decided on, and one for the redaction counting those it
+withheld, in time order. Each entry names its actor by account
+id. The host's events carry its own action type, so a host serving the
+timeline as JSON can give an enum its clients translate, and keep one
+history for both the JSON and the PDF, which prints the same list.
 
 Each entry reads flat, with one `kind`: the host's action when it
 serializes as a string (`{ "at", "by", "kind": "uploaded" }`), beside
 the runtime's own `reviewed` and `redacted`, which add their
-`findings`.
+`findings`, and their `hidden` items when any.
 
 ## Status
 
 Whether a release was approved happens after the redaction, so it is
 the host's to say: a `CertificateApproval` (untracked, pending,
 approved, or superseded by a later approved redaction).
-`DocumentCertificate::status` reads the one `CertificateStatus` the
+`Certificate::status` reads the one `CertificateStatus` the
 certificate shows from it: complete, needs review, or superseded. With
 approval untracked, a finding no rule matched needs review.
 
@@ -65,8 +72,9 @@ approval untracked, a finding no rule matched needs review.
 
 With the `pdf` feature, on by default, a certificate renders as a
 PDF/A-2b summary, usually one page: the file's status and digests, its
-activity, and its findings counted by label, with any finding no rule
-matched flagged.
+activity, the findings detection or review made counted by label,
+with any finding no rule matched flagged, and its hidden content
+counted by class, removed or kept.
 
 The host supplies a `Letterhead`: its name and logo, the certificate's
 reference, a verification link drawn as a QR code, display names for

@@ -10,10 +10,9 @@ use bytes::Bytes;
 use elide::codec::Document as CodecDocument;
 use elide::report::{AppliedReport, Report};
 use elide::{Error, ErrorKind, Result};
-use elide_runtime_certificate::{DocumentCertificate, DocumentRecord, PolicyRecord};
+use elide_runtime_certificate::{Certificate, DocumentRecord, PolicyRecord};
 use elide_runtime_governance::policy::Policy;
 use elide_runtime_provider::{KeyConfig, Pass};
-use jiff::Timestamp;
 
 use super::Engine;
 use super::hidden::removals;
@@ -40,7 +39,7 @@ pub struct AnonymizedDocument {
     ///
     /// It also names the files read and written and the policies it ran under.
     /// It holds none of what it withheld but what a reviewer's reason quotes.
-    pub certificate: DocumentCertificate,
+    pub certificate: Certificate,
 }
 
 /// What a caller asks of one [`Engine::anonymize`]: policies, a key, an actor.
@@ -80,7 +79,7 @@ pub struct AnonymizeRequest<'a> {
     /// that names no one cannot say who answers for the redaction. A service
     /// running unattended names itself.
     ///
-    /// [`redacted_by`]: DocumentCertificate::redacted_by
+    /// [`redacted_by`]: Certificate::redacted_by
     pub by: &'a str,
 }
 
@@ -119,7 +118,7 @@ impl Engine {
     /// `document` must be the file analyzed, byte for byte and read as the same
     /// format: the report's entities sit at offsets into it, so it is checked
     /// against the pending report's [`source`] and the format its report was
-    /// walked as. The [`DocumentCertificate`] then names that file, sealed, the
+    /// walked as. The [`Certificate`] then names that file, sealed, the
     /// one written, every policy applied by digest, and who ran it.
     ///
     /// The request's policies are compiled afresh, so governance stays live
@@ -183,7 +182,12 @@ impl Engine {
             ));
         }
         refuse_another_file(&document, &pending.source)?;
-        let mut decoded = self.decode(&document, pending.replay.codec).await?;
+        // Under the hidden-content policy elide recorded on the report, so
+        // the second decode yields the content analyze addressed.
+        let policy = pending.report.policy().clone();
+        let mut decoded = self
+            .decode(&document, pending.replay.codec, &policy)
+            .await?;
         refuse_another_format(&document, &decoded, &pending.report)?;
 
         // From the pending report, not a fresh request: anonymize compiles
@@ -206,19 +210,19 @@ impl Engine {
             .await?;
         let bytes = encode_redacted(&decoded)?;
 
-        let certificate = DocumentCertificate {
-            document: DocumentRecord {
+        let certificate = Certificate::issue(
+            &report,
+            pass.catalog(),
+            DocumentRecord {
                 name: document.name.clone(),
                 content_type: document.content_type.clone(),
                 sealed: pending.source.salt.seal(&document.bytes),
                 output: Sha256::of(&bytes),
             },
-            policies: request.policies.iter().map(PolicyRecord::of).collect(),
-            context: pending.replay.context,
-            redacted_by: request.by.to_owned(),
-            issued_at: Timestamp::now(),
-            redaction: report.certificate(),
-        };
+            request.policies.iter().map(PolicyRecord::of).collect(),
+            pending.replay.context.clone(),
+            request.by.to_owned(),
+        );
 
         Ok(AnonymizedDocument {
             document: Document { bytes, ..document },

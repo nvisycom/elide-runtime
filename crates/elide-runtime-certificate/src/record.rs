@@ -1,10 +1,17 @@
-//! [`DocumentCertificate`] and the records it names: the document and the
-//! policies.
+//! [`Certificate`] and the records it names: the document, the applied report,
+//! and the policies.
 
 use std::collections::BTreeMap;
 
-use elide::entity::LabelRef;
+use elide::PartId;
+use elide::audit::{AuditDigest, AuditKind, Visibility};
+use elide::content::ContentClass;
+use elide::entity::{Entity, LabelCatalog, LabelRef};
+use elide::modality::{Modality, ModalityLocation};
+use elide::primitive::LanguageTag;
+use elide::report::{AppliedReport, Parts};
 use elide_runtime_core::{DocumentContext, Sha256};
+use elide_runtime_governance::builtin_catalog;
 use elide_runtime_governance::policy::{Policy, TemplateOrigin};
 use hipstr::HipStr;
 use jiff::Timestamp;
@@ -13,28 +20,35 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
-/// What one anonymize withheld from a document, and what it ran over.
+use crate::decision::{Decision, decisions};
+use crate::finding::{Disclosed, Disclosure, Finding, Withheld};
+use crate::stripped::Stripped;
+
+/// What one anonymize withheld from a document, what it left visible, and why.
 ///
-/// It records the files anonymize read and wrote, and the policies it ran
-/// under.
+/// It records the files anonymize read and wrote, the applied report it was
+/// read from, and the policies it ran under.
 ///
 /// Issued by the engine's anonymize, to be handed to whoever receives the
-/// redacted file: a court, a records requester, a regulator. Nothing it is
-/// built from holds a value withheld but the reasons reviewers gave: free text,
-/// carried as written, so read them before handing it over.
+/// redacted file: a court, a records requester, a regulator. It holds none of
+/// the values withheld, and no plain digest of the original they could be
+/// confirmed against. Nothing in it quotes the document but the reasons
+/// reviewers gave: free text, carried as written, so read them before handing
+/// it over.
 ///
 /// Each part can be checked against what it describes: the [document]'s digests
-/// against the files, each [policy]'s digest against the policy, and the
-/// [redaction]'s report digest against the stored [applied report].
+/// against the files, the [report]'s digest against the stored applied report,
+/// and each [policy]'s digest against the policy.
 ///
 /// [document]: Self::document
+/// [report]: Self::report
 /// [policy]: Self::policies
-/// [redaction]: Self::redaction
-/// [applied report]: elide::report::AppliedReport
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct DocumentCertificate {
+pub struct Certificate {
     /// The file anonymize read, and the file it wrote.
     pub document: DocumentRecord,
+    /// The applied report the certificate was read from.
+    pub report: ReportRecord,
     /// Every policy anonymize ran under, in the order it was given them.
     pub policies: Vec<PolicyRecord>,
     /// What the caller asserted about the document when it was analyzed.
@@ -50,48 +64,269 @@ pub struct DocumentCertificate {
     /// When the certificate was issued: when anonymize finished.
     #[schemars(with = "String")]
     pub issued_at: Timestamp,
-    /// What was withheld and left visible, and why: elide's certificate.
+    /// When its last finding was redacted, or `None` when none was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<String>")]
+    pub redacted_at: Option<Timestamp>,
+    /// Each finding the output hides, with the operator that hid it.
     ///
-    /// It names the applied report it was read from by id and digest.
-    pub redaction: elide::certificate::Certificate,
+    /// Ordered by part, then by where it sits in the part.
+    pub withheld: Vec<Withheld>,
+    /// Each finding the output leaves visible, with why.
+    ///
+    /// Ordered as [`withheld`](Self::withheld) is.
+    pub disclosed: Vec<Disclosed>,
+    /// Each decision a reviewer made about a finding, in the order made.
+    pub decisions: Vec<Decision>,
+    /// The content stripped from the document, by class.
+    ///
+    /// It names no part: a part stripped whole is not in the output, and its
+    /// name could tell the recipient what it held.
+    pub stripped: Vec<Stripped>,
+    /// The English display name of each label a finding has, by id: `email
+    /// address` for `email_address`.
+    ///
+    /// The PDF prints each label by this name, and a label with none prints
+    /// as its id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<LabelRef, String>,
 }
 
-impl DocumentCertificate {
-    /// How many findings the redacted file withholds, by label.
+impl Certificate {
+    /// The certificate of `report`, which anonymize wrote over `document` under
+    /// `policies`, at `redacted_by`'s request; issued now.
     ///
-    /// The counts the PDF's withheld table shows.
+    /// `catalog` is the request's, which names its labels: see
+    /// [`labels`](Self::labels).
+    #[must_use]
+    pub fn issue(
+        report: &AppliedReport,
+        catalog: &LabelCatalog,
+        document: DocumentRecord,
+        policies: Vec<PolicyRecord>,
+        context: DocumentContext,
+        redacted_by: String,
+    ) -> Self {
+        let mut certificate = Self {
+            document,
+            report: ReportRecord {
+                id: report.id(),
+                digest: report.digest(),
+            },
+            policies,
+            context,
+            redacted_by,
+            issued_at: Timestamp::now(),
+            redacted_at: None,
+            withheld: Vec::new(),
+            disclosed: Vec::new(),
+            decisions: Vec::new(),
+            stripped: Vec::new(),
+            labels: BTreeMap::new(),
+        };
+        let parts = report.parts();
+        // `ids` walks in path order, so every issue orders findings alike.
+        for (part, _) in parts.ids() {
+            elide_runtime_core::each_modality!(|M| certificate.record::<M>(parts, part));
+        }
+        certificate.strip(parts);
+        certificate.decisions.sort_by_key(|decision| decision.at);
+        certificate.labels = certificate.label_names(catalog);
+        certificate
+    }
+
+    /// Record the findings of `part`, if it holds modality `M`, in the order
+    /// they sit in it.
+    fn record<M: Modality>(&mut self, parts: Parts<'_>, part: &PartId) {
+        let Ok(typed) = parts.get::<M>(part) else {
+            return;
+        };
+        let mut entities: Vec<&Entity<M>> = typed.entities().iter().collect();
+        entities.sort_by(|a, b| {
+            a.location()
+                .position_cmp(b.location())
+                .then_with(|| a.id().cmp(&b.id()))
+        });
+        for entity in entities {
+            let audit = entity.audit();
+            let finding = || Finding {
+                id: entity.id(),
+                part: part.clone(),
+                page: entity.location().page(),
+                label: entity.label().clone(),
+                class: entity.class(),
+            };
+            let disclosed = |why| Disclosed {
+                finding: finding(),
+                why,
+            };
+            match audit.visibility() {
+                // Detection dropped it: never a finding.
+                Visibility::Dropped => continue,
+                Visibility::Withheld {
+                    selection,
+                    leak_profile,
+                } => self.withheld.push(Withheld {
+                    finding: finding(),
+                    selection: selection.clone(),
+                    leak_profile,
+                }),
+                Visibility::Kept { selection } => {
+                    self.disclosed.push(disclosed(Disclosure::Kept {
+                        selection: selection.clone(),
+                    }));
+                }
+                Visibility::Suppressed => self.disclosed.push(disclosed(Disclosure::Suppressed)),
+                Visibility::Unchosen => self.disclosed.push(disclosed(Disclosure::Unchosen)),
+            }
+            decisions(entity, &mut self.decisions);
+            let redacted = audit
+                .line()
+                .find(|event| matches!(event.kind, AuditKind::Redacted(_)))
+                .map(|event| event.timestamp);
+            self.redacted_at = self.redacted_at.max(redacted);
+        }
+    }
+
+    /// Count what `parts` stripped by class, in class order.
+    fn strip(&mut self, parts: Parts<'_>) {
+        let mut counts = BTreeMap::new();
+        for item in parts.stripped() {
+            *counts.entry(item.class).or_default() += item.count;
+        }
+        self.stripped = counts
+            .into_iter()
+            .map(|(class, count)| Stripped { class, count })
+            .collect();
+    }
+
+    /// The English display name of each label a finding has: what [`labels`]
+    /// holds.
+    ///
+    /// A label is named as `catalog` names it, or else as elide's built-ins
+    /// do: a format labels flagged items whatever the request scoped, and a
+    /// reviewer can include a finding under any label. Any other label is left
+    /// out.
+    ///
+    /// [`labels`]: Self::labels
+    fn label_names(&self, catalog: &LabelCatalog) -> BTreeMap<LabelRef, String> {
+        let english = LanguageTag::english();
+        self.findings()
+            .filter_map(|finding| {
+                let label = catalog
+                    .get(&finding.label)
+                    .or_else(|| builtin_catalog().get(&finding.label))?;
+                let name = label.name(&english);
+                (!name.is_empty()).then(|| (finding.label.clone(), name.to_owned()))
+            })
+            .collect()
+    }
+
+    /// Every finding, withheld then disclosed.
+    pub(crate) fn findings(&self) -> impl Iterator<Item = &Finding> {
+        self.withheld
+            .iter()
+            .map(|item| &item.finding)
+            .chain(self.disclosed.iter().map(|item| &item.finding))
+    }
+
+    /// How `label` reads on the page: its display name, or its id when the
+    /// certificate holds none.
+    #[must_use]
+    pub fn label_name<'a>(&'a self, label: &'a LabelRef) -> &'a str {
+        self.labels
+            .get(label)
+            .map_or(label.as_str(), String::as_str)
+    }
+
+    /// How many findings detection or review made the redacted file
+    /// withholds, by label: those with no [class].
+    ///
+    /// The counts the PDF's withheld table shows. Hidden content is counted by
+    /// [`hidden_by_class`](Self::hidden_by_class).
+    ///
+    /// [class]: Finding::class
     #[must_use]
     pub fn withheld_by_label(&self) -> BTreeMap<&LabelRef, usize> {
         by_label(
-            self.redaction
-                .withheld
+            self.withheld
                 .iter()
-                .map(|item| &item.finding.label),
+                .map(|item| &item.finding)
+                .filter(|finding| finding.class.is_none()),
         )
     }
 
-    /// How many findings the redacted file leaves visible, by label.
+    /// How many findings detection or review made the redacted file leaves
+    /// visible, by label: those with no [class].
     ///
     /// Counted whatever the reason: those no rule matched, those a reviewer
-    /// suppressed, and those a policy kept.
+    /// suppressed, and those a policy kept. Per label, the sum of the rows the
+    /// PDF's visible table shows for it.
     ///
-    /// Per label, the sum of the rows the PDF's visible table shows for it.
+    /// [class]: Finding::class
     #[must_use]
     pub fn disclosed_by_label(&self) -> BTreeMap<&LabelRef, usize> {
         by_label(
-            self.redaction
-                .disclosed
+            self.disclosed
                 .iter()
-                .map(|item| &item.finding.label),
+                .map(|item| &item.finding)
+                .filter(|finding| finding.class.is_none()),
         )
+    }
+
+    /// The hidden content removed and kept, by class: what was stripped, and
+    /// each flagged finding.
+    ///
+    /// The counts the PDF's hidden-content table shows.
+    #[must_use]
+    pub fn hidden_by_class(&self) -> BTreeMap<ContentClass, HiddenCount> {
+        let mut counts: BTreeMap<ContentClass, HiddenCount> = BTreeMap::new();
+        for stripped in &self.stripped {
+            counts.entry(stripped.class).or_default().stripped += stripped.count;
+        }
+        for item in &self.withheld {
+            if let Some(class) = item.finding.class {
+                counts.entry(class).or_default().redacted += 1;
+            }
+        }
+        for item in &self.disclosed {
+            if let Some(class) = item.finding.class {
+                counts.entry(class).or_default().kept += 1;
+            }
+        }
+        counts
     }
 }
 
-/// How many times each label occurs in `labels`.
-fn by_label<'a>(labels: impl Iterator<Item = &'a LabelRef>) -> BTreeMap<&'a LabelRef, usize> {
+/// How many items of one class of hidden content a certificate shows removed,
+/// and how many kept.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HiddenCount {
+    /// Stripped as the document was read, under the request's hidden-content
+    /// policy.
+    pub stripped: usize,
+    /// Flagged, then removed whole: a reviewer removed it, or it held what the
+    /// request looks for. No policy rule reaches a flagged item, so none is
+    /// only masked.
+    pub redacted: usize,
+    /// Flagged, then left as it was: a reviewer kept it, or nothing marked it
+    /// for removal.
+    pub kept: usize,
+}
+
+impl HiddenCount {
+    /// How many the redacted file no longer shows: stripped or redacted.
+    #[must_use]
+    pub fn removed(&self) -> usize {
+        self.stripped + self.redacted
+    }
+}
+
+/// How many of `findings` have each label.
+fn by_label<'a>(findings: impl Iterator<Item = &'a Finding>) -> BTreeMap<&'a LabelRef, usize> {
     let mut counts = BTreeMap::new();
-    for label in labels {
-        *counts.entry(label).or_default() += 1;
+    for finding in findings {
+        *counts.entry(&finding.label).or_default() += 1;
     }
     counts
 }
@@ -119,6 +354,17 @@ pub struct DocumentRecord {
     pub sealed: Sha256,
     /// The digest of the redacted file anonymize wrote.
     pub output: Sha256,
+}
+
+/// The applied report a certificate was read from, to check it against.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ReportRecord {
+    /// The report's id.
+    pub id: Uuid,
+    /// The report's [digest], which the stored report must still have.
+    ///
+    /// [digest]: elide::report::AppliedReport::digest
+    pub digest: AuditDigest,
 }
 
 /// One policy a certificate was issued under.

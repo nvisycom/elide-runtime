@@ -27,7 +27,7 @@
 //!   what was found, the digest of the file it was found in, and the
 //!   [`DocumentContext`] the caller asserted.
 //! - [`AnonymizedDocument`] is what anonymize returns: the redacted file,
-//!   elide's applied report, and the [`DocumentCertificate`] to hand over with
+//!   elide's applied report, and the [`Certificate`] to hand over with
 //!   the file.
 //!
 //! Ready-to-run policy sets for common regulatory postures (HIPAA §164.514,
@@ -39,7 +39,7 @@
 //!
 //! [`LabelScope`]: elide_runtime_governance::policy::LabelScope
 //! [`Policy::scopes`]: elide_runtime_governance::policy::Policy::scopes
-//! [`DocumentCertificate`]: certificate::DocumentCertificate
+//! [`Certificate`]: certificate::Certificate
 //! [`RequestContext`]: provider::RequestContext
 //! [`Document`]: file::Document
 //! [`Provider`]: provider::Provider

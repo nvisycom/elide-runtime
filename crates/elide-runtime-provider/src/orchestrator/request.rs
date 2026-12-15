@@ -5,12 +5,13 @@
 //! engine serves many callers, so anything belonging to the caller cannot sit
 //! on the provider.
 //!
-//! Four things have that shape today: what the caller asserts about the
-//! document ([`DocumentContext`]), how its bytes decode ([`CodecParams`]),
-//! which recognizers run ([`ComponentSelection`]), and the vocabulary it
-//! introduces ([`Recognition`]). Each is recorded onto the pending report,
-//! because anonymize must recognize against the same vocabulary and decode to
-//! the same bytes analyze did.
+//! Five things have that shape today: what the caller asserts about the
+//! document ([`DocumentContext`]), how its bytes decode ([`CodecParams`]), what
+//! becomes of its hidden content ([`HiddenContentPolicy`]), which recognizers
+//! run ([`ComponentSelection`]), and the vocabulary it introduces
+//! ([`Recognition`]). Each is recorded onto the pending report, because
+//! anonymize must recognize against the same vocabulary and decode to the same
+//! bytes analyze did.
 //!
 //! The cryptographic key has the same shape — it belongs to whoever asked for
 //! redaction, not to the process serving them — but it is not here. Analyze
@@ -27,6 +28,7 @@
 //!
 //! [`Provider`]: crate::Provider
 
+use elide::content::{ContentCategory, ContentDisposition, HiddenContentPolicy};
 use elide_runtime_core::DocumentContext;
 use elide_runtime_governance::recognition::Recognition;
 
@@ -36,9 +38,9 @@ use crate::detect::ComponentSelection;
 /// What one request supplies beyond its policies.
 ///
 /// Empty by default: a caller asserting nothing about the document, wanting the
-/// codec's own behavior, every available recognizer, and only the shipped
-/// vocabulary passes [`RequestContext::new`].
-#[derive(Debug, Clone, Default)]
+/// codec's own behavior, the runtime's hidden-content policy, every available
+/// recognizer, and only the shipped vocabulary passes [`RequestContext::new`].
+#[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct RequestContext {
     /// What the caller asserts about the document: languages, jurisdictions,
@@ -52,6 +54,21 @@ pub struct RequestContext {
     /// Recorded onto the pending report so anonymize decodes identically:
     /// entity offsets are stored against the first decode.
     pub codec: CodecParams,
+    /// What becomes of each class of the document's hidden content: stripped
+    /// at decode, scanned like its body, or flagged for review.
+    ///
+    /// Defaults to flagging metadata (properties, custom data, transport
+    /// headers) and collaboration (comments, revisions, annotations), and
+    /// stripping the rest. A flagged item is an entity whatever the catalog
+    /// declares, so analyze lists every one, marked sensitive or not, and a
+    /// reviewer decides what goes. Content a format cannot keep is stripped
+    /// whatever is asked, and so is what elide never keeps: anything that
+    /// runs, a signature, a credential, and content no codec reads.
+    ///
+    /// elide records it on the report, under the document's digest, so
+    /// anonymize decodes under it again from there and cannot decode under
+    /// another.
+    pub hidden_content_policy: HiddenContentPolicy,
     /// Which of the available recognizers this request runs.
     ///
     /// Empty by default, meaning every recognizer the caller has available.
@@ -82,6 +99,20 @@ pub struct RequestContext {
     pub recognition: Vec<Recognition>,
 }
 
+impl Default for RequestContext {
+    fn default() -> Self {
+        Self {
+            context: DocumentContext::default(),
+            codec: CodecParams::default(),
+            hidden_content_policy: HiddenContentPolicy::default()
+                .with_category(ContentCategory::Metadata, ContentDisposition::Flag)
+                .with_category(ContentCategory::Collaboration, ContentDisposition::Flag),
+            selection: ComponentSelection::default(),
+            recognition: Vec::new(),
+        }
+    }
+}
+
 impl RequestContext {
     /// A context supplying nothing, the starting point for the builders below.
     ///
@@ -110,6 +141,14 @@ impl RequestContext {
     #[must_use]
     pub fn with_codec(mut self, codec: CodecParams) -> Self {
         self.codec = codec;
+        self
+    }
+
+    /// The same context, treating the document's hidden content as `policy`
+    /// says rather than as the runtime's default.
+    #[must_use]
+    pub fn with_hidden_content_policy(mut self, policy: HiddenContentPolicy) -> Self {
+        self.hidden_content_policy = policy;
         self
     }
 

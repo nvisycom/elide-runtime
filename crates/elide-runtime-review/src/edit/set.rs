@@ -45,7 +45,8 @@ pub struct EditSet {
     pub audio: Vec<Edit<Audio>>,
     /// Decisions about hidden content, by id, whatever their modality.
     ///
-    /// Hidden content is metadata fields and collaboration items.
+    /// Hidden content here is what the request flags: properties, comments,
+    /// tracked changes, ….
     #[serde(skip_serializing_if = "HiddenContentEdits::is_empty")]
     pub hidden: HiddenContentEdits,
 }

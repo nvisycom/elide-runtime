@@ -24,7 +24,7 @@ silently win.
 
 ## Hidden content
 
-Hidden content (document properties, comments and their authors,
+Hidden content the request flags (document properties, comments,
 tracked changes) is decided separately, by item: remove one that would
 be kept, keep one that would be removed, or remove them all. Each
 decision is recorded on the report's trail, and the latest about
@@ -33,8 +33,8 @@ previews and the anonymizer runs, lives here too.
 
 ## What a reviewer sees
 
-`ReportSummary` is the report as a review screen reads it: every part
-and its entities, without their trails, and leaving out what
+`ReportSummary` is the report as a review screen reads it: every part,
+its class, and its entities, without their trails, and leaving out what
 detection dropped. Each entity carries what it says (label, location,
 confidence, language, as elide reads them from its trail), whether a
 reviewer suppressed it, and every origin it came from: a pattern

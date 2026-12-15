@@ -16,7 +16,7 @@ documents through two verbs:
   the host holds and has reviewed however it sees fit, and the
   enrichment beside it.
 - `anonymize` applies that pending report and returns the redacted file with a
-  `DocumentCertificate` of what it withheld, from which file, under which
+  `Certificate` of what it withheld, from which file, under which
   policies.
 
 Every call is self-contained: no persistence, no HTTP layer, no

@@ -21,8 +21,10 @@
 //!   GeneralizeDate), and tabular adds the structural DropRow and DropColumn.
 //! - `image` takes the image redactions (Cover, Keep, Blur, Pixelate).
 //! - `audio` takes the audio redactions (Remove, Keep, Cover, Beep).
-//! - Metadata has no redactions of its own: a finding there goes with the
-//!   hidden-content field it sits in.
+//!
+//! Flagged hidden content (a property, a comment, a tracked change) is
+//! decided before any policy rule: the review's plan keeps an item or removes
+//! it whole, never masks or replaces it.
 //!
 //! Policies attach in the order given, each policy's rules in the order
 //! declared, and the first rule matching an entity wins. Every policy's
@@ -38,7 +40,6 @@ use std::sync::Arc;
 
 mod audio;
 mod dispatch;
-mod hidden;
 mod image;
 mod operator;
 mod selector;
@@ -46,20 +47,17 @@ mod tabular;
 mod text;
 
 use elide::entity::LabelCatalog;
-use elide::modality::Modality;
 use elide::modality::audio::Audio;
 use elide::modality::image::Image;
-use elide::modality::metadata::Metadata;
 use elide::modality::tabular::Tabular;
 use elide::modality::text::Text;
-use elide::redaction::operators::{Keep, KeyProvider, Remove};
+use elide::redaction::operators::{Keep, KeyProvider};
 use elide::redaction::{Anonymizer, Attribution, Operator, Rule};
-use elide::{Orchestrator, Result};
+use elide::{EraseFlagged, Orchestrator, Result};
 use elide_runtime_governance::policy::Policy;
 use uuid::Uuid;
 
 use self::audio::attach_policies_audio;
-pub use self::hidden::hidden_content_policy;
 use self::image::attach_policies_image;
 use self::operator::text::TextOperatorContext;
 use self::selector::Scoped;
@@ -108,53 +106,46 @@ pub(crate) fn anonymizers(
     let policies = policies.as_slice();
 
     let text = attach_policies_text(start(catalog, removed), policies, &text_ctx)?;
-    let tabular = attach_policies_tabular(bare(catalog), policies, &text_ctx)?;
-    let image = attach_policies_image(bare(catalog), policies)?;
-    let audio = attach_policies_audio(bare(catalog), policies)?;
-    // Policies have no metadata arm: a field is hidden content,
-    // removed or kept whole by the plan, which keeps what lies inside
-    // a kept field. What is left is a finding inside a removed
-    // field's value, so it goes with the field.
-    let metadata = start::<Metadata>(catalog, removed).with(Rule::fallback(Remove));
+    let tabular = attach_policies_tabular(start(catalog, removed), policies, &text_ctx)?;
+    let image = attach_policies_image(start(catalog, removed), policies)?;
+    let audio = attach_policies_audio(start(catalog, removed), policies)?;
 
     Ok(Orchestrator::new()
         .with_anonymizer::<Text>(text)
         .with_anonymizer::<Tabular>(tabular)
         .with_anonymizer::<Image>(image)
-        .with_anonymizer::<Audio>(audio)
-        .with_anonymizer::<Metadata>(metadata))
+        .with_anonymizer::<Audio>(audio))
 }
 
 /// An anonymizer knowing the request's label vocabulary and the two
-/// hidden-content rules, and no policies yet: where a text or metadata
+/// hidden-content rules, and no policies yet: where every modality's
 /// anonymizer starts.
 ///
-/// A flagged item in `removed` is removed, and every other flagged item kept.
-/// Both come first, so no policy rule reaches a flagged item: hidden content is
-/// removed or kept whole, never masked or replaced. Which items go is the
-/// review's decision; this only turns it into rules.
+/// A flagged item the review's plan does not remove is kept, and every other
+/// flagged item is erased as elide erases flagged content in `M`: removed, or
+/// covered in an image. Both come first, so no policy rule reaches a flagged
+/// item: hidden content is removed or kept whole, never masked or replaced.
+/// Which items go is the review's decision; this only turns it into rules.
 fn start<M>(catalog: &LabelCatalog, removed: &Arc<HashSet<Uuid>>) -> Anonymizer<M>
 where
-    M: Modality + 'static,
-    Remove: Operator<M>,
+    M: EraseFlagged + 'static,
     Keep: Operator<M>,
 {
     let removed = Arc::clone(removed);
-    bare(catalog).with_multiple([
+    let anonymizer = Anonymizer::<M>::new().with_catalog(catalog.clone()).with(
         Rule::predicate(
-            move |cx| cx.entity.audit().is_flagged() && removed.contains(&cx.entity.id()),
-            Remove,
+            move |cx| cx.entity.audit().is_flagged() && !removed.contains(&cx.entity.id()),
+            Keep,
         )
-        .because(Attribution::freeform("hidden-content-removed")),
-        Rule::predicate(|cx| cx.entity.audit().is_flagged(), Keep)
-            .because(Attribution::freeform("hidden-content-kept")),
-    ])
-}
-
-/// An anonymizer knowing the request's label vocabulary, and no rules yet:
-/// where a tabular, image, or audio anonymizer starts.
-///
-/// Those streams flag no hidden content, so the plan has nothing for them.
-fn bare<M: Modality + 'static>(catalog: &LabelCatalog) -> Anonymizer<M> {
-    Anonymizer::<M>::new().with_catalog(catalog.clone())
+        .because(Attribution::freeform("hidden-content-kept")),
+    );
+    // elide ends every anonymizer in this rule too, after the policies'.
+    // Here it comes before them, so a policy rule matching a removed item's
+    // label cannot mask it rather than remove it whole.
+    match M::erase_rule() {
+        Some(erase) => {
+            anonymizer.with(erase.because(Attribution::freeform("hidden-content-removed")))
+        }
+        None => anonymizer,
+    }
 }

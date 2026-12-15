@@ -28,11 +28,10 @@ impl PendingReport {
     ///
     /// Analyze picks for every detection a policy covers; an entity a reviewer
     /// adds is picked only at anonymize, so it reads here until then. After
-    /// anonymize, the applied report's [certificate] discloses each as
-    /// [`Unmatched`].
+    /// anonymize, its [certificate] discloses each as [`Unchosen`].
     ///
-    /// [`Unmatched`]: elide::certificate::Disclosure::Unmatched
-    /// [certificate]: elide::report::AppliedReport::certificate
+    /// [`Unchosen`]: crate::certificate::Disclosure::Unchosen
+    /// [certificate]: crate::certificate::Certificate
     #[must_use]
     pub fn unhandled(&self) -> Vec<Unhandled> {
         // Every part, nested ones too: a DOCX's embedded image is

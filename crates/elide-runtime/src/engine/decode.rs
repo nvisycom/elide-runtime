@@ -19,8 +19,9 @@
 
 use bytes::Bytes;
 use elide::codec::{Document as CodecDocument, FormatRegistry};
+use elide::content::HiddenContentPolicy;
 use elide::{Error, ErrorKind, Result};
-use elide_runtime_provider::{CodecParams, hidden_content_policy};
+use elide_runtime_provider::CodecParams;
 
 use super::Engine;
 use crate::file::Document;
@@ -30,11 +31,13 @@ impl Engine {
     ///
     /// Resolves the format from the document's extension, then decodes under
     /// `codec` — sharing the prebuilt registry when every format is at its
-    /// default, rebuilding one when not.
+    /// default, rebuilding one when not — keeping, scanning, or stripping its
+    /// hidden content as `policy` says.
     pub(super) async fn decode(
         &self,
         document: &Document,
         codec: CodecParams,
+        policy: &HiddenContentPolicy,
     ) -> Result<CodecDocument> {
         // The format comes from the document's name unless it
         // carries an explicit override; neither means there is
@@ -55,10 +58,10 @@ impl Engine {
         let result = if codec.uses_default_formats() {
             self.provider()
                 .formats()
-                .decode(bytes, &extension, hidden_content_policy())
+                .decode(bytes, &extension, policy)
                 .await
         } else {
-            decode_configured(bytes, &extension, codec).await
+            decode_configured(bytes, &extension, codec, policy).await
         };
         result.map_err(|err| {
             // A missing renderer is not malformed input; keep the kind so
@@ -86,6 +89,7 @@ async fn decode_configured(
     bytes: Bytes,
     extension: &str,
     codec: CodecParams,
+    policy: &HiddenContentPolicy,
 ) -> Result<CodecDocument> {
     #[cfg_attr(
         not(any(feature = "codec-pdf-render", feature = "codec-csv")),
@@ -124,7 +128,5 @@ async fn decode_configured(
         ));
     }
 
-    registry
-        .decode(bytes, extension, hidden_content_policy())
-        .await
+    registry.decode(bytes, extension, policy).await
 }

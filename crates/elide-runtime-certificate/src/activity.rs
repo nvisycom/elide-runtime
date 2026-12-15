@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::DocumentCertificate;
+use crate::Certificate;
 
 /// One event in a document's history that only the host saw, such as its
 /// upload: `by` did `action`.
@@ -87,14 +87,23 @@ pub struct CertificateActivity<A = String> {
 pub enum CertificateActivityKind<A = String> {
     /// A reviewer's decisions, at their last one.
     Reviewed {
-        /// How many findings they decided on, each counted once however many
-        /// decisions they made about it.
+        /// How many findings detection or review made they decided on, each
+        /// counted once however many decisions they made about it.
         findings: usize,
+        /// How many flagged items of hidden content they decided on, counted
+        /// as findings are. Absent when none.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        hidden: usize,
     },
     /// The redaction itself.
     Redacted {
-        /// How many findings the redacted file withholds.
+        /// How many findings detection or review made the redacted file
+        /// withholds.
         findings: usize,
+        /// How many flagged items of hidden content it withholds. Absent when
+        /// none.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        hidden: usize,
     },
     /// An event the host saw, as its history gave it.
     ///
@@ -110,6 +119,15 @@ pub enum CertificateActivityKind<A = String> {
         #[serde(rename = "kind")]
         action: A,
     },
+}
+
+/// Whether `n` is zero, to leave a count of none out of the JSON.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 /// Describe the kinds as `oneOf`, where schemars gives an enum with an untagged
@@ -143,7 +161,7 @@ fn one_of(schema: &mut schemars::Schema) {
     schema.insert("oneOf".to_owned(), kinds);
 }
 
-impl DocumentCertificate {
+impl Certificate {
     /// The document's activity, from the host's events to the redaction.
     ///
     /// `history` gives the host's own events; the certificate adds one entry
@@ -165,31 +183,41 @@ impl DocumentCertificate {
             })
             .collect();
 
+        let hidden: BTreeSet<Uuid> = self
+            .findings()
+            .filter(|finding| finding.class.is_some())
+            .map(|finding| finding.id)
+            .collect();
         let mut reviewers: BTreeMap<&str, (BTreeSet<Uuid>, Timestamp)> = BTreeMap::new();
-        for decision in &self.redaction.decisions {
-            let (findings, last) = reviewers
+        for decision in &self.decisions {
+            let (decided, last) = reviewers
                 .entry(decision.by.as_str())
                 .or_insert_with(|| (BTreeSet::new(), decision.at));
-            findings.insert(decision.id);
+            decided.insert(decision.id);
             *last = (*last).max(decision.at);
         }
-        activity.extend(
-            reviewers
-                .into_iter()
-                .map(|(by, (findings, last))| CertificateActivity {
-                    at: last,
-                    by: by.to_owned(),
-                    kind: CertificateActivityKind::Reviewed {
-                        findings: findings.len(),
-                    },
-                }),
-        );
+        activity.extend(reviewers.into_iter().map(|(by, (decided, last))| {
+            let flagged = decided.intersection(&hidden).count();
+            CertificateActivity {
+                at: last,
+                by: by.to_owned(),
+                kind: CertificateActivityKind::Reviewed {
+                    findings: decided.len() - flagged,
+                    hidden: flagged,
+                },
+            }
+        }));
 
         activity.push(CertificateActivity {
-            at: self.redaction.redacted_at.unwrap_or(self.issued_at),
+            at: self.redacted_at.unwrap_or(self.issued_at),
             by: self.redacted_by.clone(),
             kind: CertificateActivityKind::Redacted {
-                findings: self.redaction.withheld.len(),
+                findings: self.withheld_by_label().values().sum(),
+                hidden: self
+                    .withheld
+                    .iter()
+                    .filter(|item| item.finding.class.is_some())
+                    .count(),
             },
         });
         activity.sort_by_key(|entry| entry.at);
@@ -247,15 +275,24 @@ mod tests {
                 ),
                 (
                     "ada@example.com",
-                    &CertificateActivityKind::Reviewed { findings: 2 }
+                    &CertificateActivityKind::Reviewed {
+                        findings: 2,
+                        hidden: 0
+                    }
                 ),
                 (
                     "grace@example.com",
-                    &CertificateActivityKind::Reviewed { findings: 1 }
+                    &CertificateActivityKind::Reviewed {
+                        findings: 0,
+                        hidden: 1
+                    }
                 ),
                 (
                     "redactor@example.com",
-                    &CertificateActivityKind::Redacted { findings: 3 }
+                    &CertificateActivityKind::Redacted {
+                        findings: 3,
+                        hidden: 1
+                    }
                 ),
             ],
             "the host's events, each reviewer once by the findings they \
@@ -283,7 +320,10 @@ mod tests {
             [CertificateActivity {
                 at: certificate.issued_at,
                 by: "redactor@example.com".to_owned(),
-                kind: CertificateActivityKind::Redacted { findings: 0 },
+                kind: CertificateActivityKind::Redacted {
+                    findings: 0,
+                    hidden: 0,
+                },
             }],
         );
     }
@@ -302,8 +342,8 @@ mod tests {
             serde_json::json!([
                 { "at": "2026-11-30T16:20:00Z", "by": "ada@example.com", "kind": "uploaded" },
                 { "at": "2026-12-01T09:05:00Z", "by": "ada@example.com", "kind": "reviewed", "findings": 2 },
-                { "at": "2026-12-01T09:30:00Z", "by": "grace@example.com", "kind": "reviewed", "findings": 1 },
-                { "at": "2026-12-01T10:40:00Z", "by": "redactor@example.com", "kind": "redacted", "findings": 3 },
+                { "at": "2026-12-01T09:30:00Z", "by": "grace@example.com", "kind": "reviewed", "findings": 0, "hidden": 1 },
+                { "at": "2026-12-01T10:40:00Z", "by": "redactor@example.com", "kind": "redacted", "findings": 3, "hidden": 1 },
             ]),
             "a host's action is the kind, beside the runtime's own",
         );
@@ -339,7 +379,10 @@ mod tests {
         );
         assert_eq!(
             read[1].kind,
-            CertificateActivityKind::Reviewed { findings: 2 }
+            CertificateActivityKind::Reviewed {
+                findings: 2,
+                hidden: 0
+            }
         );
     }
 

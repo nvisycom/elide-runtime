@@ -53,8 +53,9 @@ does today rather than how it got here.
   actor the host authenticated, so a set that cannot apply in full
   applies not at all, and an edit cannot claim to be someone else's.
   `ReportSummary` summarizes a report's entities for a review screen,
-  without their trails and without what detection dropped: each with
-  elide's own fields, whether it is suppressed, and its origins.
+  part by part with each part's class, without their trails and
+  without what detection dropped: each with elide's own fields,
+  whether it is suppressed, and its origins.
 
 ### Detection and redaction
 
@@ -65,7 +66,12 @@ does today rather than how it got here.
   methods cannot reach. Language, OCR and speech enrichers feed the
   text they produce back through the same pipeline.
 - Context-aware scoring, with overlapping findings reconciled into one
-  deduplicated entity set.
+  deduplicated entity set. A finding nested inside one the catalog
+  declares, and no more confident, is part of it: `British` in
+  `British Pound` is the currency's name, not a nationality.
+  Redaction follows the outer finding, so a label a policy scopes
+  without a rule to redact it also leaves what it contains, which the
+  pending report lists as unhandled.
 - Operators: remove, mask, replace, truncate, HMAC, hash, generalize
   and clamp text; cover, blur and pixelate image regions; remove,
   cover (silence) and beep audio; drop tabular rows and columns. Encryption and pseudonymization
@@ -79,17 +85,21 @@ does today rather than how it got here.
   and whether a CSV has a header row and what separates its fields.
   Each defaults to the codec's own behaviour, and a request that sets
   none shares the prebuilt format registry.
-- Hidden content a format cannot surface item by item is removed at
-  decode, before detection, in every format: scripts, macros,
-  thumbnails, external references and editor fingerprints always go,
-  and the report lists what was removed.
-- Metadata fields and collaboration items (comments, their authors,
-  tracked changes) are each an entity. Analyze marks an item sensitive
-  when the request declares its label or a recognizer finds something
-  in its value, and `PendingReport::hidden_content` lists every item
-  with that verdict. Anonymize removes the sensitive items whole and
-  keeps the rest, unless a reviewer removes or keeps one, or removes
-  them all.
+- Hidden content is classed by what it is (`properties`, `comment`,
+  `revision`, `script`, `thumbnail`, …), and a request's
+  `HiddenContentPolicy`, elide's own, strips, scans or flags each
+  class. By default metadata and collaboration are flagged and the
+  rest is stripped at decode. Content a format cannot keep, and
+  anything that runs or signs, is stripped whatever is asked, and
+  the report lists what was.
+- Each flagged item (a property, a comment, a tracked change) is an
+  entity. Analyze marks an item sensitive when the request declares
+  its label or a recognizer finds something in its value, and
+  `PendingReport::hidden_content` lists every item with its class,
+  its format's name for it, and that verdict. Anonymize removes the
+  sensitive items whole and keeps the rest, unless a reviewer removes
+  or keeps one, or removes them all. Scanned content is detected like
+  the body and redacted by the policies.
 
 ### What a request supplies
 
@@ -98,8 +108,9 @@ does today rather than how it got here.
   what no rule claimed.
 - **`RequestContext`** says what the caller asserts about this
   document and this run at analyze — languages and jurisdictions, how
-  the bytes decode, which recognizers run, and the vocabulary the
-  request introduces beyond elide's shipped labels. Anything two
+  the bytes decode, what becomes of its hidden content, which
+  recognizers run, and the vocabulary the request introduces beyond
+  elide's shipped labels. Anything two
   callers sharing one engine could disagree about lives here rather
   than on the provider.
 - **`AnonymizeRequest`** says what the caller asks of anonymize: the
@@ -139,8 +150,10 @@ does today rather than how it got here.
 - A pending report carries what the second pass needs and nothing it
   does not: the recognition context, the codec parameters and the
   request's vocabulary, so `anonymize` compiles against the same
-  labels and decodes to the same bytes `analyze` did. The key is never
-  recorded.
+  labels and decodes to the same bytes `analyze` did. The
+  hidden-content policy is elide's to record, on the report and under
+  its digest, and `anonymize` decodes under it from there. The key is
+  never recorded.
 - A pending report holds three things: the `report`, its `source` (the
   file's SHA-256 and the salt its certificate is sealed with), and
   what anonymize `replay`s (the caller's context, vocabularies, and
@@ -169,27 +182,37 @@ does today rather than how it got here.
   through elide's modality-free view, so a modality elide adds appears
   in them without a change here.
 - Detections no policy acted on are reported rather than left silent.
-- `anonymize` issues a certificate to hand over with the redacted
-  file: what was withheld and why, without the values, plus the
-  SHA-256 of the file written, each policy it ran under with a digest
-  of its content, and what the caller asserted. The file read is named
-  by a sealed digest, SHA-256 of a random salt then the file: a plain
-  one would let the recipient confirm a guess at a withheld value.
-  Analyze draws the salt and the pending report keeps it, so the
-  issuer can show the certificate covers an original by handing over
-  both. Hidden content removed is counted by item, naming no part, and
-  a reviewer's reason appears as written, so it should never quote
-  what was withheld.
+- `anonymize` issues a `Certificate` to hand over with the redacted
+  file: each finding withheld or left visible and why, without the
+  values, who reviewed it, and the hidden content stripped, plus the
+  SHA-256 of the file written, the applied report it was read from by
+  id and digest, each policy it ran under with a digest of its
+  content, and what the caller asserted. The runtime builds it,
+  asking elide only whether the output withholds each entity. The
+  file read is named by a sealed digest, SHA-256 of a random salt
+  then the file: a plain one would let the recipient confirm a guess
+  at a withheld value. Analyze draws the salt and the pending report
+  keeps it, so the issuer can show the certificate covers an original
+  by handing over both. A flagged finding names the class of hidden
+  content it is; stripped content is counted by class, naming no
+  part; and a reviewer's reason appears as written, so it should
+  never quote what was withheld. Each label a finding has carries its
+  display name from the request's catalog, so a label the request
+  introduced reads as it declared it, or else from elide's built-ins,
+  so a flagged item's format label reads by name though the request
+  never scoped it; a label without a name reads as its id.
 - `elide-runtime-certificate` defines the certificate, depending on elide
   and the wire schema alone; the engine takes it without its `pdf`
   feature. With the feature, on by default, a certificate renders as
   a PDF/A-2b summary, usually one page, typeset with Typst: the
-  file's status and digests, its activity, and its findings counted
-  by label, with any finding no rule matched flagged. The host adds its own name and
-  logo, the certificate's reference, a verification link drawn as a
-  QR code for the full list of findings, events such as an upload,
-  and the time zone its readers use; the same certificate always
-  renders the same bytes.
+  file's status and digests, its activity, the findings detection or
+  review made counted by label, each by its display name, with any
+  finding no rule matched flagged, and its hidden content counted by
+  class, removed (stripped or redacted) or kept. The host adds its
+  own name and logo, the certificate's reference, a verification link
+  drawn as a QR code for the full list of findings, events such as an
+  upload, and the time zone its readers use; the same certificate
+  always renders the same bytes.
 - The certificate's `noto` feature bundles Noto Sans fallbacks, so a
   name in Chinese, Japanese, Korean, Arabic, Hebrew, Devanagari,
   Bengali, Tamil, Thai, Armenian, or Georgian prints in its own

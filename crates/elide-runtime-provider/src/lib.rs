@@ -58,4 +58,3 @@ pub use elide_runtime_core::DocumentContext;
 pub use elide_runtime_deployment as deployment;
 
 pub use self::orchestrator::{CodecParams, KeyConfig, Pass, Provider, RequestContext};
-pub use self::redact::hidden_content_policy;

@@ -1,5 +1,5 @@
-//! Hidden content end to end: analyze lists every metadata field and
-//! collaboration item, marked sensitive or not; a reviewer removes, keeps, or
+//! Hidden content end to end: analyze lists every property and collaboration
+//! item, marked sensitive or not; a reviewer removes, keeps, or
 //! removes all; anonymize does exactly what the preview said.
 //!
 //! Every test goes through a serialized pending report between the passes, the
@@ -8,14 +8,20 @@
 
 mod support;
 
+use elide::content::{ContentCategory, ContentClass, ContentDisposition, HiddenContentPolicy};
+use elide::entity::LabelRef;
 use elide::modality::text::Text;
+use elide_runtime::certificate::Certificate;
 use elide_runtime::file::Document;
+use elide_runtime::provider::RequestContext;
 use elide_runtime::review::{
     Edit, EditError, EditSet, HiddenChoice, HiddenChoices, HiddenItem, Removal, RemoveAll, Suppress,
 };
 use elide_runtime::{Engine, PendingReport};
 use elide_runtime_governance::policy::Policy;
-use support::{REVIEWER, analyze, anonymize, body, doc, engine, round_trip, scoped, zip_entry};
+use support::{
+    REVIEWER, analyze, analyze_with, anonymize, body, doc, engine, round_trip, scoped, zip_entry,
+};
 
 /// A page carrying three hidden items: an author `<meta>` naming a person, a
 /// description `<meta>` holding an address, and a reviewer's HTML comment.
@@ -91,19 +97,19 @@ async fn core_after(policy: &Policy, review: impl FnOnce(&[HiddenItem], &mut Edi
     String::from_utf8(core).expect("core properties are utf-8")
 }
 
-/// The item whose label is `label`.
-fn labelled<'a>(items: &'a [HiddenItem], label: &str) -> &'a HiddenItem {
+/// The property its format names `segment`.
+fn property<'a>(items: &'a [HiddenItem], segment: &str) -> &'a HiddenItem {
     items
         .iter()
-        .find(|item| item.label == label)
-        .unwrap_or_else(|| panic!("no `{label}` item in {items:?}"))
+        .find(|item| item.segment.as_deref() == Some(segment))
+        .unwrap_or_else(|| panic!("no `{segment}` property in {items:?}"))
 }
 
 /// The page's collaboration item: its comment.
 fn comment(items: &[HiddenItem]) -> &HiddenItem {
     items
         .iter()
-        .find(|item| item.content == elide::redaction::HiddenContentKind::Collaboration)
+        .find(|item| item.class == ContentClass::Comment)
         .unwrap_or_else(|| panic!("no comment in {items:?}"))
 }
 
@@ -120,12 +126,12 @@ async fn the_preview_marks_each_item_by_label_or_value() {
 
     assert_eq!(items.len(), 3, "author, description, comment: {items:?}");
     assert_eq!(
-        labelled(&items, "person_name").removal,
+        property(&items, "author").removal,
         None,
         "the catalog does not declare person_name, so the author stays",
     );
     assert_eq!(
-        labelled(&items, "communications_content").removal,
+        property(&items, "description").removal,
         Some(Removal::Value),
         "the description holds an address the catalog declares",
     );
@@ -140,7 +146,7 @@ async fn the_preview_marks_each_item_by_label_or_value() {
         .hidden_content(std::slice::from_ref(&policy))
         .expect("the preview compiles");
     assert_eq!(
-        labelled(&items, "person_name").removal,
+        property(&items, "author").removal,
         Some(Removal::Label),
         "declared, the author's label makes it sensitive",
     );
@@ -160,9 +166,7 @@ async fn a_reviewer_removes_one_item_and_keeps_another() {
     let html = page_after(&catalog(&["email_address"]), |items, edits| {
         edits.hidden = HiddenChoices::default()
             .remove(HiddenChoice::new(comment(items).id).because("internal note"))
-            .keep(HiddenChoice::new(
-                labelled(items, "communications_content").id,
-            ))
+            .keep(HiddenChoice::new(property(items, "description").id))
             .into();
     })
     .await;
@@ -193,10 +197,7 @@ async fn office_properties_follow_the_same_plan() {
     // The editor is a person, which this catalog declares; the dates
     // and the template are not sensitive and stay.
     let core = core_after(&catalog(&["person_name"]), |items, _| {
-        let editor = items
-            .iter()
-            .find(|item| item.field.as_deref() == Some("lastModifiedBy"))
-            .expect("the editor is listed");
+        let editor = property(items, "cp:lastModifiedBy");
         assert_eq!(editor.removal, Some(Removal::Label));
     })
     .await;
@@ -279,7 +280,7 @@ async fn the_latest_review_decides_an_item() {
     let items = pending
         .hidden_content(policies)
         .expect("the preview compiles");
-    let description = labelled(&items, "communications_content").id;
+    let description = property(&items, "description").id;
 
     // A first review keeps the description, a second removes it.
     let mut keep = EditSet::default();
@@ -307,7 +308,7 @@ async fn the_latest_review_decides_an_item() {
     let items = pending
         .hidden_content(policies)
         .expect("the preview compiles");
-    assert!(labelled(&items, "communications_content").kept_by_reviewer);
+    assert!(property(&items, "description").kept_by_reviewer);
     let html = body(&anonymize(&engine, page(), pending, policies, REVIEWER).await);
     assert!(
         html.contains("write to ada@example.com"),
@@ -331,5 +332,134 @@ async fn an_item_is_decided_through_hidden_alone() {
     assert!(
         matches!(err, EditError::HiddenContentItem { .. }),
         "got {err:?}"
+    );
+}
+
+/// The page analyzed under a request treating its hidden content as `policy`
+/// says, and its preview under `catalog`.
+async fn page_under(
+    engine: &Engine,
+    catalog: &Policy,
+    policy: HiddenContentPolicy,
+) -> (PendingReport, Vec<HiddenItem>) {
+    let policies = std::slice::from_ref(catalog);
+    let request = RequestContext::new().with_hidden_content_policy(policy);
+    let pending = round_trip(&analyze_with(engine, page(), policies, &request).await);
+    let items = pending
+        .hidden_content(policies)
+        .expect("the preview compiles");
+    (pending, items)
+}
+
+#[tokio::test]
+async fn a_request_strips_what_its_policy_says_and_anonymize_decodes_alike() {
+    let engine = engine();
+    let policy = catalog(&["email_address"]);
+    let stripping = RequestContext::new()
+        .hidden_content_policy
+        .with_category(ContentCategory::Collaboration, ContentDisposition::Strip);
+    let (pending, items) = page_under(&engine, &policy, stripping).await;
+
+    assert!(
+        items.iter().all(|item| item.class != ContentClass::Comment),
+        "a stripped comment is no item: {items:?}"
+    );
+    assert!(
+        pending
+            .report
+            .parts()
+            .stripped()
+            .any(|stripped| stripped.class == ContentClass::Comment),
+        "the report records the comment it stripped"
+    );
+
+    // Anonymize is handed no policy: it decodes under the report's.
+    let policies = std::slice::from_ref(&policy);
+    let html = body(&anonymize(&engine, page(), pending, policies, REVIEWER).await);
+    assert!(!html.contains("reviewer note"), "stripped; got: {html}");
+    assert!(
+        html.contains("Ada Lovelace"),
+        "flagged and kept; got: {html}"
+    );
+}
+
+#[tokio::test]
+async fn scanned_properties_are_detected_like_the_body_and_listed_as_nothing() {
+    let engine = engine();
+    let policy = catalog(&["email_address"]);
+    let scanning = RequestContext::new()
+        .hidden_content_policy
+        .with_category(ContentCategory::Metadata, ContentDisposition::Scan);
+    let (pending, items) = page_under(&engine, &policy, scanning).await;
+
+    assert!(
+        items.iter().all(|item| item.class == ContentClass::Comment),
+        "only the flagged comment is an item: {items:?}"
+    );
+    assert!(
+        pending
+            .report
+            .parts()
+            .entities()
+            .any(|found| found.entity().label().as_str() == "email_address"),
+        "the address in the description is found"
+    );
+}
+
+/// The certificate for `document`, its hidden content all removed under
+/// `policy`.
+async fn certificate_after(document: impl Fn() -> Document, policy: &Policy) -> Certificate {
+    let engine = engine();
+    let pending = reviewed(&engine, document(), policy, |_, edits| {
+        edits.hidden = RemoveAll::because("publishing externally").into();
+    })
+    .await
+    .expect("the review applies");
+    let policies = std::slice::from_ref(policy);
+    anonymize(&engine, document(), pending, policies, REVIEWER)
+        .await
+        .certificate
+}
+
+#[tokio::test]
+async fn a_certificate_names_a_flagged_label_the_request_did_not_scope() {
+    let certificate = certificate_after(page, &catalog(&["email_address"])).await;
+
+    // The author's format labels it a person, which this catalog leaves out.
+    let person = LabelRef::from("person_name");
+    assert!(
+        certificate
+            .withheld
+            .iter()
+            .any(|item| item.finding.label == person),
+        "the author is withheld: {:?}",
+        certificate.withheld,
+    );
+    assert_eq!(certificate.label_name(&person), "person name");
+}
+
+#[tokio::test]
+async fn a_certificate_counts_hidden_content_by_class_apart_from_the_findings() {
+    let certificate = certificate_after(page, &catalog(&["email_address"])).await;
+
+    // The author, the description, and the comment, each flagged, then
+    // removed: findings with a class.
+    let hidden = certificate.hidden_by_class();
+    let redacted = |class| hidden.get(&class).map(|count| count.redacted);
+    assert_eq!(redacted(ContentClass::Properties), Some(2), "{hidden:?}");
+    assert_eq!(redacted(ContentClass::Comment), Some(1), "{hidden:?}");
+    assert!(
+        hidden.values().all(|count| count.kept == 0),
+        "nothing kept: {hidden:?}"
+    );
+    // Detection found the address in the description: a finding with no
+    // class, counted by label.
+    let email = LabelRef::from("email_address");
+    assert_eq!(
+        certificate
+            .withheld_by_label()
+            .into_iter()
+            .collect::<Vec<_>>(),
+        [(&email, 1)],
     );
 }

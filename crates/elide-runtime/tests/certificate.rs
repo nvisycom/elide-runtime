@@ -6,18 +6,19 @@ mod support;
 
 use bytes::Bytes;
 use elide::ErrorKind;
+use elide::entity::LabelRef;
 use elide_runtime::file::{Salt, Sha256};
 use elide_runtime::provider::RequestContext;
 use elide_runtime::{AnonymizeRequest, AnonymizedDocument};
 use elide_runtime_certificate::{
-    DocumentCertificate, HistoryEvent, Letterhead, Logo, PolicyRecord,
+    Certificate, DecisionKind, Disclosure, HistoryEvent, Letterhead, Logo, PolicyRecord,
 };
 use elide_runtime_governance::policy::Policy;
 use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
 
 use self::support::{
-    REDACTOR, SAMPLE_NAME, SAMPLE_TXT, analyze_with, assert_err, doc, engine, expect_err, removing,
-    sample, scoped, write_artefact,
+    REDACTOR, REVIEWER, SAMPLE_NAME, SAMPLE_TXT, analyze_with, assert_err, doc, engine, expect_err,
+    removing, sample, scoped, suppress, write_artefact,
 };
 
 /// Remove every email address and phone number.
@@ -83,7 +84,6 @@ async fn a_certificate_names_the_files_the_policies_and_the_report() {
     // certifies.
     assert_eq!(certificate.redacted_by, REDACTOR);
     let redacted_at = certificate
-        .redaction
         .redacted_at
         .expect("the sample had findings to redact");
     assert!(certificate.issued_at >= redacted_at);
@@ -94,13 +94,17 @@ async fn a_certificate_names_the_files_the_policies_and_the_report() {
         Some("records-request"),
     );
 
-    // elide's certificate, tied to the applied report it was read
-    // from.
-    assert_eq!(certificate.redaction.digest, anonymized.report.digest());
+    // The applied report it was read from, and what it withheld.
+    assert_eq!(certificate.report.id, anonymized.report.id());
+    assert_eq!(certificate.report.digest, anonymized.report.digest());
     assert!(
-        !certificate.redaction.withheld.is_empty(),
+        !certificate.withheld.is_empty(),
         "the sample's contacts are withheld",
     );
+
+    // Each label it names, by the name the request's catalog gives it.
+    let email = LabelRef::from("email_address");
+    assert_eq!(certificate.label_name(&email), "email address");
 }
 
 #[tokio::test]
@@ -109,12 +113,79 @@ async fn a_certificate_reads_back_from_json() {
     let json = serde_json::to_string_pretty(&anonymized.certificate).expect("serializes");
     write_artefact("sample", "certificate.json", json.as_bytes());
 
-    let read: DocumentCertificate = serde_json::from_str(&json).expect("reads back");
+    let read: Certificate = serde_json::from_str(&json).expect("reads back");
     assert_eq!(
         serde_json::to_string_pretty(&read).expect("serializes"),
         json,
         "a certificate read back writes the same JSON",
     );
+}
+
+#[tokio::test]
+async fn a_certificate_carries_no_withheld_value() {
+    let anonymized = anonymize(&policy()).await;
+    let json = serde_json::to_string(&anonymized.certificate).expect("serializes");
+    for value in [
+        "jane.doe@example.com",
+        "+1-415-555-0142",
+        "office@example.com",
+        "+1-415-555-0199",
+    ] {
+        assert!(!json.contains(value), "{value} leaked into {json}");
+    }
+}
+
+#[tokio::test]
+async fn a_certificate_carries_no_plain_digest_of_the_original() {
+    let (anonymized, salt) = anonymize_sealed(&policy()).await;
+    let json = serde_json::to_string(&anonymized.certificate).expect("serializes");
+    assert!(
+        !json.contains(&Sha256::of(SAMPLE_TXT).to_string()),
+        "the original's plain digest would confirm a guess at a withheld value",
+    );
+    assert!(json.contains(&salt.seal(SAMPLE_TXT).to_string()));
+}
+
+#[tokio::test]
+async fn a_certificate_records_a_reviewer_s_suppression() {
+    let engine = engine();
+    let policy = policy();
+    let policies = std::slice::from_ref(&policy);
+    let mut pending = analyze_with(&engine, sample(), policies, &request()).await;
+    let email = LabelRef::from("email_address");
+    let id = pending
+        .report
+        .parts()
+        .entities()
+        .map(|found| found.entity())
+        .find(|entity| *entity.label() == email)
+        .expect("the sample holds an email address")
+        .id();
+    suppress(&mut pending, id, Some("a public contact"));
+    let certificate = support::anonymize(&engine, sample(), pending, policies, REDACTOR)
+        .await
+        .certificate;
+
+    let disclosed = certificate
+        .disclosed
+        .iter()
+        .find(|item| item.finding.id == id)
+        .expect("the suppressed address is disclosed");
+    assert_eq!(disclosed.why, Disclosure::Suppressed);
+    assert!(
+        certificate
+            .withheld
+            .iter()
+            .all(|item| item.finding.id != id),
+        "and not withheld",
+    );
+    let [decision] = certificate.decisions.as_slice() else {
+        panic!("one decision: {:?}", certificate.decisions);
+    };
+    assert_eq!(decision.id, id);
+    assert_eq!(decision.by, REVIEWER);
+    assert_eq!(decision.kind, DecisionKind::Suppress);
+    assert!(decision.reason.is_some(), "the reason is carried");
 }
 
 #[test]

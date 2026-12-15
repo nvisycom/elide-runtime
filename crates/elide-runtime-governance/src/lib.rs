@@ -63,4 +63,4 @@ pub mod recognition;
 pub mod redaction;
 mod validate;
 
-pub use self::catalog::compile_catalog;
+pub use self::catalog::{builtin_catalog, compile_catalog};

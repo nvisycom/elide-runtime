@@ -14,7 +14,7 @@
 ///
 /// let mut names = Vec::new();
 /// elide_runtime_core::each_modality!(|M| names.push(<M as Modality>::NAME));
-/// assert_eq!(names, ["text", "tabular", "image", "audio", "metadata"]);
+/// assert_eq!(names, ["text", "tabular", "image", "audio"]);
 /// ```
 #[macro_export]
 macro_rules! each_modality {
@@ -33,10 +33,6 @@ macro_rules! each_modality {
         }
         {
             type $m = $crate::__elide::modality::audio::Audio;
-            $body
-        }
-        {
-            type $m = $crate::__elide::modality::metadata::Metadata;
             $body
         }
     }};

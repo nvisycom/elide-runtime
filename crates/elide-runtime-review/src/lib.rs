@@ -6,8 +6,8 @@
 //!
 //! An analyzed document goes to a human before it is redacted, and what they
 //! decide lands here: a detection recognition missed, a wrong label, a false
-//! positive, and which hidden content (metadata fields, comments, tracked
-//! changes) goes.
+//! positive, and which hidden content (properties, comments, tracked changes)
+//! goes.
 //!
 //! # Two layers
 //!

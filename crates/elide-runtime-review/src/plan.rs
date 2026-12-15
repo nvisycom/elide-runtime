@@ -1,9 +1,8 @@
 //! [`HiddenContentPlan`]: which flagged hidden content a pass removes.
 //!
-//! Decode makes every metadata field and collaboration item its format labels
-//! an entity, under the hidden-content policy the runtime decodes with. Each
-//! one is then either removed or kept, never masked or replaced. An item is
-//! removed when:
+//! Decode makes every segment of a class the hidden-content policy flags an
+//! entity: a property, a comment, a tracked change. Each one is then either
+//! removed or kept, never masked or replaced. An item is removed when:
 //!
 //! - **a reviewer removed it**: its latest verdict is a `Confirm`, which is
 //!   what a reviewer's remove, and remove-all, record;
@@ -29,22 +28,19 @@
 //! it. A rule only ever sees one.
 //!
 //! The plan only decides: [`removed`] is the set of flagged items that go. The
-//! provider's text and metadata anonymizers, the only streams that flag items,
-//! turn it into the rules that remove those and keep the rest.
+//! provider's anonymizers turn it into the rules that remove those and keep the
+//! rest.
 //!
 //! [`removed`]: HiddenContentPlan::removed
 
-use std::any::Any;
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use elide::PartId;
-use elide::audit::AuditKind;
 use elide::audit::review::ManualIntent;
+use elide::content::{ContentCategory, ContentClass};
 use elide::entity::{Entity, LabelCatalog};
-use elide::modality::metadata::MetadataLocation;
 use elide::modality::{Modality, ModalityLocation, Overlap};
-use elide::redaction::HiddenContentKind;
 use elide::report::Report;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -72,17 +68,21 @@ pub struct HiddenItem {
     /// The part holding it, as its path within the document: empty for the
     /// document's own content.
     pub part: Vec<String>,
-    /// The modality it was decoded as: `metadata` for a field, `text` for a
-    /// comment or tracked change.
+    /// The modality it was decoded as: `text` for a property, a comment, or a
+    /// tracked change.
     pub modality: &'static str,
-    /// What kind of hidden content it is.
-    #[schemars(with = "String")]
-    pub content: HiddenContentKind,
-    /// The label its format gave it.
+    /// The category of hidden content it belongs to: `metadata`,
+    /// `collaboration`, ….
+    pub category: ContentCategory,
+    /// What hidden content it is: `properties`, `comment`, `revision`, ….
+    pub class: ContentClass,
+    /// The label its format gave it, or its class's reserved
+    /// `hidden:<class>` label when the format gave it none.
     pub label: String,
-    /// The field's key, for a metadata field (`"creator"`, `"GPSLatitude"`).
+    /// Its format's name for it, a property's key (`"dc:creator"`,
+    /// `"GPSLatitude"`), when the format names it.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub field: Option<String>,
+    pub segment: Option<String>,
     /// Why it is removed, or `None` when it is kept.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(description = "Why it is removed. Absent when it is kept.")]
@@ -167,7 +167,7 @@ impl Planning {
         let entities = part.entities();
         let path: Vec<String> = id.segments().map(str::to_owned).collect();
         for item in ids.iter().filter_map(|&item| part.entity(item)) {
-            let Some(content) = flagged_as(item) else {
+            let Some(flagged) = item.audit().flagged() else {
                 continue;
             };
             // The reviewer's verdict, not `is_suppressed`: that is also
@@ -183,9 +183,10 @@ impl Planning {
                 id: item.id(),
                 part: path.clone(),
                 modality: M::NAME,
-                content,
+                category: flagged.class.category(),
+                class: flagged.class,
                 label: item.label().as_str().to_owned(),
-                field: field_key::<M>(item.location()),
+                segment: flagged.segment.as_deref().map(str::to_owned),
                 removal,
                 kept_by_reviewer,
             });
@@ -198,28 +199,6 @@ impl Planning {
             removed: Arc::new(self.removed),
         }
     }
-}
-
-/// The key of the metadata field at `location`, or `None` for an item of
-/// another modality, which has no key.
-fn field_key<M: Modality>(location: &M::Location) -> Option<String> {
-    let location: &dyn Any = location;
-    location
-        .downcast_ref::<MetadataLocation>()
-        .map(|location| location.key.to_string())
-}
-
-/// The kind of hidden content `entity` was flagged as, or `None` when it is a
-/// detection.
-fn flagged_as<M: Modality>(entity: &Entity<M>) -> Option<HiddenContentKind> {
-    entity
-        .audit()
-        .events()
-        .iter()
-        .find_map(|event| match &event.kind {
-            AuditKind::Flagged(flagged) => Some(flagged.content),
-            _ => None,
-        })
 }
 
 /// Why `item` is removed, given the `entities` of its part, or `None` when it

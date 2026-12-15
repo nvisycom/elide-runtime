@@ -1,4 +1,4 @@
-//! A [`DocumentCertificate`] rendered as a PDF/A-2b document, typeset with
+//! A [`Certificate`] rendered as a PDF/A-2b document, typeset with
 //! Typst.
 //!
 //! The layout is `certificate.typ`, compiled in with the fonts it sets, Inter
@@ -21,9 +21,9 @@ use std::fmt::Display;
 use std::sync::LazyLock;
 
 use elide::audit::redaction::Selected;
-use elide::certificate::{Certificate, Disclosure};
+use elide::content::ContentClass;
 use elide::entity::LabelRef;
-use elide::redaction::{Attribution, HiddenContent};
+use elide::redaction::Attribution;
 use elide::{Error, ErrorKind, Result};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -40,7 +40,7 @@ use typst_layout::PagedDocument;
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards};
 
 use crate::{
-    CertificateActivityKind, CertificateApproval, CertificateStatus, DocumentCertificate,
+    Certificate, CertificateActivityKind, CertificateApproval, CertificateStatus, Disclosure,
     HistoryEvent,
 };
 
@@ -115,7 +115,7 @@ pub struct Letterhead {
     /// Where the release stands in the host's review, which the page's [status]
     /// follows.
     ///
-    /// [status]: DocumentCertificate::status
+    /// [status]: Certificate::status
     pub approval: CertificateApproval,
 }
 
@@ -244,7 +244,7 @@ impl Logo {
     }
 }
 
-impl DocumentCertificate {
+impl Certificate {
     /// The certificate as a PDF/A-2b document, on `letterhead`.
     ///
     /// Its [activity] includes the host's `history`, each action printed by its
@@ -270,7 +270,7 @@ impl DocumentCertificate {
     ) -> Result<Vec<u8>> {
         let document = self.typeset(letterhead, history)?;
         let options = PdfOptions {
-            ident: Smart::Custom(self.redaction.report.to_string()),
+            ident: Smart::Custom(self.report.id.to_string()),
             creator: Smart::Custom(Some(format!("elide-runtime {}", env!("CARGO_PKG_VERSION")))),
             timestamp: Some(typst_pdf::Timestamp::new_utc(datetime(self.issued_at))),
             standards: PdfStandards::new(&[PdfStandard::A_2b])
@@ -335,9 +335,10 @@ struct View {
     activity: Vec<Event>,
     withheld: Group,
     visible: Group,
-    /// The hidden content removed, as a sentence: "3 comments and the document
-    /// properties".
-    removed: Option<String>,
+    /// The hidden content removed, by class.
+    removed: Group,
+    /// The hidden content kept, by class.
+    kept: Group,
     /// Which zone the page's times are in.
     zone: String,
     /// The applied report's digest, the record the certificate was read from:
@@ -371,7 +372,8 @@ struct Event {
     what: String,
 }
 
-/// The findings withheld, or left visible, counted by label.
+/// The findings withheld or left visible, counted by label, or the hidden
+/// content removed or kept, counted by class.
 #[derive(Serialize)]
 struct Group {
     total: usize,
@@ -382,8 +384,8 @@ struct Group {
 struct Row {
     label: String,
     count: usize,
-    /// For a withheld label, the rule that withheld it; for a visible one, why
-    /// it is visible.
+    /// For a withheld label, the rule that withheld it; for removed hidden
+    /// content, how it went; for anything visible, why.
     note: String,
     /// Visible because no rule matched: the row a reader must not miss.
     flag: bool,
@@ -391,14 +393,14 @@ struct Row {
 
 impl View {
     fn new<A: Clone + Display>(
-        certificate: &DocumentCertificate,
+        certificate: &Certificate,
         letterhead: &Letterhead,
         history: &[HistoryEvent<A>],
         qr: bool,
     ) -> Self {
         let zone = &letterhead.timezone;
         let withheld = withheld(certificate);
-        let visible = visible(&certificate.redaction);
+        let visible = visible(certificate);
 
         let policies: Vec<&str> = certificate
             .policies
@@ -461,9 +463,10 @@ impl View {
             activity: activity(certificate, letterhead, history),
             withheld,
             visible,
-            removed: removed(&certificate.redaction),
+            removed: removed(certificate),
+            kept: kept(certificate),
             zone: zone_note(certificate.issued_at, zone),
-            record: certificate.redaction.digest.to_string(),
+            record: certificate.report.digest.to_string(),
         }
     }
 }
@@ -484,14 +487,19 @@ impl Group {
     }
 }
 
-/// The withheld findings by label, each with the rule that withheld it, and a
+/// The withheld findings detection or review made, by label, each with the
+/// rule that withheld it, and a
 /// count of any others.
 ///
-/// Counted by [`DocumentCertificate::withheld_by_label`], so the page and a
+/// Counted by [`Certificate::withheld_by_label`], so the page and a
 /// host's own count agree.
-fn withheld(certificate: &DocumentCertificate) -> Group {
+fn withheld(certificate: &Certificate) -> Group {
     let mut rules: BTreeMap<&LabelRef, Vec<String>> = BTreeMap::new();
-    for item in &certificate.redaction.withheld {
+    for item in certificate
+        .withheld
+        .iter()
+        .filter(|item| item.finding.class.is_none())
+    {
         let rules = rules.entry(&item.finding.label).or_default();
         let rule = rule(&item.selection);
         if !rule.is_empty() && !rules.contains(&rule) {
@@ -503,7 +511,7 @@ fn withheld(certificate: &DocumentCertificate) -> Group {
             .withheld_by_label()
             .into_iter()
             .map(|(name, count)| Row {
-                label: label(name.as_str()),
+                label: certificate.label_name(name).to_owned(),
                 count,
                 note: match rules.get(name).map_or(&[][..], Vec::as_slice) {
                     [] => String::new(),
@@ -516,9 +524,87 @@ fn withheld(certificate: &DocumentCertificate) -> Group {
     )
 }
 
-/// The visible findings by label, with why: those no rule matched apart,
-/// flagged, and the rest by the decision that kept them.
-fn visible(redaction: &Certificate) -> Group {
+/// The visible findings detection or review made, by label, with why.
+fn visible(certificate: &Certificate) -> Group {
+    disclosed(
+        &FINDINGS,
+        certificate
+            .disclosed
+            .iter()
+            .filter(|item| item.finding.class.is_none())
+            .map(|item| {
+                (
+                    certificate.label_name(&item.finding.label).to_owned(),
+                    &item.why,
+                )
+            }),
+    )
+}
+
+/// The hidden content kept, by class, with why.
+fn kept(certificate: &Certificate) -> Group {
+    disclosed(
+        &HIDDEN,
+        certificate.disclosed.iter().filter_map(|item| {
+            let class = item.finding.class?;
+            Some((noun(class).to_owned(), &item.why))
+        }),
+    )
+}
+
+/// The hidden content removed, by class: stripped as the document was read,
+/// redacted once flagged, or both.
+///
+/// Counted by [`Certificate::hidden_by_class`], so the page and a host's own
+/// count agree.
+fn removed(certificate: &Certificate) -> Group {
+    Group::new(
+        certificate
+            .hidden_by_class()
+            .into_iter()
+            .filter(|(_, count)| count.removed() > 0)
+            .map(|(class, count)| Row {
+                label: noun(class).to_owned(),
+                count: count.removed(),
+                note: match (count.stripped, count.redacted) {
+                    (_, 0) => "Stripped".to_owned(),
+                    (0, _) => "Redacted".to_owned(),
+                    (stripped, redacted) => format!("{stripped} stripped · {redacted} redacted"),
+                },
+                flag: false,
+            })
+            .collect(),
+    )
+}
+
+/// How a group words why `n` items are visible.
+struct Reasons {
+    /// A reviewer suppressed them.
+    suppressed: fn(usize) -> String,
+    /// A rule kept them.
+    kept: fn(usize) -> String,
+}
+
+/// Findings: a reviewer suppresses a false positive, and a policy keeps one.
+const FINDINGS: Reasons = Reasons {
+    suppressed: |n| count(n, "false positive"),
+    kept: |n| format!("{n} kept by policy"),
+};
+
+/// Hidden content: a reviewer's keep suppresses the item, and the runtime keeps
+/// whatever nothing marked for removal.
+const HIDDEN: Reasons = Reasons {
+    suppressed: |n| format!("{n} kept in review"),
+    kept: |n| format!("{n} not marked for removal"),
+};
+
+/// `items`, each named and with why it is visible, by name: those no rule
+/// matched apart, flagged, and the rest by the decision that kept them, worded
+/// by `reasons`.
+fn disclosed<'a>(
+    reasons: &Reasons,
+    items: impl Iterator<Item = (String, &'a Disclosure)>,
+) -> Group {
     #[derive(Default)]
     struct Why {
         suppressed: usize,
@@ -526,14 +612,12 @@ fn visible(redaction: &Certificate) -> Group {
         unmatched: usize,
     }
     let mut labels: BTreeMap<String, Why> = BTreeMap::new();
-    for item in &redaction.disclosed {
-        let why = labels
-            .entry(label(item.finding.label.as_str()))
-            .or_default();
-        match item.why {
+    for (name, disclosure) in items {
+        let why = labels.entry(name).or_default();
+        match disclosure {
             Disclosure::Suppressed => why.suppressed += 1,
             Disclosure::Kept { .. } => why.kept += 1,
-            Disclosure::Unmatched => why.unmatched += 1,
+            Disclosure::Unchosen => why.unmatched += 1,
         }
     }
     let mut rows = Vec::new();
@@ -547,17 +631,17 @@ fn visible(redaction: &Certificate) -> Group {
             });
         }
         if why.suppressed + why.kept > 0 {
-            let mut reasons = Vec::new();
+            let mut note = Vec::new();
             if why.suppressed > 0 {
-                reasons.push(count(why.suppressed, "false positive"));
+                note.push((reasons.suppressed)(why.suppressed));
             }
             if why.kept > 0 {
-                reasons.push(format!("{} kept by policy", why.kept));
+                note.push((reasons.kept)(why.kept));
             }
             rows.push(Row {
                 label,
                 count: why.suppressed + why.kept,
-                note: reasons.join(" · "),
+                note: note.join(" · "),
                 flag: false,
             });
         }
@@ -568,9 +652,9 @@ fn visible(redaction: &Certificate) -> Group {
 /// The certificate's [activity], in words, each account by its letterhead name
 /// and each day's date on its first event.
 ///
-/// [activity]: DocumentCertificate::activity
+/// [activity]: Certificate::activity
 fn activity<A: Clone + Display>(
-    certificate: &DocumentCertificate,
+    certificate: &Certificate,
     letterhead: &Letterhead,
     history: &[HistoryEvent<A>],
 ) -> Vec<Event> {
@@ -585,12 +669,15 @@ fn activity<A: Clone + Display>(
             who: letterhead.name(&entry.by).to_owned(),
             what: match entry.kind {
                 CertificateActivityKind::Host { action } => action.to_string(),
-                CertificateActivityKind::Reviewed { findings } => {
-                    format!("reviewed {}", count(findings, "finding"))
+                CertificateActivityKind::Reviewed { findings, hidden } => {
+                    format!("reviewed {}", items(findings, hidden))
                 }
-                CertificateActivityKind::Redacted { findings: 0 } => "redacted the file".to_owned(),
-                CertificateActivityKind::Redacted { findings } => {
-                    format!("redacted {}", count(findings, "finding"))
+                CertificateActivityKind::Redacted {
+                    findings: 0,
+                    hidden: 0,
+                } => "redacted the file".to_owned(),
+                CertificateActivityKind::Redacted { findings, hidden } => {
+                    format!("redacted {}", items(findings, hidden))
                 }
             },
         })
@@ -614,54 +701,38 @@ fn activity<A: Clone + Display>(
     events
 }
 
-/// The hidden content removed, as one sentence's object, or `None` when nothing
-/// was.
-fn removed(redaction: &Certificate) -> Option<String> {
-    let phrases: Vec<String> = redaction
-        .stripped
-        .iter()
-        .map(|stripped| hidden(stripped.content, stripped.count))
-        .collect();
-    match phrases.as_slice() {
-        [] => None,
-        [one] => Some(one.clone()),
-        [init @ .., last] => Some(format!("{} and {last}", init.join(", "))),
+/// One item of `class`, in English: `tracked change` for
+/// [`ContentClass::Revision`].
+const fn noun(class: ContentClass) -> &'static str {
+    match class {
+        ContentClass::Body => "body content",
+        ContentClass::AltText => "alternative text",
+        ContentClass::Properties => "document property",
+        ContentClass::CustomData => "custom data",
+        ContentClass::Transport => "transport header",
+        ContentClass::ApplicationData => "application data",
+        ContentClass::Printer => "printer setting",
+        ContentClass::FormField => "form field",
+        ContentClass::Navigation => "bookmark",
+        ContentClass::Comment => "comment",
+        ContentClass::Revision => "tracked change",
+        ContentClass::Annotation => "annotation",
+        ContentClass::PriorVersion => "prior version",
+        ContentClass::Undisplayed => "undisplayed element",
+        ContentClass::Thumbnail => "thumbnail",
+        ContentClass::Link => "external link",
+        ContentClass::DataConnection => "data connection",
+        ContentClass::Script => "script",
+        ContentClass::Macro => "macro",
+        ContentClass::Action => "action",
+        ContentClass::Control => "control",
+        ContentClass::AddIn => "add-in",
+        ContentClass::Identifier => "identifier",
+        ContentClass::FilePath => "file path",
+        ContentClass::Signature => "signature",
+        ContentClass::Credential => "credential",
+        ContentClass::Unreadable => "unreadable embedded file",
     }
-}
-
-/// `n` items of `content`, in words.
-fn hidden(content: HiddenContent, n: usize) -> String {
-    let noun = match content {
-        // Wholes, not counted.
-        HiddenContent::Properties => return "the document properties".to_owned(),
-        HiddenContent::CustomData => return "custom data".to_owned(),
-        HiddenContent::ApplicationData => return "application data".to_owned(),
-        HiddenContent::PrinterSettings => return "the printer settings".to_owned(),
-        HiddenContent::AlternativeText => return "alternative text".to_owned(),
-        HiddenContent::Comment => "comment",
-        HiddenContent::TrackedChange => "tracked change",
-        HiddenContent::Annotation => "annotation",
-        HiddenContent::Thumbnail => "thumbnail",
-        HiddenContent::Link => "external link",
-        HiddenContent::DataConnection => "data connection",
-        HiddenContent::Script => "script",
-        HiddenContent::Macro => "macro",
-        HiddenContent::Action => "action",
-        HiddenContent::Control => "control",
-        HiddenContent::AddIn => "add-in",
-        HiddenContent::EditingSessionId => "editing session ID",
-        HiddenContent::DocumentId => "document ID",
-        HiddenContent::FilePath => "file path",
-        HiddenContent::Signature => "signature",
-        HiddenContent::Credential => "credential",
-        HiddenContent::PriorRevision => "prior revision",
-        HiddenContent::Undisplayed => "undisplayed element",
-        HiddenContent::FormField => "form field",
-        HiddenContent::Outline => "bookmark",
-        HiddenContent::Layer => "layer",
-        HiddenContent::Unreadable => "unreadable embedded file",
-    };
-    count(n, noun)
 }
 
 /// Why the rule that hid a finding fired: its citation, or its name.
@@ -673,9 +744,18 @@ fn rule(selection: &Selected) -> String {
     }
 }
 
-/// A snake_case name, in words.
-fn label(name: &str) -> String {
-    name.replace('_', " ")
+/// `findings` and `hidden` items in words, leaving out a count of none: "3
+/// findings and 1 hidden item".
+fn items(findings: usize, hidden: usize) -> String {
+    match (findings, hidden) {
+        (_, 0) => count(findings, "finding"),
+        (0, _) => count(hidden, "hidden item"),
+        _ => format!(
+            "{} and {}",
+            count(findings, "finding"),
+            count(hidden, "hidden item")
+        ),
+    }
 }
 
 fn count(n: usize, noun: &str) -> String {
@@ -868,8 +948,13 @@ mod tests {
             [
                 ("30 Nov", "16:20", "ada@example.com", "uploaded the file"),
                 ("1 Dec", "09:05", "ada@example.com", "reviewed 2 findings"),
-                ("", "09:30", "grace@example.com", "reviewed 1 finding"),
-                ("", "10:40", "redactor@example.com", "redacted 3 findings"),
+                ("", "09:30", "grace@example.com", "reviewed 1 hidden item"),
+                (
+                    "",
+                    "10:40",
+                    "redactor@example.com",
+                    "redacted 3 findings and 1 hidden item"
+                ),
             ],
             "the host's events, each reviewer once, and the redaction when it \
              ran, in order, each day dated once",
@@ -900,7 +985,7 @@ mod tests {
             rows(&view.visible),
             [
                 (
-                    "employee id".to_owned(),
+                    "employee_id".to_owned(),
                     1,
                     "No rule matched".to_owned(),
                     true
@@ -912,12 +997,37 @@ mod tests {
                     false,
                 ),
             ],
-            "the unmatched finding leads, flagged; the rest say why",
+            "the unmatched finding leads, flagged and named by its id, which no \
+             catalog named; the rest say why",
         );
         assert_eq!(view.visible.total, 3);
         assert_eq!(
-            view.removed.as_deref(),
-            Some("the document properties and 3 comments"),
+            rows(&view.removed),
+            [
+                (
+                    "comment".to_owned(),
+                    4,
+                    "3 stripped · 1 redacted".to_owned(),
+                    false,
+                ),
+                (
+                    "document property".to_owned(),
+                    1,
+                    "Stripped".to_owned(),
+                    false
+                ),
+            ],
+            "hidden content removed by class, stripped and redacted together",
+        );
+        assert_eq!(
+            rows(&view.kept),
+            [(
+                "document property".to_owned(),
+                2,
+                "1 kept in review · 1 not marked for removal".to_owned(),
+                false,
+            )],
+            "hidden content kept by class, with why, apart from the findings",
         );
         assert_eq!(
             view.verify.as_ref().map(|link| link.text.as_str()),
@@ -939,7 +1049,7 @@ mod tests {
         let spelled = |counts: BTreeMap<&LabelRef, usize>| -> BTreeMap<String, usize> {
             counts
                 .into_iter()
-                .map(|(name, count)| (label(name.as_str()), count))
+                .map(|(name, count)| (full.label_name(name).to_owned(), count))
                 .collect()
         };
         assert_eq!(page(&view.withheld), spelled(full.withheld_by_label()));
@@ -1070,7 +1180,7 @@ mod tests {
     #[test]
     fn many_labels_run_onto_further_pages() {
         let mut value = serde_json::to_value(certificate(120)).expect("serializes");
-        for (i, finding) in value["redaction"]["withheld"]
+        for (i, finding) in value["withheld"]
             .as_array_mut()
             .expect("a list")
             .iter_mut()
@@ -1078,7 +1188,7 @@ mod tests {
         {
             finding["label"] = serde_json::json!(format!("label_{i}"));
         }
-        let long: DocumentCertificate = serde_json::from_value(value).expect("well-formed");
+        let long: Certificate = serde_json::from_value(value).expect("well-formed");
 
         let letterhead = letterhead();
         let short = certificate(3).typeset(&letterhead, NONE).expect("typesets");

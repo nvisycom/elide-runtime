@@ -29,7 +29,6 @@
 //! | Tabular  | yes     | yes | no upstream `LlmModality` impl | language |
 //! | Image    | yes     | yes | yes | OCR, language |
 //! | Audio    | yes     | yes | no upstream `LlmModality` impl | STT, language |
-//! | Metadata | yes     | yes | no upstream `LlmModality` impl | language |
 //!
 //! [`Scope`]: elide::recognition::Scope
 //! [`Analyzer`]: elide::detection::Analyzer
@@ -47,7 +46,6 @@ mod pattern;
 
 use elide::modality::audio::Audio;
 use elide::modality::image::Image;
-use elide::modality::metadata::Metadata;
 use elide::modality::tabular::Tabular;
 use elide::modality::text::Text;
 use elide::{Orchestrator, Result};
@@ -57,9 +55,7 @@ pub(crate) use elide_runtime_deployment::component::{
 use elide_runtime_governance::recognition::Recognition;
 
 pub(crate) use self::custom::compile_custom;
-use self::modality::{
-    compile_audio, compile_image, compile_metadata, compile_tabular, compile_text,
-};
+use self::modality::{compile_audio, compile_image, compile_tabular, compile_text};
 use crate::compile::Compile;
 use crate::orchestrator::ProviderInner;
 
@@ -101,6 +97,5 @@ pub(crate) fn analyzers(
         .with_analyzer::<Text>(compile_text(&resolved)?)
         .with_analyzer::<Tabular>(compile_tabular(&resolved)?)
         .with_analyzer::<Image>(compile_image(&resolved)?)
-        .with_analyzer::<Audio>(compile_audio(&resolved)?)
-        .with_analyzer::<Metadata>(compile_metadata(&resolved)?))
+        .with_analyzer::<Audio>(compile_audio(&resolved)?))
 }

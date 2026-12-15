@@ -2,16 +2,14 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![doc = include_str!("../README.md")]
 
-//! [`DocumentCertificate`]: what anonymize withheld from a document, with what
-//! only the runtime knows about the run around it.
+//! [`Certificate`]: what anonymize withheld from a document, what it left
+//! visible, and why, with the files, the report, and the policies it vouches
+//! for.
 //!
-//! elide's own certificate, [`elide::certificate::Certificate`], is read from
-//! an applied report and says only what that report can back: each finding
-//! withheld or left visible, why, and who reviewed it. What the report cannot
-//! know — which files went in and came out, which policies ran, what the caller
-//! asserted — is left to the deployment around it. This is that layer, filled
-//! in by the engine's anonymize, so a certificate names the files it vouches
-//! for and the policies it ran under.
+//! The engine's anonymize issues it, reading each finding off the applied
+//! report: whether the output hides it, on what decision, and who reviewed it.
+//! elide says whether one entity is withheld; what a certificate shows of it,
+//! and how, is the runtime's.
 //!
 //! With the `pdf` feature, on by default, a certificate renders as a PDF/A-2b
 //! summary, usually one page, on a host's letterhead. The types alone depend on
@@ -19,16 +17,22 @@
 //! host that never hands out a PDF never compiles a typesetter.
 
 mod activity;
+mod decision;
+mod finding;
 #[cfg(test)]
 mod fixture;
 #[cfg(feature = "pdf")]
 mod pdf;
 mod record;
 mod status;
+mod stripped;
 
 pub use self::activity::{CertificateActivity, CertificateActivityKind, HistoryEvent};
+pub use self::decision::{Decision, DecisionKind};
+pub use self::finding::{Disclosed, Disclosure, Finding, Withheld};
 #[cfg(feature = "pdf")]
 #[cfg_attr(docsrs, doc(cfg(feature = "pdf")))]
 pub use self::pdf::{Letterhead, Logo};
-pub use self::record::{DocumentCertificate, DocumentRecord, PolicyRecord};
+pub use self::record::{Certificate, DocumentRecord, HiddenCount, PolicyRecord, ReportRecord};
 pub use self::status::{CertificateApproval, CertificateStatus};
+pub use self::stripped::Stripped;

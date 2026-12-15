@@ -692,14 +692,14 @@ dependencies = [
 
 [[package]]
 name = "bentoml"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "088d618c291427e7e498ff7aa19fc1cac42a935b3ffd010a529d58477885426b"
+checksum = "d7732b9542a0441ee59a2aa84abac11bbc4df3aee787829a0dd7a412a6cc3280"
 dependencies = [
  "async-trait",
  "bytes",
  "http",
- "jiff 0.2.46",
+ "jiff 1.1.0",
  "reqwest",
  "reqwest-middleware",
  "reqwest-retry",

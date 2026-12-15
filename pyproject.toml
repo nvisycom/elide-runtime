@@ -52,7 +52,7 @@ e2e = [
     "pillow>=12.3,<14",
     "prometheus-client>=0.26.0",
     "pydantic-settings>=2.16.4,<3",
-    "uvicorn>=0.35,<1",
+    "uvicorn>=0.56.0,<1",
 ]
 
 # Shared by every package: ruff reads the nearest pyproject.toml that has a

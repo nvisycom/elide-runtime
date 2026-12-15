@@ -1,6 +1,7 @@
 //! The content a certificate shows stripped, counted by class.
 
 use std::borrow::Cow;
+use std::num::NonZeroUsize;
 
 use elide::content::{ContentCategory, ContentClass};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -19,8 +20,9 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub struct Stripped {
     /// The class stripped.
     pub class: ContentClass,
-    /// How many items were stripped, across every part.
-    pub count: usize,
+    /// How many items were stripped, across every part: never none, since a
+    /// class nothing was stripped of is not listed.
+    pub count: NonZeroUsize,
 }
 
 /// [`Stripped`] as it is written.
@@ -28,7 +30,7 @@ pub struct Stripped {
 struct Wire {
     category: ContentCategory,
     class: ContentClass,
-    count: usize,
+    count: NonZeroUsize,
 }
 
 impl Serialize for Stripped {
@@ -44,19 +46,13 @@ impl Serialize for Stripped {
 
 impl<'de> Deserialize<'de> for Stripped {
     /// Deserialize from `{ category, class, count }`, refusing a `category`
-    /// that is not the class's, or a count of zero.
+    /// that is not the class's. A count of zero is refused as it is read.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let wire = Wire::deserialize(deserializer)?;
         if wire.category != wire.class.category() {
             return Err(D::Error::custom(format!(
                 "stripped class `{}` is not of category `{}`",
                 wire.class, wire.category
-            )));
-        }
-        if wire.count == 0 {
-            return Err(D::Error::custom(format!(
-                "stripped class `{}` has no count",
-                wire.class
             )));
         }
         Ok(Self {
@@ -99,7 +95,7 @@ mod tests {
     fn a_stripped_count_names_its_category() {
         let stripped = Stripped {
             class: ContentClass::Comment,
-            count: 2,
+            count: NonZeroUsize::new(2).unwrap(),
         };
         let value = serde_json::to_value(stripped).unwrap();
         assert_eq!(

@@ -2,6 +2,7 @@
 //! and the policies.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
 
 use elide::PartId;
 use elide::audit::{AuditDigest, AuditKind, Visibility};
@@ -188,15 +189,21 @@ impl Certificate {
         }
     }
 
-    /// Count what `parts` stripped by class, in class order.
+    /// Count what `parts` stripped by class, in class order, leaving out a
+    /// class with none.
     fn strip(&mut self, parts: Parts<'_>) {
-        let mut counts = BTreeMap::new();
+        let mut counts: BTreeMap<_, usize> = BTreeMap::new();
         for item in parts.stripped() {
             *counts.entry(item.class).or_default() += item.count;
         }
         self.stripped = counts
             .into_iter()
-            .map(|(class, count)| Stripped { class, count })
+            .filter_map(|(class, count)| {
+                Some(Stripped {
+                    class,
+                    count: NonZeroUsize::new(count)?,
+                })
+            })
             .collect();
     }
 
@@ -282,7 +289,7 @@ impl Certificate {
     pub fn hidden_by_class(&self) -> BTreeMap<ContentClass, HiddenCount> {
         let mut counts: BTreeMap<ContentClass, HiddenCount> = BTreeMap::new();
         for stripped in &self.stripped {
-            counts.entry(stripped.class).or_default().stripped += stripped.count;
+            counts.entry(stripped.class).or_default().stripped += stripped.count.get();
         }
         for item in &self.withheld {
             if let Some(class) = item.finding.class {

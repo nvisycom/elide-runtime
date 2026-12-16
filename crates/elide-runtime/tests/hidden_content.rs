@@ -281,6 +281,44 @@ async fn a_removed_item_goes_whole_whatever_the_policy_does_to_its_finding() {
 }
 
 #[tokio::test]
+async fn a_review_previews_unapplied_as_it_reads_applied() {
+    let engine = engine();
+    let policy = catalog(&["email_address"]);
+    let policies = std::slice::from_ref(&policy);
+    let mut pending = analyze(&engine, page(), policies).await;
+    let before = pending
+        .hidden_content(policies)
+        .expect("the preview compiles");
+    let edits = EditSet {
+        hidden: HiddenChoices::default()
+            .remove(HiddenChoice::new(comment(&before).id))
+            .keep(HiddenChoice::new(property(&before, "description").id))
+            .into(),
+        ..EditSet::default()
+    };
+
+    let previewed = pending
+        .hidden_content_after(policies, &edits)
+        .expect("the review previews");
+    assert_eq!(
+        pending
+            .hidden_content(policies)
+            .expect("the preview compiles"),
+        before,
+        "the preview leaves the report as it was"
+    );
+    assert_ne!(previewed, before, "the review changes the plan");
+
+    edits
+        .apply(&mut pending.report, REVIEWER)
+        .expect("the review applies");
+    let applied = pending
+        .hidden_content(policies)
+        .expect("the preview compiles");
+    assert_eq!(previewed, applied);
+}
+
+#[tokio::test]
 async fn the_latest_review_decides_an_item() {
     let engine = engine();
     let policy = catalog(&["email_address"]);

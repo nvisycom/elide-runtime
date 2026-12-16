@@ -100,8 +100,9 @@ does today rather than how it got here.
   `PendingReport::hidden_content` lists every item with its kind,
   its format's name for it, and that verdict. Anonymize removes the
   sensitive items whole and keeps the rest, unless a reviewer removes
-  or keeps one, or removes them all. Scanned content is detected like
-  the body and redacted by the policies.
+  or keeps one, or removes them all; `hidden_content_after` previews
+  a review's decisions without applying them. Scanned content is
+  detected like the body and redacted by the policies.
 
 ### What a request supplies
 

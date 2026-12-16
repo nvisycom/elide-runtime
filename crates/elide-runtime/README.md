@@ -68,6 +68,8 @@ where its configuration came from.
   each sends document content outside the deployment.
 - **Testing.** `mocks` enables the `mock` backend kind in every lineup,
   so tests run without a model. Never enable it in production.
+  `test-util` exposes elide's ready-made documents as
+  `elide::test_util`, for a host's own tests.
 
 ## Project
 

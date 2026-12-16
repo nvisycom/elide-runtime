@@ -57,7 +57,7 @@ bentoml = { workspace = true, default-features = false, features = ["rustls-tls"
 
 [dev-dependencies]
 # Shared encoded-audio fixtures
-elide-audio = { workspace = true, features = ["fixtures"] }
+elide-audio = { workspace = true, features = ["test-util"] }
 
 # Serialization
 serde_json = { workspace = true, features = ["std"] }

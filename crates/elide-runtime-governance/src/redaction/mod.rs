@@ -33,6 +33,7 @@ mod image;
 mod tabular;
 mod text;
 
+use elide::primitive::Color;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -99,15 +100,39 @@ impl ModalityRedactions {
     ///
     /// Image and audio are deliberately absent: their vocabularies are regions
     /// and spans, so a `GeneralizeDate` or a `Clamp` has no counterpart there.
-    /// A policy covering those media names their operators explicitly.
+    /// A policy covering those media names their operators explicitly, or
+    /// takes [`remove`], which does.
     ///
     /// [`text`]: Self::text
+    /// [`remove`]: Self::remove
     #[must_use]
     pub fn text_and_cells(spec: TextRedaction) -> Self {
         Self {
             text: Some(spec.clone()),
             tabular: Some(TabularRedaction::Cell { spec }),
             ..Self::default()
+        }
+    }
+
+    /// An action that leaves nothing of an entity in any modality: text and
+    /// cells removed, an image region covered in black, an audio interval
+    /// silenced.
+    ///
+    /// An image cannot lose its pixels, so covering is how a region goes;
+    /// blurring and pixelating can be partly reversed. Audio is silenced in
+    /// place rather than cut out, so the clip keeps its length and every later
+    /// interval its timing.
+    #[must_use]
+    pub fn remove() -> Self {
+        Self {
+            text: Some(TextRedaction::Remove),
+            tabular: Some(TabularRedaction::Cell {
+                spec: TextRedaction::Remove,
+            }),
+            image: Some(ImageRedaction::Cover {
+                color: Color::BLACK,
+            }),
+            audio: Some(AudioRedaction::Cover),
         }
     }
 

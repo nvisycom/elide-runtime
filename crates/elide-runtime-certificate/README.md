@@ -26,7 +26,7 @@ each finding off the applied report; elide says whether the output
 withholds one, and this crate what a certificate shows of it. The types
 depend on elide and the governance schema alone, so the engine takes
 them without a typesetter. `withheld_by_label`, `disclosed_by_label`,
-and `hidden_by_class` count for a host's own summary, and agree with
+and `hidden_by_kind` count for a host's own summary, and agree with
 the PDF; `label_name` names a label as the PDF does.
 
 ## The sealed digest

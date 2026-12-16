@@ -77,8 +77,8 @@ pub enum PartSummary {
         /// The part's path within the document.
         id: PartId,
         /// What content the part is. Absent for the body.
-        #[serde(skip_serializing_if = "is_body")]
-        kind: ContentKind,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        kind: Option<ContentKind>,
         /// The part's entities.
         entities: Vec<EntitySummary<Text>>,
     },
@@ -87,8 +87,8 @@ pub enum PartSummary {
         /// The part's path within the document.
         id: PartId,
         /// What content the part is. Absent for the body.
-        #[serde(skip_serializing_if = "is_body")]
-        kind: ContentKind,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        kind: Option<ContentKind>,
         /// The part's entities.
         entities: Vec<EntitySummary<Tabular>>,
     },
@@ -97,8 +97,8 @@ pub enum PartSummary {
         /// The part's path within the document.
         id: PartId,
         /// What content the part is. Absent for the body.
-        #[serde(skip_serializing_if = "is_body")]
-        kind: ContentKind,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        kind: Option<ContentKind>,
         /// The part's entities.
         entities: Vec<EntitySummary<Image>>,
     },
@@ -107,8 +107,8 @@ pub enum PartSummary {
         /// The part's path within the document.
         id: PartId,
         /// What content the part is. Absent for the body.
-        #[serde(skip_serializing_if = "is_body")]
-        kind: ContentKind,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        kind: Option<ContentKind>,
         /// The part's entities.
         entities: Vec<EntitySummary<Audio>>,
     },
@@ -117,7 +117,7 @@ pub enum PartSummary {
 impl PartSummary {
     /// The part `id` of `parts`, decoded as `modality`.
     fn of(parts: Parts<'_>, id: &PartId, modality: &str) -> Result<Self> {
-        let kind = parts.kind(id).unwrap_or(ContentKind::Body);
+        let kind = parts.kind(id).filter(|kind| *kind != ContentKind::Body);
         let id = id.clone();
         Ok(match modality {
             Text::NAME => Self::Text {
@@ -147,12 +147,6 @@ impl PartSummary {
             }
         })
     }
-}
-
-/// Whether `kind` is the body, which a part leaves unsaid, as the report
-/// does.
-fn is_body(kind: &ContentKind) -> bool {
-    *kind == ContentKind::Body
 }
 
 /// The summaries of the entities of the part `id`, which holds `M`, leaving out

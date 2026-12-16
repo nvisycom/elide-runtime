@@ -36,7 +36,9 @@ does today rather than how it got here.
   toggles them; it does not choose them.
 - **elide-runtime-governance** — the wire schema for what happens to sensitive
   data: policies, scopes, rules, predicates, operator specs, and the
-  vocabulary a request introduces.
+  vocabulary a request introduces. `ModalityRedactions::remove` leaves
+  nothing of an entity in any modality: text and cells removed, an
+  image region covered, an audio interval silenced.
 - **elide-runtime-core** — the primitives every runtime crate shares
   and none owns: what a caller asserts about a document, the SHA-256
   a file is identified by, and the one walk over every modality.

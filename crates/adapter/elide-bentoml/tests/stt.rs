@@ -4,9 +4,9 @@
 
 mod support;
 
-use elide_audio::fixtures::wav_ramp;
 use elide_audio::modality::AudioFormat;
 use elide_audio::stt::SttRequest;
+use elide_audio::test_util::wav_ramp;
 use elide_bentoml::stt::BentoStt;
 use elide_core::backend::Backend;
 use elide_core::primitive::LanguageTag;

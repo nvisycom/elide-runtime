@@ -21,7 +21,8 @@ does today rather than how it got here.
   document export as flat CSV tables, optionally zipped, behind the
   `export-csv` and `export-zip` features; as JSON they are plain
   `serde_json`, and a pending report reads back through
-  `Schema::read`.
+  `Schema::read`. The `test-util` feature exposes elide's ready-made
+  documents as `elide::test_util`, for a host's own tests.
 - **elide-runtime-deployment** — what an operator decides once: which
   NER, LLM, OCR and STT backends exist, how to reach them, and which a
   caller may select, loadable from TOML with `${VAR}` expanded inside

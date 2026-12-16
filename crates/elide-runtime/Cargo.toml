@@ -116,6 +116,12 @@ mocks = [
     "elide-runtime-provider/mocks",
 ]
 
+## elide's format fixtures, as `elide::test_util::{office, image, pdf,
+## audio}`: ready-made documents for a host's own tests, each present
+## when its format is enabled. Test scaffolding, not part of the shipped
+## surface: enable it in `[dev-dependencies]`.
+test-util = ["elide/test-util"]
+
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]

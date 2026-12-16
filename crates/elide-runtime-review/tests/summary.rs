@@ -2,8 +2,9 @@
 
 use elide::PartId;
 use elide::audit::detection::{Dropped, Fused};
-use elide::audit::recognition::{Pattern, PatternRule};
+use elide::audit::recognition::{Flagged, Pattern, PatternRule};
 use elide::audit::{AuditEvent, AuditHash, AuditKindTag};
+use elide::content::ContentKind;
 use elide::entity::{Entity, LabelRef};
 use elide::modality::image::Image;
 use elide::modality::text::{Text, TextLocation};
@@ -47,6 +48,19 @@ fn dropped_phone() -> Entity<Text> {
         Dropped::rejected(ComponentId::new("threshold", "1")),
     ));
     entity
+}
+
+/// A comment's author the docx format flagged for review.
+fn flagged_comment() -> Entity<Text> {
+    Entity::new(
+        Confidence::MAX,
+        Flagged::new(
+            ComponentId::new("docx", "1"),
+            LabelRef::new("person_name"),
+            TextLocation::inline(30..38),
+            ContentKind::Comment,
+        ),
+    )
 }
 
 /// A document whose body holds `body`, and which embeds an image nothing was
@@ -148,6 +162,21 @@ fn a_reviewer_s_inclusion_and_suppression_are_shown() {
 }
 
 #[test]
+fn a_flagged_entity_names_its_kind_and_a_detected_one_does_not() {
+    let summary =
+        ReportSummary::of(&report(vec![fused_email(), flagged_comment()])).expect("summarizes");
+    let entities = body(&summary);
+    assert_eq!(entities[0].kind, None);
+    assert_eq!(entities[1].kind, Some(ContentKind::Comment));
+    assert_eq!(entities[1].origins[0].kind, AuditKindTag::Flagged);
+
+    let json = serde_json::to_value(&summary).expect("serializes");
+    let json = &json["parts"][0]["entities"];
+    assert!(json[0].get("kind").is_none(), "a detected entity has none");
+    assert_eq!(json[1]["kind"], "comment");
+}
+
+#[test]
 fn the_json_has_the_report_s_shape_without_trails() {
     let summary = ReportSummary::of(&report(vec![fused_email()])).expect("summarizes");
     let json = serde_json::to_value(&summary).expect("serializes");
@@ -155,7 +184,7 @@ fn the_json_has_the_report_s_shape_without_trails() {
     let part = &json["parts"][0];
     assert_eq!(part["modality"], "text");
     assert_eq!(part["id"], serde_json::json!([]));
-    assert!(part.get("class").is_none(), "the body's class goes unsaid");
+    assert!(part.get("kind").is_none(), "the body's kind goes unsaid");
     let entity = &part["entities"][0];
     assert!(entity.get("audit").is_none(), "no trail");
     for field in [

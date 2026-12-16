@@ -54,9 +54,10 @@ does today rather than how it got here.
   actor the host authenticated, so a set that cannot apply in full
   applies not at all, and an edit cannot claim to be someone else's.
   `ReportSummary` summarizes a report's entities for a review screen,
-  part by part with each part's class, without their trails and
+  part by part with each part's kind, without their trails and
   without what detection dropped: each with elide's own fields,
-  whether it is suppressed, and its origins.
+  whether it is suppressed, its origins, and, for a flagged item,
+  the kind of hidden content it is.
 
 ### Detection and redaction
 
@@ -86,17 +87,17 @@ does today rather than how it got here.
   and whether a CSV has a header row and what separates its fields.
   Each defaults to the codec's own behaviour, and a request that sets
   none shares the prebuilt format registry.
-- Hidden content is classed by what it is (`properties`, `comment`,
+- Hidden content is named by its kind (`properties`, `comment`,
   `revision`, `script`, `thumbnail`, …), and a request's
   `HiddenContentPolicy`, elide's own, strips, scans or flags each
-  class. By default metadata and collaboration are flagged and the
-  rest is stripped at decode. Content a format cannot keep, and
-  anything that runs or signs, is stripped whatever is asked, and
-  the report lists what was.
+  kind. By default, as in elide, every kind is stripped at decode, so
+  nothing hidden reaches the output unless a request asks for it.
+  Content a format cannot keep, and anything that runs or signs, is
+  stripped whatever is asked, and the report lists what was.
 - Each flagged item (a property, a comment, a tracked change) is an
   entity. Analyze marks an item sensitive when the request declares
   its label or a recognizer finds something in its value, and
-  `PendingReport::hidden_content` lists every item with its class,
+  `PendingReport::hidden_content` lists every item with its kind,
   its format's name for it, and that verdict. Anonymize removes the
   sensitive items whole and keeps the rest, unless a reviewer removes
   or keeps one, or removes them all. Scanned content is detected like
@@ -194,8 +195,8 @@ does today rather than how it got here.
   then the file: a plain one would let the recipient confirm a guess
   at a withheld value. Analyze draws the salt and the pending report
   keeps it, so the issuer can show the certificate covers an original
-  by handing over both. A flagged finding names the class of hidden
-  content it is; stripped content is counted by class, naming no
+  by handing over both. A flagged finding names the kind of hidden
+  content it is; stripped content is counted by kind, naming no
   part; and a reviewer's reason appears as written, so it should
   never quote what was withheld. Each label a finding has carries its
   display name from the request's catalog, so a label the request
@@ -209,7 +210,7 @@ does today rather than how it got here.
   file's status and digests, its activity, the findings detection or
   review made counted by label, each by its display name, with any
   finding no rule matched flagged, and its hidden content counted by
-  class, removed (stripped or redacted) or kept. The host adds its
+  kind, removed (stripped or redacted) or kept. The host adds its
   own name and logo, the certificate's reference, a verification link
   drawn as a QR code for the full list of findings, events such as an
   upload, and the time zone its readers use; the same certificate

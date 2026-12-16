@@ -1,6 +1,6 @@
 //! [`HiddenContentPlan`]: which flagged hidden content a pass removes.
 //!
-//! Decode makes every segment of a class the hidden-content policy flags an
+//! Decode makes every segment of a kind the hidden-content policy flags an
 //! entity: a property, a comment, a tracked change. Each one is then either
 //! removed or kept, never masked or replaced. An item is removed when:
 //!
@@ -38,7 +38,7 @@ use std::sync::Arc;
 
 use elide::PartId;
 use elide::audit::review::ManualIntent;
-use elide::content::{ContentCategory, ContentClass};
+use elide::content::ContentKind;
 use elide::entity::{Entity, LabelCatalog};
 use elide::modality::{Modality, ModalityLocation, Overlap};
 use elide::report::Report;
@@ -71,13 +71,10 @@ pub struct HiddenItem {
     /// The modality it was decoded as: `text` for a property, a comment, or a
     /// tracked change.
     pub modality: &'static str,
-    /// The category of hidden content it belongs to: `metadata`,
-    /// `collaboration`, ….
-    pub category: ContentCategory,
     /// What hidden content it is: `properties`, `comment`, `revision`, ….
-    pub class: ContentClass,
-    /// The label its format gave it, or its class's reserved
-    /// `hidden:<class>` label when the format gave it none.
+    pub kind: ContentKind,
+    /// The label its format gave it, or its kind's reserved
+    /// `hidden:<kind>` label when the format gave it none.
     pub label: String,
     /// Its format's name for it, a property's key (`"dc:creator"`,
     /// `"GPSLatitude"`), when the format names it.
@@ -183,8 +180,7 @@ impl Planning {
                 id: item.id(),
                 part: path.clone(),
                 modality: M::NAME,
-                category: flagged.class.category(),
-                class: flagged.class,
+                kind: flagged.kind,
                 label: item.label().as_str().to_owned(),
                 segment: flagged.segment.as_deref().map(str::to_owned),
                 removal,

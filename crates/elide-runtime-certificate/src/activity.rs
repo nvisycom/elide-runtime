@@ -185,7 +185,7 @@ impl Certificate {
 
         let hidden: BTreeSet<Uuid> = self
             .findings()
-            .filter(|finding| finding.class.is_some())
+            .filter(|finding| finding.kind.is_some())
             .map(|finding| finding.id)
             .collect();
         let mut reviewers: BTreeMap<&str, (BTreeSet<Uuid>, Timestamp)> = BTreeMap::new();
@@ -216,7 +216,7 @@ impl Certificate {
                 hidden: self
                     .withheld
                     .iter()
-                    .filter(|item| item.finding.class.is_some())
+                    .filter(|item| item.finding.kind.is_some())
                     .count(),
             },
         });

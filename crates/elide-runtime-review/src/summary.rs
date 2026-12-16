@@ -5,7 +5,7 @@
 //! entities detection dropped. A review screen needs none of that: what each
 //! entity says, whether a reviewer suppressed it, and where it came from. This
 //! is that summary, shaped like the report itself
-//! (`{ parts: [{ id, modality, class?, entities }] }`), so a reader of one reads
+//! (`{ parts: [{ id, modality, kind?, entities }] }`), so a reader of one reads
 //! the other.
 //!
 //! Each entity's fields are elide's own [`EntityState`], flattened, so the
@@ -13,7 +13,7 @@
 //! and schema, without restating it.
 
 use elide::audit::{Actor, AuditEventView, AuditKindTag};
-use elide::content::ContentClass;
+use elide::content::ContentKind;
 use elide::entity::{Entity, EntityState, LabelRef};
 use elide::modality::Modality;
 use elide::modality::audio::Audio;
@@ -67,7 +67,7 @@ impl ReportSummary {
 /// decoded as.
 ///
 /// Each part's `id` is its path within the document, empty for the document's
-/// own content, its `class` what content it is, left out for the body, and its
+/// own content, its `kind` what content it is, left out for the body, and its
 /// `entities` are in the part's order.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(tag = "modality", rename_all = "snake_case")]
@@ -78,7 +78,7 @@ pub enum PartSummary {
         id: PartId,
         /// What content the part is. Absent for the body.
         #[serde(skip_serializing_if = "is_body")]
-        class: ContentClass,
+        kind: ContentKind,
         /// The part's entities.
         entities: Vec<EntitySummary<Text>>,
     },
@@ -88,7 +88,7 @@ pub enum PartSummary {
         id: PartId,
         /// What content the part is. Absent for the body.
         #[serde(skip_serializing_if = "is_body")]
-        class: ContentClass,
+        kind: ContentKind,
         /// The part's entities.
         entities: Vec<EntitySummary<Tabular>>,
     },
@@ -98,7 +98,7 @@ pub enum PartSummary {
         id: PartId,
         /// What content the part is. Absent for the body.
         #[serde(skip_serializing_if = "is_body")]
-        class: ContentClass,
+        kind: ContentKind,
         /// The part's entities.
         entities: Vec<EntitySummary<Image>>,
     },
@@ -108,7 +108,7 @@ pub enum PartSummary {
         id: PartId,
         /// What content the part is. Absent for the body.
         #[serde(skip_serializing_if = "is_body")]
-        class: ContentClass,
+        kind: ContentKind,
         /// The part's entities.
         entities: Vec<EntitySummary<Audio>>,
     },
@@ -117,27 +117,27 @@ pub enum PartSummary {
 impl PartSummary {
     /// The part `id` of `parts`, decoded as `modality`.
     fn of(parts: Parts<'_>, id: &PartId, modality: &str) -> Result<Self> {
-        let class = parts.class(id).unwrap_or(ContentClass::Body);
+        let kind = parts.kind(id).unwrap_or(ContentKind::Body);
         let id = id.clone();
         Ok(match modality {
             Text::NAME => Self::Text {
                 entities: summarize(parts, &id)?,
-                class,
+                kind,
                 id,
             },
             Tabular::NAME => Self::Tabular {
                 entities: summarize(parts, &id)?,
-                class,
+                kind,
                 id,
             },
             Image::NAME => Self::Image {
                 entities: summarize(parts, &id)?,
-                class,
+                kind,
                 id,
             },
             Audio::NAME => Self::Audio {
                 entities: summarize(parts, &id)?,
-                class,
+                kind,
                 id,
             },
             other => {
@@ -149,10 +149,10 @@ impl PartSummary {
     }
 }
 
-/// Whether `class` is the body, which a part leaves unsaid, as the report
+/// Whether `kind` is the body, which a part leaves unsaid, as the report
 /// does.
-fn is_body(class: &ContentClass) -> bool {
-    *class == ContentClass::Body
+fn is_body(kind: &ContentKind) -> bool {
+    *kind == ContentKind::Body
 }
 
 /// The summaries of the entities of the part `id`, which holds `M`, leaving out
@@ -181,6 +181,10 @@ pub struct EntitySummary<M: Modality> {
     /// elide reads from its trail, under elide's own names.
     #[serde(flatten)]
     pub state: EntityState<M>,
+    /// The kind of hidden content it is, such as `comment` or `revision`,
+    /// when its format flagged it. Absent for an entity detection found.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ContentKind>,
     /// Whether a reviewer suppressed it, so redaction leaves it alone.
     pub suppressed: bool,
     /// Where it came from, in the order recorded: one for each origin fused
@@ -193,6 +197,7 @@ impl<M: Modality> EntitySummary<M> {
         Self {
             id: entity.id(),
             state: entity.state().clone(),
+            kind: entity.content_kind(),
             suppressed: entity.is_suppressed(),
             origins: entity
                 .view()

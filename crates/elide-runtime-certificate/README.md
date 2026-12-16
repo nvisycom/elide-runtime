@@ -16,8 +16,8 @@ a court, a records requester, a regulator. It names:
 - what the caller asserted about the document;
 - the applied report it was read from, by id and digest;
 - each finding withheld or left visible, why, and who reviewed it, with
-  the class of hidden content a flagged finding is;
-- the hidden content stripped as the document was read, by class;
+  the kind of hidden content a flagged finding is;
+- the hidden content stripped as the document was read, by kind;
 - the display name of each label a finding has, from the request's
   catalog or elide's built-ins.
 
@@ -74,7 +74,7 @@ With the `pdf` feature, on by default, a certificate renders as a
 PDF/A-2b summary, usually one page: the file's status and digests, its
 activity, the findings detection or review made counted by label,
 with any finding no rule matched flagged, and its hidden content
-counted by class, removed or kept.
+counted by kind, removed or kept.
 
 The host supplies a `Letterhead`: its name and logo, the certificate's
 reference, a verification link drawn as a QR code, display names for

@@ -4,14 +4,14 @@ use std::num::NonZeroU32;
 
 use elide::PartId;
 use elide::audit::redaction::Selected;
-use elide::content::ContentClass;
+use elide::content::ContentKind;
 use elide::entity::LabelRef;
 use elide::redaction::LeakProfile;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// A finding's entity, part, page, label, and class, and nothing more.
+/// A finding's entity, part, page, label, and kind, and nothing more.
 ///
 /// It names no span or box, which would narrow down what was withheld.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -26,11 +26,11 @@ pub struct Finding {
     pub page: Option<NonZeroU32>,
     /// The finding's label.
     pub label: LabelRef,
-    /// The class of hidden content the finding is, when its format flagged it.
+    /// The kind of hidden content the finding is, when its format flagged it.
     /// Absent for a finding detection or a reviewer made, wherever it sits: an
     /// address found in a kept property has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub class: Option<ContentClass>,
+    pub kind: Option<ContentKind>,
 }
 
 /// A finding the output hides, and the operator that hid it.

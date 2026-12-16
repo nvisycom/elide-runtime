@@ -96,7 +96,7 @@ pub(crate) fn every_section() -> Certificate {
     // Hidden content flagged: a comment redacted, and a property nothing
     // marked for removal.
     let mut comment = finding(serde_json::json!([]), "communications_content");
-    comment["class"] = serde_json::json!("comment");
+    comment["kind"] = serde_json::json!("comment");
     comment["selection"] = document["withheld"][0]["selection"].clone();
     comment["leak_profile"] = serde_json::json!("irrecoverable");
     document["withheld"]
@@ -107,10 +107,10 @@ pub(crate) fn every_section() -> Certificate {
         "hidden:properties",
         serde_json::json!({ "kind": "kept", "selection": selection }),
     );
-    property["class"] = serde_json::json!("properties");
+    property["kind"] = serde_json::json!("properties");
     // And a property a reviewer kept, which suppresses it.
     let mut author = disclosed("person_name", serde_json::json!({ "kind": "suppressed" }));
-    author["class"] = serde_json::json!("properties");
+    author["kind"] = serde_json::json!("properties");
     let mut kept_author = decision("grace@example.com", "2026-12-01T09:30:00Z");
     kept_author["id"] = author["id"].clone();
     let disclosed = document["disclosed"].as_array_mut().expect("a list");
@@ -125,8 +125,8 @@ pub(crate) fn every_section() -> Certificate {
     // finishes after the redaction it certifies.
     document["redacted_at"] = serde_json::json!("2026-12-01T10:40:00Z");
     document["stripped"] = serde_json::json!([
-        { "category": "metadata", "class": "properties", "count": 1 },
-        { "category": "collaboration", "class": "comment", "count": 3 },
+        { "kind": "properties", "count": 1 },
+        { "kind": "comment", "count": 3 },
     ]);
     serde_json::from_value(value).expect("a well-formed certificate")
 }

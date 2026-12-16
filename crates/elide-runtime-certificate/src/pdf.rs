@@ -21,7 +21,7 @@ use std::fmt::Display;
 use std::sync::LazyLock;
 
 use elide::audit::redaction::Selected;
-use elide::content::ContentClass;
+use elide::content::ContentKind;
 use elide::entity::LabelRef;
 use elide::redaction::Attribution;
 use elide::{Error, ErrorKind, Result};
@@ -335,9 +335,9 @@ struct View {
     activity: Vec<Event>,
     withheld: Group,
     visible: Group,
-    /// The hidden content removed, by class.
+    /// The hidden content removed, by kind.
     removed: Group,
-    /// The hidden content kept, by class.
+    /// The hidden content kept, by kind.
     kept: Group,
     /// Which zone the page's times are in.
     zone: String,
@@ -373,7 +373,7 @@ struct Event {
 }
 
 /// The findings withheld or left visible, counted by label, or the hidden
-/// content removed or kept, counted by class.
+/// content removed or kept, counted by kind.
 #[derive(Serialize)]
 struct Group {
     total: usize,
@@ -498,7 +498,7 @@ fn withheld(certificate: &Certificate) -> Group {
     for item in certificate
         .withheld
         .iter()
-        .filter(|item| item.finding.class.is_none())
+        .filter(|item| item.finding.kind.is_none())
     {
         let rules = rules.entry(&item.finding.label).or_default();
         let rule = rule(&item.selection);
@@ -531,7 +531,7 @@ fn visible(certificate: &Certificate) -> Group {
         certificate
             .disclosed
             .iter()
-            .filter(|item| item.finding.class.is_none())
+            .filter(|item| item.finding.kind.is_none())
             .map(|item| {
                 (
                     certificate.label_name(&item.finding.label).to_owned(),
@@ -541,30 +541,30 @@ fn visible(certificate: &Certificate) -> Group {
     )
 }
 
-/// The hidden content kept, by class, with why.
+/// The hidden content kept, by kind, with why.
 fn kept(certificate: &Certificate) -> Group {
     disclosed(
         &HIDDEN,
         certificate.disclosed.iter().filter_map(|item| {
-            let class = item.finding.class?;
-            Some((noun(class).to_owned(), &item.why))
+            let kind = item.finding.kind?;
+            Some((noun(kind).to_owned(), &item.why))
         }),
     )
 }
 
-/// The hidden content removed, by class: stripped as the document was read,
+/// The hidden content removed, by kind: stripped as the document was read,
 /// redacted once flagged, or both.
 ///
-/// Counted by [`Certificate::hidden_by_class`], so the page and a host's own
+/// Counted by [`Certificate::hidden_by_kind`], so the page and a host's own
 /// count agree.
 fn removed(certificate: &Certificate) -> Group {
     Group::new(
         certificate
-            .hidden_by_class()
+            .hidden_by_kind()
             .into_iter()
             .filter(|(_, count)| count.removed() > 0)
-            .map(|(class, count)| Row {
-                label: noun(class).to_owned(),
+            .map(|(kind, count)| Row {
+                label: noun(kind).to_owned(),
                 count: count.removed(),
                 note: match (count.stripped, count.redacted) {
                     (_, 0) => "Stripped".to_owned(),
@@ -701,37 +701,37 @@ fn activity<A: Clone + Display>(
     events
 }
 
-/// One item of `class`, in English: `tracked change` for
-/// [`ContentClass::Revision`].
-const fn noun(class: ContentClass) -> &'static str {
-    match class {
-        ContentClass::Body => "body content",
-        ContentClass::AltText => "alternative text",
-        ContentClass::Properties => "document property",
-        ContentClass::CustomData => "custom data",
-        ContentClass::Transport => "transport header",
-        ContentClass::ApplicationData => "application data",
-        ContentClass::Printer => "printer setting",
-        ContentClass::FormField => "form field",
-        ContentClass::Navigation => "bookmark",
-        ContentClass::Comment => "comment",
-        ContentClass::Revision => "tracked change",
-        ContentClass::Annotation => "annotation",
-        ContentClass::PriorVersion => "prior version",
-        ContentClass::Undisplayed => "undisplayed element",
-        ContentClass::Thumbnail => "thumbnail",
-        ContentClass::Link => "external link",
-        ContentClass::DataConnection => "data connection",
-        ContentClass::Script => "script",
-        ContentClass::Macro => "macro",
-        ContentClass::Action => "action",
-        ContentClass::Control => "control",
-        ContentClass::AddIn => "add-in",
-        ContentClass::Identifier => "identifier",
-        ContentClass::FilePath => "file path",
-        ContentClass::Signature => "signature",
-        ContentClass::Credential => "credential",
-        ContentClass::Unreadable => "unreadable embedded file",
+/// One item of `kind`, in English: `tracked change` for
+/// [`ContentKind::Revision`].
+const fn noun(kind: ContentKind) -> &'static str {
+    match kind {
+        ContentKind::Body => "body content",
+        ContentKind::AltText => "alternative text",
+        ContentKind::Properties => "document property",
+        ContentKind::CustomData => "custom data",
+        ContentKind::Transport => "transport header",
+        ContentKind::ApplicationData => "application data",
+        ContentKind::Printer => "printer setting",
+        ContentKind::FormField => "form field",
+        ContentKind::Navigation => "bookmark",
+        ContentKind::Comment => "comment",
+        ContentKind::Revision => "tracked change",
+        ContentKind::Annotation => "annotation",
+        ContentKind::PriorVersion => "prior version",
+        ContentKind::Undisplayed => "undisplayed element",
+        ContentKind::Thumbnail => "thumbnail",
+        ContentKind::Link => "external link",
+        ContentKind::DataConnection => "data connection",
+        ContentKind::Script => "script",
+        ContentKind::Macro => "macro",
+        ContentKind::Action => "action",
+        ContentKind::Control => "control",
+        ContentKind::AddIn => "add-in",
+        ContentKind::Identifier => "identifier",
+        ContentKind::FilePath => "file path",
+        ContentKind::Signature => "signature",
+        ContentKind::Credential => "credential",
+        ContentKind::Unreadable => "unreadable embedded file",
     }
 }
 
@@ -1017,7 +1017,7 @@ mod tests {
                     false
                 ),
             ],
-            "hidden content removed by class, stripped and redacted together",
+            "hidden content removed by kind, stripped and redacted together",
         );
         assert_eq!(
             rows(&view.kept),
@@ -1027,7 +1027,7 @@ mod tests {
                 "1 kept in review · 1 not marked for removal".to_owned(),
                 false,
             )],
-            "hidden content kept by class, with why, apart from the findings",
+            "hidden content kept by kind, with why, apart from the findings",
         );
         assert_eq!(
             view.verify.as_ref().map(|link| link.text.as_str()),

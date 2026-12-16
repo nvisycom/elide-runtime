@@ -8,7 +8,7 @@
 
 mod support;
 
-use elide::content::{ContentCategory, ContentClass, ContentDisposition, HiddenContentPolicy};
+use elide::content::{ContentDisposition, ContentKind, HiddenContentPolicy};
 use elide::entity::LabelRef;
 use elide::modality::text::Text;
 use elide_runtime::certificate::Certificate;
@@ -20,7 +20,7 @@ use elide_runtime::review::{
 use elide_runtime::{Engine, PendingReport};
 use elide_runtime_governance::policy::Policy;
 use support::{
-    REVIEWER, analyze, analyze_with, anonymize, body, doc, engine, round_trip, scoped, zip_entry,
+    REVIEWER, analyze_with, anonymize, body, doc, engine, round_trip, scoped, zip_entry,
 };
 
 /// A page carrying three hidden items: an author `<meta>` naming a person, a
@@ -47,6 +47,20 @@ fn page() -> Document {
 
 fn docx() -> Document {
     doc("plan.docx", PROPERTIES_DOCX)
+}
+
+/// The hidden-content policy these tests analyze under: metadata and
+/// collaboration flagged for review, the rest stripped as by default.
+fn flagging() -> HiddenContentPolicy {
+    HiddenContentPolicy::default()
+        .with_kinds(ContentKind::METADATA, ContentDisposition::Flag)
+        .with_kinds(ContentKind::COLLABORATION, ContentDisposition::Flag)
+}
+
+/// Analyze `document` under `policies`, flagging as [`flagging`] says.
+async fn analyze(engine: &Engine, document: Document, policies: &[Policy]) -> PendingReport {
+    let request = RequestContext::new().with_hidden_content_policy(flagging());
+    analyze_with(engine, document, policies, &request).await
 }
 
 /// A policy whose catalog is `labels` and that redacts nothing by rule: what
@@ -109,7 +123,7 @@ fn property<'a>(items: &'a [HiddenItem], segment: &str) -> &'a HiddenItem {
 fn comment(items: &[HiddenItem]) -> &HiddenItem {
     items
         .iter()
-        .find(|item| item.class == ContentClass::Comment)
+        .find(|item| item.kind == ContentKind::Comment)
         .unwrap_or_else(|| panic!("no comment in {items:?}"))
 }
 
@@ -267,6 +281,44 @@ async fn a_removed_item_goes_whole_whatever_the_policy_does_to_its_finding() {
 }
 
 #[tokio::test]
+async fn a_review_previews_unapplied_as_it_reads_applied() {
+    let engine = engine();
+    let policy = catalog(&["email_address"]);
+    let policies = std::slice::from_ref(&policy);
+    let mut pending = analyze(&engine, page(), policies).await;
+    let before = pending
+        .hidden_content(policies)
+        .expect("the preview compiles");
+    let edits = EditSet {
+        hidden: HiddenChoices::default()
+            .remove(HiddenChoice::new(comment(&before).id))
+            .keep(HiddenChoice::new(property(&before, "description").id))
+            .into(),
+        ..EditSet::default()
+    };
+
+    let previewed = pending
+        .hidden_content_after(policies, &edits)
+        .expect("the review previews");
+    assert_eq!(
+        pending
+            .hidden_content(policies)
+            .expect("the preview compiles"),
+        before,
+        "the preview leaves the report as it was"
+    );
+    assert_ne!(previewed, before, "the review changes the plan");
+
+    edits
+        .apply(&mut pending.report, REVIEWER)
+        .expect("the review applies");
+    let applied = pending
+        .hidden_content(policies)
+        .expect("the preview compiles");
+    assert_eq!(previewed, applied);
+}
+
+#[tokio::test]
 async fn the_latest_review_decides_an_item() {
     let engine = engine();
     let policy = catalog(&["email_address"]);
@@ -355,13 +407,11 @@ async fn page_under(
 async fn a_request_strips_what_its_policy_says_and_anonymize_decodes_alike() {
     let engine = engine();
     let policy = catalog(&["email_address"]);
-    let stripping = RequestContext::new()
-        .hidden_content_policy
-        .with_category(ContentCategory::Collaboration, ContentDisposition::Strip);
+    let stripping = flagging().with_kinds(ContentKind::COLLABORATION, ContentDisposition::Strip);
     let (pending, items) = page_under(&engine, &policy, stripping).await;
 
     assert!(
-        items.iter().all(|item| item.class != ContentClass::Comment),
+        items.iter().all(|item| item.kind != ContentKind::Comment),
         "a stripped comment is no item: {items:?}"
     );
     assert!(
@@ -369,7 +419,7 @@ async fn a_request_strips_what_its_policy_says_and_anonymize_decodes_alike() {
             .report
             .parts()
             .stripped()
-            .any(|stripped| stripped.class == ContentClass::Comment),
+            .any(|stripped| stripped.kind == ContentKind::Comment),
         "the report records the comment it stripped"
     );
 
@@ -387,13 +437,11 @@ async fn a_request_strips_what_its_policy_says_and_anonymize_decodes_alike() {
 async fn scanned_properties_are_detected_like_the_body_and_listed_as_nothing() {
     let engine = engine();
     let policy = catalog(&["email_address"]);
-    let scanning = RequestContext::new()
-        .hidden_content_policy
-        .with_category(ContentCategory::Metadata, ContentDisposition::Scan);
+    let scanning = flagging().with_kinds(ContentKind::METADATA, ContentDisposition::Scan);
     let (pending, items) = page_under(&engine, &policy, scanning).await;
 
     assert!(
-        items.iter().all(|item| item.class == ContentClass::Comment),
+        items.iter().all(|item| item.kind == ContentKind::Comment),
         "only the flagged comment is an item: {items:?}"
     );
     assert!(
@@ -439,21 +487,21 @@ async fn a_certificate_names_a_flagged_label_the_request_did_not_scope() {
 }
 
 #[tokio::test]
-async fn a_certificate_counts_hidden_content_by_class_apart_from_the_findings() {
+async fn a_certificate_counts_hidden_content_by_kind_apart_from_the_findings() {
     let certificate = certificate_after(page, &catalog(&["email_address"])).await;
 
     // The author, the description, and the comment, each flagged, then
-    // removed: findings with a class.
-    let hidden = certificate.hidden_by_class();
-    let redacted = |class| hidden.get(&class).map(|count| count.redacted);
-    assert_eq!(redacted(ContentClass::Properties), Some(2), "{hidden:?}");
-    assert_eq!(redacted(ContentClass::Comment), Some(1), "{hidden:?}");
+    // removed: findings with a kind.
+    let hidden = certificate.hidden_by_kind();
+    let redacted = |kind| hidden.get(&kind).map(|count| count.redacted);
+    assert_eq!(redacted(ContentKind::Properties), Some(2), "{hidden:?}");
+    assert_eq!(redacted(ContentKind::Comment), Some(1), "{hidden:?}");
     assert!(
         hidden.values().all(|count| count.kept == 0),
         "nothing kept: {hidden:?}"
     );
     // Detection found the address in the description: a finding with no
-    // class, counted by label.
+    // kind, counted by label.
     let email = LabelRef::from("email_address");
     assert_eq!(
         certificate

@@ -34,12 +34,12 @@ previews and the anonymizer runs, lives here too.
 ## What a reviewer sees
 
 `ReportSummary` is the report as a review screen reads it: every part,
-its class, and its entities, without their trails, and leaving out what
+its kind, and its entities, without their trails, and leaving out what
 detection dropped. Each entity carries what it says (label, location,
 confidence, language, as elide reads them from its trail), whether a
-reviewer suppressed it, and every origin it came from: a pattern
-or model recognition, a flagged item of hidden content, or a
-reviewer's inclusion.
+reviewer suppressed it, every origin it came from (a pattern or model
+recognition, a flagged item of hidden content, or a reviewer's
+inclusion), and, for a flagged item, the kind of hidden content it is.
 
 ## Who decided
 

@@ -28,7 +28,7 @@
 //!
 //! [`Provider`]: crate::Provider
 
-use elide::content::{ContentCategory, ContentDisposition, HiddenContentPolicy};
+use elide::content::HiddenContentPolicy;
 use elide_runtime_core::DocumentContext;
 use elide_runtime_governance::recognition::Recognition;
 
@@ -40,7 +40,7 @@ use crate::detect::ComponentSelection;
 /// Empty by default: a caller asserting nothing about the document, wanting the
 /// codec's own behavior, the runtime's hidden-content policy, every available
 /// recognizer, and only the shipped vocabulary passes [`RequestContext::new`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct RequestContext {
     /// What the caller asserts about the document: languages, jurisdictions,
@@ -54,12 +54,12 @@ pub struct RequestContext {
     /// Recorded onto the pending report so anonymize decodes identically:
     /// entity offsets are stored against the first decode.
     pub codec: CodecParams,
-    /// What becomes of each class of the document's hidden content: stripped
+    /// What becomes of each kind of the document's hidden content: stripped
     /// at decode, scanned like its body, or flagged for review.
     ///
-    /// Defaults to flagging metadata (properties, custom data, transport
-    /// headers) and collaboration (comments, revisions, annotations), and
-    /// stripping the rest. A flagged item is an entity whatever the catalog
+    /// Defaults to elide's own default, stripping every kind, so nothing hidden
+    /// reaches the output unless the caller asks for it: an empty policy and
+    /// none mean the same. A flagged item is an entity whatever the catalog
     /// declares, so analyze lists every one, marked sensitive or not, and a
     /// reviewer decides what goes. Content a format cannot keep is stripped
     /// whatever is asked, and so is what elide never keeps: anything that
@@ -97,20 +97,6 @@ pub struct RequestContext {
     /// with, a custom-label entity would be found and then silently not
     /// redacted.
     pub recognition: Vec<Recognition>,
-}
-
-impl Default for RequestContext {
-    fn default() -> Self {
-        Self {
-            context: DocumentContext::default(),
-            codec: CodecParams::default(),
-            hidden_content_policy: HiddenContentPolicy::default()
-                .with_category(ContentCategory::Metadata, ContentDisposition::Flag)
-                .with_category(ContentCategory::Collaboration, ContentDisposition::Flag),
-            selection: ComponentSelection::default(),
-            recognition: Vec::new(),
-        }
-    }
 }
 
 impl RequestContext {

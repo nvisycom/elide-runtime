@@ -6,7 +6,7 @@ use std::num::NonZeroUsize;
 
 use elide::PartId;
 use elide::audit::{AuditDigest, AuditKind, Visibility};
-use elide::content::ContentClass;
+use elide::content::ContentKind;
 use elide::entity::{Entity, LabelCatalog, LabelRef};
 use elide::modality::{Modality, ModalityLocation};
 use elide::primitive::LanguageTag;
@@ -79,7 +79,7 @@ pub struct Certificate {
     pub disclosed: Vec<Disclosed>,
     /// Each decision a reviewer made about a finding, in the order made.
     pub decisions: Vec<Decision>,
-    /// The content stripped from the document, by class.
+    /// The content stripped from the document, by kind.
     ///
     /// It names no part: a part stripped whole is not in the output, and its
     /// name could tell the recipient what it held.
@@ -155,7 +155,7 @@ impl Certificate {
                 part: part.clone(),
                 page: entity.location().page(),
                 label: entity.label().clone(),
-                class: entity.class(),
+                kind: entity.content_kind(),
             };
             let disclosed = |why| Disclosed {
                 finding: finding(),
@@ -189,18 +189,18 @@ impl Certificate {
         }
     }
 
-    /// Count what `parts` stripped by class, in class order, leaving out a
-    /// class with none.
+    /// Count what `parts` stripped by kind, in kind order, leaving out a
+    /// kind with none.
     fn strip(&mut self, parts: Parts<'_>) {
         let mut counts: BTreeMap<_, usize> = BTreeMap::new();
         for item in parts.stripped() {
-            *counts.entry(item.class).or_default() += item.count;
+            *counts.entry(item.kind).or_default() += item.count;
         }
         self.stripped = counts
             .into_iter()
-            .filter_map(|(class, count)| {
+            .filter_map(|(kind, count)| {
                 Some(Stripped {
-                    class,
+                    kind,
                     count: NonZeroUsize::new(count)?,
                 })
             })
@@ -247,65 +247,65 @@ impl Certificate {
     }
 
     /// How many findings detection or review made the redacted file
-    /// withholds, by label: those with no [class].
+    /// withholds, by label: those with no [kind].
     ///
     /// The counts the PDF's withheld table shows. Hidden content is counted by
-    /// [`hidden_by_class`](Self::hidden_by_class).
+    /// [`hidden_by_kind`](Self::hidden_by_kind).
     ///
-    /// [class]: Finding::class
+    /// [kind]: Finding::kind
     #[must_use]
     pub fn withheld_by_label(&self) -> BTreeMap<&LabelRef, usize> {
         by_label(
             self.withheld
                 .iter()
                 .map(|item| &item.finding)
-                .filter(|finding| finding.class.is_none()),
+                .filter(|finding| finding.kind.is_none()),
         )
     }
 
     /// How many findings detection or review made the redacted file leaves
-    /// visible, by label: those with no [class].
+    /// visible, by label: those with no [kind].
     ///
     /// Counted whatever the reason: those no rule matched, those a reviewer
     /// suppressed, and those a policy kept. Per label, the sum of the rows the
     /// PDF's visible table shows for it.
     ///
-    /// [class]: Finding::class
+    /// [kind]: Finding::kind
     #[must_use]
     pub fn disclosed_by_label(&self) -> BTreeMap<&LabelRef, usize> {
         by_label(
             self.disclosed
                 .iter()
                 .map(|item| &item.finding)
-                .filter(|finding| finding.class.is_none()),
+                .filter(|finding| finding.kind.is_none()),
         )
     }
 
-    /// The hidden content removed and kept, by class: what was stripped, and
+    /// The hidden content removed and kept, by kind: what was stripped, and
     /// each flagged finding.
     ///
     /// The counts the PDF's hidden-content table shows.
     #[must_use]
-    pub fn hidden_by_class(&self) -> BTreeMap<ContentClass, HiddenCount> {
-        let mut counts: BTreeMap<ContentClass, HiddenCount> = BTreeMap::new();
+    pub fn hidden_by_kind(&self) -> BTreeMap<ContentKind, HiddenCount> {
+        let mut counts: BTreeMap<ContentKind, HiddenCount> = BTreeMap::new();
         for stripped in &self.stripped {
-            counts.entry(stripped.class).or_default().stripped += stripped.count.get();
+            counts.entry(stripped.kind).or_default().stripped += stripped.count.get();
         }
         for item in &self.withheld {
-            if let Some(class) = item.finding.class {
-                counts.entry(class).or_default().redacted += 1;
+            if let Some(kind) = item.finding.kind {
+                counts.entry(kind).or_default().redacted += 1;
             }
         }
         for item in &self.disclosed {
-            if let Some(class) = item.finding.class {
-                counts.entry(class).or_default().kept += 1;
+            if let Some(kind) = item.finding.kind {
+                counts.entry(kind).or_default().kept += 1;
             }
         }
         counts
     }
 }
 
-/// How many items of one class of hidden content a certificate shows removed,
+/// How many items of one kind of hidden content a certificate shows removed,
 /// and how many kept.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct HiddenCount {

@@ -14,7 +14,7 @@ use elide_runtime_certificate::{
     Certificate, DecisionKind, Disclosure, HistoryEvent, Letterhead, Logo, PolicyRecord,
 };
 use elide_runtime_governance::policy::Policy;
-use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::{Fallback, TextRedaction};
 
 use self::support::{
     REDACTOR, REVIEWER, SAMPLE_NAME, SAMPLE_TXT, analyze_with, assert_err, doc, engine, expect_err,
@@ -198,12 +198,12 @@ fn a_policy_digest_follows_its_content_not_its_id() {
     // An edit keeps the id, as a resubmitted policy does, and
     // changes the digest: the id alone cannot say which version ran.
     let edited = Policy {
-        fallback: Some(ModalityRedactions {
-            text: Some(TextRedaction::Replace {
+        fallback: Fallback {
+            text: TextRedaction::Replace {
                 template: "[contact]".into(),
-            }),
-            ..Default::default()
-        }),
+            },
+            ..Fallback::default()
+        },
         ..policy.clone()
     };
     assert_eq!(edited.id, policy.id);

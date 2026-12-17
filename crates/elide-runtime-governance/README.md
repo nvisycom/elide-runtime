@@ -6,11 +6,12 @@ The request-side vocabulary: policies, scopes, rules, predicates, and redactions
 
 ## Overview
 
-A policy declares named label scopes (what to detect), rules (what to
-do), and an optional fallback (what happens to anything no rule
-claimed). A request submits policies in precedence order. The engine
-walks them and, within each policy, walks its rules in order and runs
-the first matching rule's action.
+A policy declares named label scopes (what to detect, at least one
+label), rules (what to do), and a fallback (what happens to anything
+no rule claimed, with an operator for every modality). A request
+submits at least one policy, in precedence order. The engine walks
+them and, within each policy, walks its rules in order and runs the
+first matching rule's action.
 
 This crate is plain data that serializes. `elide-runtime` takes it as
 request schema, and a consumer can depend on it alone to author
@@ -18,10 +19,12 @@ policies without the engine.
 
 ## Precedence
 
-A fallback runs only when no rule in its own policy matched, and only
-on labels that policy scopes. Setting one ends the chain for that
-entity, so lower-precedence policies never see it; leaving it unset
-passes the entity to the next policy.
+Every policy's rules run before any fallback, so a fallback runs only
+when no rule in any policy matched, and only on labels its own policy
+scopes. The first policy scoping the entity's label decides it, in
+whatever modality the entity turns up: nothing a policy scopes passes
+unredacted unless a rule keeps it. The default `Fallback` leaves nothing
+in any modality, and `Fallback::keep` leaves everything to the rules.
 
 Scopes let a policy detect more than its rules act on: scope a whole
 regulatory category, write rules for the labels that need special

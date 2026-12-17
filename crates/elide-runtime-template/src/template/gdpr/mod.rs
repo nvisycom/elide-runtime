@@ -170,11 +170,7 @@ mod tests {
         // The whole scope gets one treatment, carried by the
         // fallback rather than a rule.
         let built = template(GdprArticle9Treatment::Erase, GdprSensitiveScope::default());
-        let fallback = built
-            .policy
-            .fallback
-            .expect("erase posture sets a fallback");
-        assert!(matches!(fallback.text, Some(TextRedaction::Remove)));
+        assert!(matches!(built.policy.fallback.text, TextRedaction::Remove));
     }
 
     #[test]
@@ -183,11 +179,10 @@ mod tests {
             GdprArticle9Treatment::Pseudonymize,
             GdprSensitiveScope::default(),
         );
-        let fallback = built
-            .policy
-            .fallback
-            .expect("pseudonymize posture sets a fallback");
-        assert!(matches!(fallback.text, Some(TextRedaction::Pseudonymize)));
+        assert!(matches!(
+            built.policy.fallback.text,
+            TextRedaction::Pseudonymize
+        ));
     }
 
     #[test]

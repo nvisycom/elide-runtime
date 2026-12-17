@@ -7,6 +7,7 @@
 use elide::ErrorKind;
 use elide::entity::LabelRef;
 use elide_runtime_governance::policy::{LabelScope, Policy};
+use elide_runtime_governance::redaction::Fallback;
 use elide_runtime_provider::deployment::component::{
     Availability, Component, ComponentSelection, Enrichers, NerBackend, Recognizers,
 };
@@ -16,10 +17,9 @@ use elide_runtime_provider::{DocumentContext, Pass, Provider};
 /// A policy naming one label, so compilation reaches the backend wiring rather
 /// than stopping at "nothing to detect".
 fn a_policy() -> Policy {
-    Policy::new(uuid::Uuid::now_v7(), "detect-email").with_scopes(vec![LabelScope::new(
-        "contact",
-        vec![LabelRef::new("email_address")],
-    )])
+    Policy::new(uuid::Uuid::now_v7(), "detect-email", Fallback::default()).with_scopes(vec![
+        LabelScope::new("contact", vec![LabelRef::new("email_address")]),
+    ])
 }
 
 /// Compile an analyzer over one mock NER component carrying `rate_limit`.

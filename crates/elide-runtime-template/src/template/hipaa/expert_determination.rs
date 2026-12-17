@@ -1,7 +1,9 @@
 use elide::entity::LabelRef;
 use elide::redaction::operators::{DateGranularity, DateStyle};
 use elide_runtime_governance::policy::{LabelEntry, LabelScope, Policy, PolicyRule, RuleDispatch};
-use elide_runtime_governance::redaction::{ClampBucket, ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::{
+    ClampBucket, Fallback, ModalityRedactions, TextRedaction,
+};
 use semver::Version;
 
 use super::super::{cited, derived_id, policy_id};
@@ -41,6 +43,7 @@ fn expert_determination_policy(accounts: HipaaAccountNumbers) -> Policy {
     Policy::new(
         policy_id(&template_id(ED_ID, accounts)),
         "hipaa-expert-determination",
+        Fallback::default().with_text_and_cells(TextRedaction::Pseudonymize),
     )
     .with_description(
         "HIPAA Expert Determination scaffold. Same 18-identifier label set \
@@ -54,9 +57,6 @@ fn expert_determination_policy(accounts: HipaaAccountNumbers) -> Policy {
     // Same split as Safe Harbor: the table claims age and the
     // dates, the fallback pseudonymizes the rest of the scope.
     .with_rules(vec![ed_table_rule(accounts)])
-    .with_fallback(ModalityRedactions::text_and_cells(
-        TextRedaction::Pseudonymize,
-    ))
 }
 
 fn ed_scope(accounts: HipaaAccountNumbers) -> LabelScope {

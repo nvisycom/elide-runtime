@@ -1,6 +1,6 @@
 use elide::entity::LabelRef;
 use elide_runtime_governance::policy::{LabelScope, Policy};
-use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::Fallback;
 use semver::Version;
 
 use super::super::{cited, policy_id};
@@ -90,18 +90,18 @@ pub(super) fn limited_data_set_template(accounts: HipaaAccountNumbers) -> Templa
 }
 
 fn limited_data_set_policy(accounts: HipaaAccountNumbers) -> Policy {
+    // No rules: every §164.514(e)(2) identifier gets the same
+    // treatment, which is what the fallback expresses.
     Policy::new(
         policy_id(&template_id(LDS_ID, accounts)),
         "hipaa-limited-data-set",
+        Fallback::default(),
     )
     .with_description(
         "HIPAA Limited Data Set. Sixteen identifier categories erase; dates, \
              ages, town/city, state, and ZIP survive verbatim.",
     )
     .with_scopes(vec![lds_scope(accounts)])
-    // No rules: every §164.514(e)(2) identifier gets the same
-    // treatment, which is what the fallback expresses.
-    .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove))
 }
 
 fn lds_scope(accounts: HipaaAccountNumbers) -> LabelScope {

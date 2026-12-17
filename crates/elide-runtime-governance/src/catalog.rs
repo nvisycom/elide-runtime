@@ -56,10 +56,10 @@ use crate::validate::{validate_matchers, validate_policies};
 /// - two policies contribute a `labels.custom` [`Label`] with the same id but
 ///   structurally different contents (byte-identical redeclaration across
 ///   templates is fine);
-/// - the compiled catalog is empty — no policies, or none naming a label. Elide
-///   reads an empty catalog as a request for no entity types and detects
-///   nothing, so such a request can only ever return an empty report. Failing
-///   here names the cause rather than handing back a clean empty answer.
+/// - there are no policies, or a policy scopes no labels. Elide reads an empty
+///   catalog as a request for no entity types and detects nothing, so such a
+///   request could only ever return an empty report. Failing here names the
+///   cause rather than handing back a clean empty answer.
 ///
 /// [`labels`]: crate::policy::Policy::label_scope
 /// [`Label`]: elide::entity::Label
@@ -73,14 +73,6 @@ pub fn compile_catalog(policies: &[Policy], recognition: &[Recognition]) -> Resu
     validate_matchers(recognition, builtin_catalog())?;
     for policy in policies {
         insert_params(&mut catalog, policy)?;
-    }
-    if catalog.is_empty() {
-        return Err(Error::new(
-            ErrorKind::Configuration,
-            "the request names no labels to detect, so it can only return an \
-             empty report: supply at least one policy scoping the labels to \
-             find",
-        ));
     }
     Ok(catalog)
 }
@@ -178,13 +170,13 @@ mod tests {
     use super::*;
     use crate::policy::{LabelScope, Policy};
     use crate::recognition::{CustomMatcher, MAX_MATCHERS, MAX_TERMS, MatchOn};
-    use crate::redaction::{ClampBucket, ModalityRedactions, TextRedaction};
+    use crate::redaction::{ClampBucket, Fallback, TabularRedaction, TextRedaction};
 
     const POLICY_A: Uuid = Uuid::from_u128(0x01234567_89ab_7000_8000_000000000010_u128);
     const POLICY_B: Uuid = Uuid::from_u128(0x01234567_89ab_7000_8000_000000000011_u128);
 
     fn policy_named(id: Uuid, scopes: Vec<LabelScope>) -> Policy {
-        Policy::new(id, HipStr::from("test")).with_scopes(scopes)
+        Policy::new(id, HipStr::from("test"), Fallback::default()).with_scopes(scopes)
     }
 
     /// A policy scoping `labels`, or scoping nothing when empty.
@@ -206,16 +198,19 @@ mod tests {
     }
 
     #[test]
-    fn a_policy_set_naming_no_labels_is_rejected() {
-        // An empty catalog is a request for no entity types, so it
-        // detects nothing: refuse rather than compile a request
-        // that can only return an empty report.
-        let err = compile_catalog(&[], &[]).expect_err("empty policy set is refused");
+    fn a_request_with_no_policies_or_a_policy_scoping_nothing_is_refused() {
+        // A policy acts only on the labels it scopes: with none, or a
+        // policy scoping none, the request could detect and redact nothing.
+        let err = compile_catalog(&[], &[]).expect_err("no policies is refused");
         assert_eq!(err.kind(), ErrorKind::Configuration);
+        assert!(err.to_string().contains("no policies"), "{err}");
 
-        let bare = policy_named(POLICY_A, Vec::new());
-        compile_catalog(std::slice::from_ref(&bare), &[])
-            .expect_err("a policy naming no labels is refused too");
+        for scopes in [Vec::new(), vec![LabelScope::new("empty", Vec::new())]] {
+            let bare = policy_named(POLICY_A, scopes);
+            let err = compile_catalog(std::slice::from_ref(&bare), &[])
+                .expect_err("a policy scoping no labels is refused");
+            assert!(err.to_string().contains("scopes no labels"), "{err}");
+        }
     }
 
     #[test]
@@ -466,9 +461,13 @@ mod tests {
             floor_bucket: None,
             fallback: None,
         };
-        let policy = |redaction| {
-            policy_scoping(vec![LabelRef::new("age")])
-                .with_fallback(ModalityRedactions::text_and_cells(redaction))
+        let policy = |redaction: TextRedaction| Policy {
+            fallback: Fallback {
+                text: redaction.clone(),
+                tabular: TabularRedaction::Cell { spec: redaction },
+                ..Fallback::default()
+            },
+            ..policy_scoping(vec![LabelRef::new("age")])
         };
 
         let paired = policy(clamp(Some(90.0), Some(ClampBucket::Plain("90+".into()))));

@@ -1,5 +1,5 @@
 use elide_runtime_governance::policy::{LabelScope, Policy};
-use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::Fallback;
 use semver::Version;
 
 use super::super::policy_id;
@@ -30,17 +30,17 @@ pub(super) fn template(scope: GdprSensitiveScope) -> Template {
 }
 
 fn policy(scope: GdprSensitiveScope) -> Policy {
+    // No rules: the whole scope gets one treatment.
     Policy::new(
         policy_id(&template_id(ERASE_ID, scope)),
         "gdpr-article-9-erase",
+        Fallback::default(),
     )
     .with_description(
         "Erase every Article 9(1) special-category entity by default. The posture for \
              callers without an Article 9(2) lawful-basis carve-out.",
     )
     .with_scopes(vec![label_scope(scope)])
-    // No rules: the whole scope gets one treatment.
-    .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove))
 }
 
 fn label_scope(scope: GdprSensitiveScope) -> LabelScope {

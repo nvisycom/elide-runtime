@@ -22,7 +22,7 @@ use elide_runtime::{AnonymizeRequest, AnonymizedDocument, Engine, PendingReport}
 pub use elide_runtime_core::testing::assert_error;
 pub use elide_runtime_core::{assert_err, expect_err};
 use elide_runtime_governance::policy::{LabelScope, Policy, PolicyRule, Predicate, RuleDispatch};
-use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::{Fallback, ModalityRedactions, TextRedaction};
 use uuid::Uuid;
 
 /// Who runs a redaction, as its certificate names them.
@@ -54,12 +54,14 @@ pub fn sample() -> Document {
 }
 
 /// A policy named `name` detecting `labels` under one scope named `scope`, with
-/// no rules and no fallback.
+/// no rules and a fallback keeping whatever it detects.
 pub fn scoped(name: &str, scope: &str, labels: &[&str]) -> Policy {
-    Policy::new(Uuid::now_v7(), name.to_owned()).with_scopes(vec![LabelScope::new(
-        scope.to_owned(),
-        labels.iter().map(|label| LabelRef::new(*label)),
-    )])
+    Policy::new(Uuid::now_v7(), name.to_owned(), Fallback::keep()).with_scopes(vec![
+        LabelScope::new(
+            scope.to_owned(),
+            labels.iter().map(|label| LabelRef::new(*label)),
+        ),
+    ])
 }
 
 /// Remove text entities outright, leaving every other modality to the next
@@ -71,7 +73,7 @@ pub fn remove() -> ModalityRedactions {
 /// `policy`, with a fallback removing whatever no rule claims.
 pub fn removing(policy: Policy) -> Policy {
     Policy {
-        fallback: Some(remove()),
+        fallback: Fallback::default(),
         ..policy
     }
 }

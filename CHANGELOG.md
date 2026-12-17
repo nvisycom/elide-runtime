@@ -36,9 +36,9 @@ does today rather than how it got here.
   toggles them; it does not choose them.
 - **elide-runtime-governance** — the wire schema for what happens to sensitive
   data: policies, scopes, rules, predicates, operator specs, and the
-  vocabulary a request introduces. `ModalityRedactions::remove` leaves
-  nothing of an entity in any modality: text and cells removed, an
-  image region covered, an audio interval silenced.
+  vocabulary a request introduces. The default `Fallback` leaves nothing
+  of an entity in any modality: text and cells removed, an image
+  region covered, an audio interval silenced.
 - **elide-runtime-core** — the primitives every runtime crate shares
   and none owns: what a caller asserts about a document, the SHA-256
   a file is identified by, and the one walk over every modality.
@@ -109,8 +109,12 @@ does today rather than how it got here.
 ### What a request supplies
 
 - **Policies** say what happens to sensitive data: scopes naming the
-  labels the policy acts on, rules within them, and a fallback for
-  what no rule claimed.
+  labels the policy acts on, at least one, rules within them, and a
+  fallback for what no rule claimed, naming an operator for every
+  modality, so nothing a policy scopes passes unredacted unless a rule
+  keeps it. A request carries at least one policy. A reviewer's
+  addition is redacted like a detection, and anonymize refuses one
+  under a label no policy scopes, which nothing could redact.
 - **`RequestContext`** says what the caller asserts about this
   document and this run at analyze — languages and jurisdictions, how
   the bytes decode, what becomes of its hidden content, which

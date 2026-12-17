@@ -180,16 +180,14 @@ where
     }
     // Fallbacks pass.
     for Scoped { policy, context } in policies {
-        if let Some(redactions) = &policy.fallback {
-            anonymizer = compile_one(
-                Target::Fallback {
-                    anonymizer,
-                    attribution: policy.fallback_attribution(),
-                    context: context.clone(),
-                },
-                redactions,
-            )?;
-        }
+        anonymizer = compile_one(
+            Target::Fallback {
+                anonymizer,
+                attribution: policy.fallback_attribution(),
+                context: context.clone(),
+            },
+            &ModalityRedactions::from(&policy.fallback),
+        )?;
     }
     Ok(anonymizer)
 }

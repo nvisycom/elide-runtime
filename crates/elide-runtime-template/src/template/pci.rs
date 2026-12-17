@@ -48,7 +48,7 @@
 use elide::entity::LabelRef;
 use elide::redaction::operators::Sha2Algorithm;
 use elide_runtime_governance::policy::{LabelScope, Policy};
-use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::{Fallback, TextRedaction};
 use jiff::civil::Date;
 use schemars::JsonSchema;
 use semver::Version;
@@ -213,13 +213,16 @@ fn pan_template(render: PciPanRender) -> Template {
         spec.name,
         Version::new(1, 0, 0),
         effective_date,
-        Policy::new(policy_id(spec.id), spec.policy_name)
-            .with_description(spec.policy_description)
-            .with_scopes(vec![spec.scope])
-            // No rules: the scope is one label and the whole point
-            // of the variant is what happens to it, so the fallback
-            // carries the action and inherits the scope's citation.
-            .with_fallback(ModalityRedactions::text_and_cells(spec.action)),
+        // No rules: the scope is one label and the whole point of the
+        // variant is what happens to it, so the fallback carries the
+        // action and inherits the scope's citation.
+        Policy::new(
+            policy_id(spec.id),
+            spec.policy_name,
+            Fallback::default().with_text_and_cells(spec.action),
+        )
+        .with_description(spec.policy_description)
+        .with_scopes(vec![spec.scope]),
     )
     .with_description(spec.description)
 }
@@ -333,7 +336,10 @@ fn sav_template() -> Template {
         "PCI DSS §3.3.1 SAV: erase",
         Version::new(1, 0, 0),
         V4_EFFECTIVE_DATE,
-        Policy::new(policy_id(SAV_ID), "pci-dss-sav-erase")
+        // No rules: §3.3.1 admits one posture for every SAV category, so
+        // the fallback expresses it and inherits the scope's citation.
+        // Unlike §3.5.1, there is no render choice to cite per-variant.
+        Policy::new(policy_id(SAV_ID), "pci-dss-sav-erase", Fallback::default())
             .with_description(
                 "Erase every SAV entity: CVV/CVC, magnetic-stripe/chip track data, \
                  and PIN blocks. PCI DSS §3.3.1 forbids SAV storage after \
@@ -352,12 +358,7 @@ fn sav_template() -> Template {
                         "sensitive authentication data must not be retained after \
                          authorization completes",
                     )),
-            ])
-            // No rules: §3.3.1 admits one posture for every SAV
-            // category, so the fallback expresses it and inherits
-            // the scope's citation. Unlike §3.5.1, there is no
-            // render choice to cite per-variant.
-            .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove)),
+            ]),
     )
     .with_description(
         "Erase Sensitive Authentication Data (CVV/CVC, track data, PIN blocks). \
@@ -429,13 +430,7 @@ mod tests {
         // One assertion per variant, so a mis-wired spec cannot hide
         // behind a sibling that happens to be checked.
         for render in PciPanRender::ALL {
-            let fallback = pan_template(*render)
-                .policy
-                .fallback
-                .unwrap_or_else(|| panic!("{render:?} renders via the fallback"));
-            let text = fallback
-                .text
-                .unwrap_or_else(|| panic!("{render:?} sets a text operator"));
+            let text = pan_template(*render).policy.fallback.text;
             match render {
                 // Keeps BIN and last four for downstream lookups.
                 PciPanRender::Truncate => assert!(
@@ -538,8 +533,7 @@ mod tests {
                 expected.as_str(),
             );
         }
-        let fallback = t.policy.fallback.expect("SAV erases via the fallback");
-        assert!(matches!(fallback.text, Some(TextRedaction::Remove)));
+        assert!(matches!(t.policy.fallback.text, TextRedaction::Remove));
     }
 
     #[test]

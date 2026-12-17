@@ -19,7 +19,7 @@ use uuid::Uuid;
 pub use self::origin::TemplateOrigin;
 pub use self::rule::{LabelEntry, PolicyRule, RuleDispatch};
 pub use self::scope::LabelScope;
-use crate::redaction::ModalityRedactions;
+use crate::redaction::Fallback;
 
 /// A named governance policy: what it detects and how it redacts each entity.
 ///
@@ -58,7 +58,8 @@ pub struct Policy {
         whether it still matches. Absent or `null` means hand-authored."
     )]
     pub template: Option<TemplateOrigin>,
-    /// What this policy detects: one or more named, attributed label sets.
+    /// What this policy detects: one or more named, attributed label sets,
+    /// naming at least one label between them.
     ///
     /// The union of every scope is what this policy acts on. A label no scope
     /// names is never detected, so no rule can fire on it and the policy is
@@ -75,28 +76,28 @@ pub struct Policy {
     /// Ordered rules, where the first match wins within this policy.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<PolicyRule>,
-    /// Per-policy catch-all, applied to any detected entity no rule claimed.
+    /// Per-policy catch-all, applied to any entity the policy scopes that no
+    /// rule claimed, in every modality.
     ///
-    /// It covers the policy's vocabulary and fires when no rule, in any policy,
-    /// matched: every policy's rules run before any fallback. A fallback with
-    /// an operator for the entity's modality halts the chain; one without, or
-    /// no fallback, falls through to the next policy's fallback. [`Option`]
-    /// enforces "at most one fallback per policy" at the type level.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Every policy's rules run before any fallback, so it fires only when no
+    /// rule in any policy matched, and the first policy scoping the entity's
+    /// label decides it. Required, with an operator for every modality, so
+    /// nothing a policy scopes passes unredacted unless a rule keeps it.
     #[schemars(
-        description = "Per-policy catch-all, applied to an entity this policy's scopes \
-        detect that no rule claimed. Every policy's rules run before any fallback, so it fires \
-        only when no rule in any policy matched. A fallback with an operator for the entity's \
-        modality halts the chain; one without, or one absent or `null`, lets the entity fall \
-        through to the next policy's fallback."
+        description = "Per-policy catch-all, applied to an entity this policy scopes that no \
+        rule claimed, with an operator for every modality. Every policy's rules run before any \
+        fallback, so it fires only when no rule in any policy matched, and the first policy \
+        scoping the entity's label decides it."
     )]
-    pub fallback: Option<ModalityRedactions>,
+    pub fallback: Fallback,
 }
 
 impl Policy {
-    /// A policy named `name` with identity `id`, and nothing else set yet.
+    /// A policy named `name` with identity `id`, sweeping what its rules leave
+    /// with `fallback`.
     ///
-    /// It starts with no description, template, scopes, rules, or fallback.
+    /// It starts with no description, template, scopes, or rules; it needs a
+    /// scope before a request accepts it.
     ///
     /// The id is required: it is the policy's identity, chosen by its author
     /// and kept across edits, so a certificate can say which policy ran. A
@@ -105,13 +106,12 @@ impl Policy {
     ///
     /// ```
     /// # use elide_runtime_governance::policy::{LabelScope, Policy};
-    /// # use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+    /// # use elide_runtime_governance::redaction::Fallback;
     /// # use elide::entity::LabelRef;
-    /// let sweep = Policy::new(uuid::Uuid::now_v7(), "sweep")
-    ///     .with_scopes([LabelScope::new("contact", [LabelRef::new("email_address")])])
-    ///     .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove));
+    /// let sweep = Policy::new(uuid::Uuid::now_v7(), "sweep", Fallback::default())
+    ///     .with_scopes([LabelScope::new("contact", [LabelRef::new("email_address")])]);
     /// ```
-    pub fn new(id: Uuid, name: impl Into<HipStr<'static>>) -> Self {
+    pub fn new(id: Uuid, name: impl Into<HipStr<'static>>, fallback: Fallback) -> Self {
         Self {
             id,
             name: name.into(),
@@ -119,7 +119,7 @@ impl Policy {
             template: None,
             scopes: Vec::new(),
             rules: Vec::new(),
-            fallback: None,
+            fallback,
         }
     }
 
@@ -148,13 +148,6 @@ impl Policy {
     #[must_use]
     pub fn with_rules(mut self, rules: impl IntoIterator<Item = PolicyRule>) -> Self {
         self.rules.extend(rules);
-        self
-    }
-
-    /// The policy with `fallback` for whatever its rules do not claim.
-    #[must_use]
-    pub fn with_fallback(mut self, fallback: ModalityRedactions) -> Self {
-        self.fallback = Some(fallback);
         self
     }
 
@@ -243,27 +236,6 @@ impl Policy {
         scope
     }
 
-    /// Whether this policy carries operators it can never run.
-    ///
-    /// Scopes flatten into a request-wide label catalog for analysis, but each
-    /// policy's own scope gates its redaction: a rule matches an entity only
-    /// when the scope contains its label. A policy declaring
-    /// `LabelScope::new("x", vec![])` alongside an operator therefore
-    /// contributes nothing to detection and matches nothing at redaction, while
-    /// any *other* policy's labels still reach it as entities it cannot act on
-    /// — detected, and silently left in place.
-    ///
-    /// `false` for a policy that names no operators, which redacts nothing by
-    /// design, and for one whose [`scopes`] are absent rather than empty, which
-    /// says nothing about coverage.
-    ///
-    /// [`scopes`]: Self::scopes
-    #[must_use]
-    pub fn scopes_nothing_it_redacts(&self) -> bool {
-        let redacts = self.fallback.is_some() || !self.rules.is_empty();
-        redacts && !self.scopes.is_empty() && self.label_scope().is_empty()
-    }
-
     /// The labels of the scope named `name`, if this policy declares one.
     ///
     /// Scopes are policy-local: a rule can only name a scope its own policy
@@ -301,30 +273,39 @@ mod tests {
                     "action": { "text": { "kind": "remove" } },
                 },
             }],
-            "fallback": { "text": { "kind": "remove" } },
+            "fallback": {
+                "text": { "kind": "remove" },
+                "tabular": { "kind": "cell", "spec": { "kind": "remove" } },
+                "image": { "kind": "cover" },
+                "audio": { "kind": "cover" },
+            },
         })
     }
 
     /// The error `value` fails to parse as a policy with.
     fn refused(value: serde_json::Value) -> String {
         serde_json::from_value::<Policy>(value)
-            .expect_err("an unknown field must be refused")
+            .expect_err("the policy must be refused")
             .to_string()
     }
 
     #[test]
     fn an_authored_policy_parses() {
         let policy: Policy = serde_json::from_value(authored()).expect("parses");
-        assert!(policy.fallback.is_some());
+        assert_eq!(policy.fallback, Fallback::default());
         assert_eq!(policy.rules.len(), 1);
     }
 
     #[test]
     fn a_misspelled_fallback_is_refused_not_ignored() {
-        // Ignored, it would leave the policy with no fallback, and
-        // everything its rules do not claim would go unredacted.
+        // The misspelling is named, not just the fallback it leaves
+        // missing, so an author sees what they wrote.
         let mut value = authored();
-        let fallback = value["fallback"].take();
+        let fallback = value
+            .as_object_mut()
+            .expect("an object")
+            .remove("fallback")
+            .expect("a fallback");
         value["fallbak"] = fallback;
         assert!(refused(value).contains("fallbak"));
     }
@@ -358,12 +339,33 @@ mod tests {
             ("audio", "cover", "hz"),
         ] {
             let mut bare = authored();
-            bare["fallback"] = json!({ modality: { "kind": kind } });
+            bare["fallback"][modality] = json!({ "kind": kind });
             serde_json::from_value::<Policy>(bare).expect("the tag alone reads");
 
             let mut stray_field = authored();
-            stray_field["fallback"] = json!({ modality: { "kind": kind, stray: 1 } });
+            stray_field["fallback"][modality] = json!({ "kind": kind, stray: 1 });
             assert!(refused(stray_field).contains(stray), "{modality} `{kind}`");
         }
+    }
+
+    #[test]
+    fn a_fallback_names_every_modality() {
+        // A modality left out would let an entity the policy scopes pass
+        // unredacted wherever it turned up in that medium.
+        for modality in ["text", "tabular", "image", "audio"] {
+            let mut missing = authored();
+            missing["fallback"]
+                .as_object_mut()
+                .expect("an object")
+                .remove(modality);
+            assert!(refused(missing).contains(modality), "without `{modality}`");
+        }
+
+        let mut absent = authored();
+        absent
+            .as_object_mut()
+            .expect("an object")
+            .remove("fallback");
+        assert!(refused(absent).contains("fallback"));
     }
 }

@@ -182,11 +182,8 @@ mod tests {
             matches!(&policy.rules[0].dispatch, RuleDispatch::Table { .. }),
             "age and dates must reach their generalizers via the table",
         );
-        let fallback = policy
-            .fallback
-            .as_ref()
-            .expect("Safe Harbor erases the rest of the scope via the fallback");
-        assert!(matches!(fallback.text, Some(TextRedaction::Remove)));
+        // Safe Harbor erases the rest of the scope via the fallback.
+        assert!(matches!(policy.fallback.text, TextRedaction::Remove));
     }
 
     #[test]
@@ -364,9 +361,8 @@ mod tests {
             HipaaAccountNumbers::default(),
         )
         .policy
-        .fallback
-        .expect("ED pseudonymizes the rest of the scope via the fallback");
-        assert!(matches!(fallback.text, Some(TextRedaction::Pseudonymize)));
+        .fallback;
+        assert!(matches!(fallback.text, TextRedaction::Pseudonymize));
     }
 
     #[test]

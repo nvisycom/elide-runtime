@@ -15,6 +15,7 @@ use elide_runtime::provider::deployment::component::OcrBackend;
 use elide_runtime::provider::{Provider, RequestContext};
 use elide_runtime::{AnonymizeRequest, Engine, PendingReport, Replay, Source};
 use elide_runtime_governance::policy::{Policy, Predicate};
+use elide_runtime_governance::redaction::Fallback;
 use support::{
     REDACTOR, RootPart, analyze, analyze_with, anonymize, assert_err, doc, expect_err, remove,
     removing, rule, scoped, zip_entry,
@@ -194,7 +195,8 @@ async fn analyze_rejects_policy_that_references_unknown_group() {
         },
         remove(),
     );
-    let policy = Policy::new(uuid::Uuid::now_v7(), "unknown-group").with_rules(vec![rule]);
+    let policy = Policy::new(uuid::Uuid::now_v7(), "unknown-group", Fallback::default())
+        .with_rules(vec![rule]);
 
     let err = expect_err!(
         engine

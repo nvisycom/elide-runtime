@@ -4,16 +4,15 @@
 
 use elide::entity::LabelRef;
 use elide_runtime_governance::policy::{LabelScope, Policy};
-use elide_runtime_governance::redaction::{AudioRedaction, ImageRedaction, ModalityRedactions};
+use elide_runtime_governance::redaction::{AudioRedaction, Fallback, ImageRedaction};
 use elide_runtime_provider::deployment::Deployment;
 use elide_runtime_provider::{DocumentContext, Pass, Provider};
 use uuid::Uuid;
 
-/// A policy redacting every face it scopes with `redactions`.
-fn policy(redactions: ModalityRedactions) -> Policy {
-    Policy::new(Uuid::now_v7(), "media")
+/// A policy redacting every face it scopes with `fallback`.
+fn policy(fallback: Fallback) -> Policy {
+    Policy::new(Uuid::now_v7(), "media", fallback)
         .with_scopes(vec![LabelScope::new("faces", [LabelRef::new("face")])])
-        .with_fallback(redactions)
 }
 
 /// The error compiling `policy` for anonymize raises.
@@ -37,9 +36,10 @@ fn compile_error(policy: &Policy) -> String {
 
 #[test]
 fn a_blur_too_light_to_hide_anything_is_refused() {
-    let policy = policy(ModalityRedactions::image(ImageRedaction::Blur {
-        sigma: 0.5,
-    }));
+    let policy = policy(Fallback {
+        image: ImageRedaction::Blur { sigma: 0.5 },
+        ..Fallback::default()
+    });
     let err = compile_error(&policy);
     assert!(
         err.contains(&policy.id.to_string()),
@@ -49,9 +49,10 @@ fn a_blur_too_light_to_hide_anything_is_refused() {
 
 #[test]
 fn a_one_pixel_mosaic_is_refused() {
-    let policy = policy(ModalityRedactions::image(ImageRedaction::Pixelate {
-        block_size: 1,
-    }));
+    let policy = policy(Fallback {
+        image: ImageRedaction::Pixelate { block_size: 1 },
+        ..Fallback::default()
+    });
     let err = compile_error(&policy);
     assert!(
         err.contains(&policy.id.to_string()),
@@ -63,7 +64,10 @@ fn a_one_pixel_mosaic_is_refused() {
 fn a_beep_with_no_audible_frequency_is_refused() {
     let beep: AudioRedaction =
         serde_json::from_str(r#"{"kind": "beep", "hz": 0.0}"#).expect("a beep spec");
-    let policy = policy(ModalityRedactions::audio(beep));
+    let policy = policy(Fallback {
+        audio: beep,
+        ..Fallback::default()
+    });
     let err = compile_error(&policy);
     assert!(
         err.contains(&policy.id.to_string()),

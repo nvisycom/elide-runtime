@@ -1,9 +1,10 @@
 //! The checks a request must pass before its label catalog compiles.
 //!
-//! For each policy: every scope a rule references is one the policy declares,
-//! none is declared twice, none is left empty, and every operator is one that
-//! can be built. For the request's own vocabulary: every matcher detects a
-//! label the request introduces, within the limits on what it may declare.
+//! At least one policy. For each: it scopes at least one label, every scope a
+//! rule references is one the policy declares, none is declared twice, and
+//! every operator is one that can be built. For the request's own vocabulary:
+//! every matcher detects a label the request introduces, within the limits on
+//! what it may declare.
 
 use std::collections::HashSet;
 
@@ -20,14 +21,22 @@ use crate::redaction::{ModalityRedactions, TabularRedaction, TextRedaction};
 /// Scopes are local to the policy that owns them (strict per-policy namespace).
 /// A rule inside policy A can reference only scopes declared in policy A's own
 /// [`scopes`]: not scopes declared by policy B. Also rejects a policy declaring
-/// the same scope name twice. Runs before catalog compilation so an authoring
-/// typo (`"gdpr_arcticle_9"`) surfaces as a [`Configuration`] error at request
+/// the same scope name twice, one scoping no labels, and a request with no
+/// policies. Runs before catalog compilation so an authoring typo
+/// (`"gdpr_arcticle_9"`) surfaces as a [`Configuration`] error at request
 /// validation time, not as a silent underfire at apply time.
 ///
 /// [`LabelScope`]: crate::policy::LabelScope
 /// [`scopes`]: crate::policy::Policy::scopes
 /// [`Configuration`]: ErrorKind::Configuration
 pub(crate) fn validate_policies(policies: &[Policy]) -> Result<()> {
+    if policies.is_empty() {
+        return Err(Error::new(
+            ErrorKind::Configuration,
+            "the request names no policies, so it can detect and redact nothing: \
+             supply at least one policy scoping the labels to find",
+        ));
+    }
     for policy in policies {
         let mut known: HashSet<&str> = HashSet::new();
         for declared in &policy.scopes {
@@ -53,20 +62,15 @@ pub(crate) fn validate_policies(policies: &[Policy]) -> Result<()> {
                 check_redactions(attachment.action, policy)?;
             }
         }
-        if let Some(fallback) = &policy.fallback {
-            check_redactions(fallback, policy)?;
-        }
-        // Detected but unredactable: the policy scopes no labels
-        // for the operators it carries, so its rules match nothing
-        // while another policy's labels still reach it.
-        if policy.scopes_nothing_it_redacts() {
+        check_redactions(&ModalityRedactions::from(&policy.fallback), policy)?;
+        // A policy acts only on the labels it scopes, so one scoping none
+        // detects nothing and redacts nothing.
+        if policy.scopes.iter().all(|scope| scope.labels.is_empty()) {
             return Err(Error::new(
                 ErrorKind::Configuration,
                 format!(
-                    "policy `{}` declares scopes but no labels in any of them, so its \
-                     operators can match nothing: entities another policy asks for \
-                     still reach it and go unredacted. Name the labels the policy \
-                     covers.",
+                    "policy `{}` scopes no labels, so it can detect and redact nothing. \
+                     Name the labels the policy covers.",
                     policy.id,
                 ),
             ));

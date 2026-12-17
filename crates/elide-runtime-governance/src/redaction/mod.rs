@@ -29,15 +29,16 @@
 //! [`Operator<M>`]: elide::redaction::Operator
 
 mod audio;
+mod fallback;
 mod image;
 mod tabular;
 mod text;
 
-use elide::primitive::Color;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub use self::audio::AudioRedaction;
+pub use self::fallback::Fallback;
 pub use self::image::ImageRedaction;
 pub use self::tabular::TabularRedaction;
 pub use self::text::{ClampBucket, TerminalFallback, TextRedaction};
@@ -48,16 +49,17 @@ pub use self::text::{ClampBucket, TerminalFallback, TextRedaction};
 /// supports. At apply time the redaction phase picks the operator matching the
 /// entity's modality (engine reads the right field directly via
 /// `redactions.text.as_ref()` etc.). A modality a rule leaves out falls to the
-/// remaining rules, this policy's and the later policies', then to each
-/// policy's fallback in policy order; an entity nothing covers is left visible.
+/// remaining rules, this policy's and the later policies', then to the
+/// [`Fallback`] of the first policy scoping the entity's label, which names an
+/// operator for every modality.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(
-    description = "One operator per modality, as a rule's `action` or a policy's \
-    `fallback` carries them. At apply time the operator matching the entity's modality \
-    runs. A modality a rule leaves out falls to the remaining rules, this policy's and the \
-    later policies', then to each policy's fallback in policy order; an entity nothing \
-    covers is left visible."
+    description = "One operator per modality, or none, as a rule's `action` carries them. \
+    At apply time the operator matching the entity's modality runs. A modality a rule leaves \
+    out falls to the remaining rules, this policy's and the later policies', then to the \
+    fallback of the first policy scoping the entity's label, which names an operator for \
+    every modality."
 )]
 pub struct ModalityRedactions {
     /// Operator for text-modality entities.
@@ -94,45 +96,22 @@ impl ModalityRedactions {
     ///
     /// Tabular cells count because elide backs them with text. The shape a
     /// records-oriented policy wants. A rule built with [`text`] alone matches
-    /// a tabular entity and attaches nothing, so the cell passes through
-    /// unredacted with no error — this closes that gap for the operators
-    /// tabular shares.
+    /// a tabular entity and attaches nothing, so the cell falls to the policy's
+    /// fallback rather than this operator — this closes that gap for the
+    /// operators tabular shares.
     ///
     /// Image and audio are deliberately absent: their vocabularies are regions
     /// and spans, so a `GeneralizeDate` or a `Clamp` has no counterpart there.
-    /// A policy covering those media names their operators explicitly, or
-    /// takes [`remove`], which does.
+    /// An entity in those media falls to the policy's [`Fallback`], which names
+    /// an operator for every modality.
     ///
     /// [`text`]: Self::text
-    /// [`remove`]: Self::remove
     #[must_use]
     pub fn text_and_cells(spec: TextRedaction) -> Self {
         Self {
             text: Some(spec.clone()),
             tabular: Some(TabularRedaction::Cell { spec }),
             ..Self::default()
-        }
-    }
-
-    /// An action that leaves nothing of an entity in any modality: text and
-    /// cells removed, an image region covered in black, an audio interval
-    /// silenced.
-    ///
-    /// An image cannot lose its pixels, so covering is how a region goes;
-    /// blurring and pixelating can be partly reversed. Audio is silenced in
-    /// place rather than cut out, so the clip keeps its length and every later
-    /// interval its timing.
-    #[must_use]
-    pub fn remove() -> Self {
-        Self {
-            text: Some(TextRedaction::Remove),
-            tabular: Some(TabularRedaction::Cell {
-                spec: TextRedaction::Remove,
-            }),
-            image: Some(ImageRedaction::Cover {
-                color: Color::BLACK,
-            }),
-            audio: Some(AudioRedaction::Cover),
         }
     }
 
@@ -193,8 +172,8 @@ mod tests {
     #[test]
     fn text_and_cells_reaches_cells_as_well_as_text() {
         // A rule built with `text` alone matches a tabular entity
-        // and attaches nothing, so the cell survives unredacted
-        // with no error. `text_and_cells` is what closes that.
+        // and attaches nothing, so the cell falls to the fallback
+        // instead. `text_and_cells` is what closes that.
         let action = ModalityRedactions::text_and_cells(TextRedaction::Remove);
 
         assert_eq!(action.text, Some(TextRedaction::Remove));
@@ -210,10 +189,10 @@ mod tests {
     #[test]
     fn text_and_cells_leaves_image_and_audio_alone() {
         // Deliberate: their vocabularies are regions and spans, so
-        // an operator like `GeneralizeDate` has no counterpart. A
-        // policy covering those media names their operators itself
-        // rather than inheriting a substitute that would change
-        // what the policy promises.
+        // an operator like `GeneralizeDate` has no counterpart. An
+        // entity in those media falls to the policy's fallback
+        // rather than a substitute that would change what the rule
+        // promises.
         let action = ModalityRedactions::text_and_cells(TextRedaction::Pseudonymize);
 
         assert!(action.image.is_none());

@@ -28,8 +28,9 @@
 //!
 //! Policies attach in the order given, each policy's rules in the order
 //! declared, and the first rule matching an entity wins. Every policy's
-//! `fallback` with an arm for the modality attaches after every policy's rules,
-//! so one policy's catch-all never shadows another's specific rule. Each rule
+//! `fallback`, which names an operator for every modality, attaches after every
+//! policy's rules, so one policy's catch-all never shadows another's specific
+//! rule, and an entity some policy scopes is always decided. Each rule
 //! carries the attribution of the policy and rule it came from, which elide
 //! stamps onto the trail when it fires.
 //!

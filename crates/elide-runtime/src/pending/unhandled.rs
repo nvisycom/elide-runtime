@@ -22,9 +22,10 @@ impl PendingReport {
     ///
     /// An entity here was detected, was not suppressed, and had no operator
     /// picked for it, so it would pass into the output with nothing recording
-    /// why. The usual cause is a rule naming an operator for one modality and
-    /// not the entity's. Keyed on the missing pick rather than a missing
-    /// redaction, so a value an operator chose to keep is not a gap.
+    /// why. Every policy's fallback covers every modality, so the cause is a
+    /// label the request introduced that no policy scopes. Keyed on the missing
+    /// pick rather than a missing redaction, so a value an operator chose to
+    /// keep is not a gap.
     ///
     /// Analyze picks for every detection a policy covers; an entity a reviewer
     /// adds is picked only at anonymize, so it reads here until then. After
@@ -34,8 +35,8 @@ impl PendingReport {
     /// [certificate]: crate::certificate::Certificate
     #[must_use]
     pub fn unhandled(&self) -> Vec<Unhandled> {
-        // Every part, nested ones too: a DOCX's embedded image is
-        // where a text-only policy leaves something behind.
+        // Every part, nested ones too: an unscoped label can turn up
+        // in a DOCX's embedded image as well as in its body.
         self.report
             .parts()
             .entities()

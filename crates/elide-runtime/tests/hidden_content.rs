@@ -263,12 +263,15 @@ async fn contradictory_or_misdirected_decisions_are_rejected() {
 
 #[tokio::test]
 async fn a_removed_item_goes_whole_whatever_the_policy_does_to_its_finding() {
-    use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+    use elide_runtime_governance::redaction::{Fallback, TextRedaction};
 
     let policy = Policy {
-        fallback: Some(ModalityRedactions::text(TextRedaction::Replace {
-            template: "[EMAIL]".into(),
-        })),
+        fallback: Fallback {
+            text: TextRedaction::Replace {
+                template: "[EMAIL]".into(),
+            },
+            ..Fallback::default()
+        },
         ..catalog(&["email_address"])
     };
     let html = page_after(&policy, |_, _| {}).await;

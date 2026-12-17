@@ -8,6 +8,7 @@
 use elide::ErrorKind;
 use elide::entity::LabelRef;
 use elide_runtime_governance::policy::{LabelScope, Policy};
+use elide_runtime_governance::redaction::Fallback;
 use elide_runtime_provider::deployment::Deployment;
 use elide_runtime_provider::deployment::component::{
     Availability, Component, ComponentKeys, ComponentSelection, Enrichers, OcrBackend, Recognizers,
@@ -37,7 +38,7 @@ fn a_request_leaving_two_enrichers_is_refused_at_compile() {
 
     // A policy naming something to find: the empty-catalog guard
     // refuses first otherwise, and would mask this.
-    let policy = Policy::new(uuid::Uuid::now_v7(), "detect")
+    let policy = Policy::new(uuid::Uuid::now_v7(), "detect", Fallback::default())
         .with_scopes([LabelScope::new("contact", [LabelRef::new("email_address")])]);
     let selection = ComponentSelection::new().with_only(ComponentKeys::one("accurate"));
     let err = elide_runtime_core::expect_err!(

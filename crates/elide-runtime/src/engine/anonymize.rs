@@ -6,7 +6,10 @@
 //! can fail to describe the document in hand, and each would otherwise return
 //! the wrong bytes with a clean `Ok`.
 
+use std::collections::HashSet;
+
 use bytes::Bytes;
+use elide::audit::AuditKindTag;
 use elide::codec::Document as CodecDocument;
 use elide::report::{AppliedReport, Report};
 use elide::{Error, ErrorKind, Result};
@@ -142,8 +145,9 @@ impl Engine {
     ///
     /// Returns [`Configuration`] for a request naming no one in [`by`], a
     /// policy that cannot compile or names a keyed operator with no [`key`], a
-    /// pending report that was never analyzed, or a document that is not the
-    /// one analyzed (other bytes, or the same read as another format);
+    /// pending report that was never analyzed, a reviewer's addition under a
+    /// label no policy scopes, or a document that is not the one analyzed
+    /// (other bytes, or the same read as another format);
     /// [`MalformedInput`] for a document the codec cannot decode; and
     /// [`Redaction`] when the redacted document cannot be encoded.
     ///
@@ -198,6 +202,7 @@ impl Engine {
             &pending.replay.recognition,
             document.correlation_id,
         )?;
+        refuse_unscoped_additions(&pending.report, request.policies)?;
         // The review decides which flagged hidden content goes; the
         // provider redacts by that decision.
         let removed = removals(&pending.report, pass.catalog());
@@ -230,6 +235,39 @@ impl Engine {
             certificate,
         })
     }
+}
+
+/// Refuse a reviewer's addition in `report` under a label none of `policies`
+/// scopes.
+///
+/// A policy acts only on the labels it scopes, so such an addition would reach
+/// no rule or fallback and ship unredacted, though a reviewer marked it to go.
+/// One the reviewer has since suppressed is left alone either way.
+fn refuse_unscoped_additions(report: &Report, policies: &[Policy]) -> Result<()> {
+    let scoped: HashSet<_> = policies.iter().flat_map(Policy::label_scope).collect();
+    let unscoped = report
+        .parts()
+        .entities()
+        .map(|found| found.entity())
+        .find(|entity| {
+            !entity.is_suppressed()
+                && !scoped.contains(entity.label())
+                && entity
+                    .detections()
+                    .any(|event| event.tag() == AuditKindTag::Included)
+        });
+    let Some(entity) = unscoped else {
+        return Ok(());
+    };
+    Err(Error::new(
+        ErrorKind::Configuration,
+        format!(
+            "anonymize: a reviewer added entity `{}` as `{}`, a label no policy scopes, \
+             so nothing can redact it: scope the label in a policy, or retag the addition",
+            entity.id(),
+            entity.label(),
+        ),
+    ))
 }
 
 /// Refuse a `document` other than the one `source` names.

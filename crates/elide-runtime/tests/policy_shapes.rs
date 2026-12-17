@@ -22,7 +22,7 @@ use elide_runtime_governance::policy::{
     LabelEntry, LabelScope, Policy, PolicyRule, Predicate, RuleDispatch,
 };
 use elide_runtime_governance::recognition::{CustomMatcher, MatchOn};
-use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::{Fallback, ModalityRedactions, TextRedaction};
 use support::{
     REDACTOR, RootPart, SAMPLE_NAME, analyze_with, anonymize, assert_err, body, doc, engine,
     expect_err, redact, remove, removing, round_trip, rule, sample, scoped,
@@ -319,7 +319,7 @@ async fn cross_policy_group_reference_fails_the_request() {
 #[tokio::test]
 async fn duplicate_scope_names_fail_the_request() {
     let engine = engine();
-    let policy = Policy::new(Uuid::now_v7(), "ambiguous")
+    let policy = Policy::new(Uuid::now_v7(), "ambiguous", Fallback::default())
         .with_scopes(vec![
             LabelScope::new("contact", vec![LabelRef::new("email_address")]),
             LabelScope::new("contact", vec![LabelRef::new("phone_number")]),
@@ -361,12 +361,11 @@ async fn fallback_carries_the_scope_attribution() {
         Attribution::cited("CCPA", "Cal. Civ. Code §1798.140(v)(1)")
             .with_rationale("personal information"),
     );
-    let policy = removing(
-        Policy::new(Uuid::now_v7(), "sweep-everything").with_scopes(vec![
+    let policy =
+        Policy::new(Uuid::now_v7(), "sweep-everything", Fallback::default()).with_scopes(vec![
             LabelScope::new("pi", vec![LabelRef::new("email_address")])
                 .with_attribution(cited.clone()),
-        ]),
-    );
+        ]);
 
     let anonymized = redact(&engine, sample(), std::slice::from_ref(&policy), REDACTOR).await;
 
@@ -384,17 +383,17 @@ async fn fallback_carries_the_scope_attribution() {
 #[tokio::test]
 async fn mixed_scope_attribution_does_not_borrow_a_citation() {
     let engine = engine();
-    let policy = removing(Policy::new(Uuid::now_v7(), "half-cited").with_scopes(vec![
-            LabelScope::new("cited", vec![LabelRef::new("email_address")]).with_attribution(
-                Attribution::from(
-                    Attribution::cited("CCPA", "Cal. Civ. Code §1798.140(v)(1)")
-                        .with_rationale("personal information"),
-                ),
+    let policy = Policy::new(Uuid::now_v7(), "half-cited", Fallback::default()).with_scopes(vec![
+        LabelScope::new("cited", vec![LabelRef::new("email_address")]).with_attribution(
+            Attribution::from(
+                Attribution::cited("CCPA", "Cal. Civ. Code §1798.140(v)(1)")
+                    .with_rationale("personal information"),
             ),
-            // No attribution: `phone_number` answers to nothing the
-            // policy declared.
-            LabelScope::new("uncited", vec![LabelRef::new("phone_number")]),
-        ]));
+        ),
+        // No attribution: `phone_number` answers to nothing the
+        // policy declared.
+        LabelScope::new("uncited", vec![LabelRef::new("phone_number")]),
+    ]);
 
     let anonymized = redact(&engine, sample(), std::slice::from_ref(&policy), REDACTOR).await;
 
@@ -406,74 +405,48 @@ async fn mixed_scope_attribution_does_not_borrow_a_citation() {
     );
 }
 
-/// A scope with no labels contributes nothing to detection, and a rule matches
-/// an entity only when the scope contains its label, so the policy's operators
-/// match nothing — while another policy's labels still reach it as entities it
-/// cannot act on. The request used to succeed, handing back a document that
-/// looked processed.
+/// A policy acts only on the labels it scopes, so one scoping none, whether its
+/// scopes are empty or absent, detects and redacts nothing. The request used to
+/// succeed, handing back a document that looked processed.
 ///
-/// The empty-scoped policy rides alongside one that names a label, so the
-/// request-level "no labels at all" check cannot be what rejects it.
+/// Each rides alongside a policy that names a label, so the request-level "no
+/// policies" check cannot be what rejects it.
 #[tokio::test]
 async fn a_policy_scoping_no_labels_is_rejected() {
     let engine = engine();
     let detects = scoped("detects", "contact", &["email_address"]);
-    let policy = removing(scoped("empty-scope", "everything", &[]));
-    let empty_scope_id = policy.id;
+    let empty_scope = scoped("empty-scope", "everything", &[]);
+    let no_scopes = Policy::new(Uuid::now_v7(), "no-scopes", Fallback::default());
 
-    // The error names the offending policy, not the request.
-    assert_err!(
-        engine
-            .analyze(sample(), &[detects, policy], &RequestContext::new())
-            .await,
-        ErrorKind::Configuration,
-        &empty_scope_id.to_string(),
-        "a policy that can redact nothing it detects must be rejected"
-    );
+    for policy in [empty_scope, no_scopes] {
+        // The error names the offending policy, not the request.
+        assert_err!(
+            engine
+                .analyze(
+                    sample(),
+                    &[detects.clone(), policy.clone()],
+                    &RequestContext::new()
+                )
+                .await,
+            ErrorKind::Configuration,
+            &policy.id.to_string(),
+            "a policy that scopes no labels must be rejected"
+        );
+    }
 }
 
-/// The counterpart: a policy with no scopes *at all* says nothing about
-/// coverage and stays legal, as does one that redacts nothing. Only "declares
-/// scopes, names no labels, and carries an operator" is incoherent.
-///
-/// Each shape rides alongside a policy that does name a label: a request naming
-/// no labels at all is rejected separately, and pairing them keeps that from
-/// masking the shape under test.
-#[tokio::test]
-async fn a_policy_with_no_scopes_or_no_operators_is_fine() {
-    let engine = engine();
-    let detects = scoped("detects", "contact", &["email_address"]);
-
-    let no_scopes = removing(Policy::new(Uuid::now_v7(), "no-scopes"));
-    engine
-        .analyze(
-            sample(),
-            &[detects.clone(), no_scopes],
-            &RequestContext::new(),
-        )
-        .await
-        .expect("absent scopes say nothing about coverage");
-
-    let no_operators = scoped("no-operators", "everything", &[]);
-    engine
-        .analyze(sample(), &[detects, no_operators], &RequestContext::new())
-        .await
-        .expect("a policy that redacts nothing is a legitimate no-op");
-}
-
-/// A request that names no labels anywhere can only ever return an empty
-/// report, since elide reads an empty catalog as a request for no entity types.
-/// It is refused rather than answered with a clean empty result a caller cannot
+/// A request with no policies can only ever return an empty report. It is
+/// refused rather than answered with a clean empty result a caller cannot
 /// distinguish from a clean document.
 #[tokio::test]
-async fn a_request_naming_no_labels_is_rejected() {
+async fn a_request_with_no_policies_is_rejected() {
     let engine = engine();
 
     // The error says what is missing.
     assert_err!(
         engine.analyze(sample(), &[], &RequestContext::new()).await,
         ErrorKind::Configuration,
-        "no labels to detect",
+        "no policies",
         "a request that can detect nothing must be rejected"
     );
 }

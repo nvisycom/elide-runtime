@@ -11,19 +11,21 @@ mod support;
 
 use elide::ErrorKind;
 use elide::audit::{Actor, AuditKind};
-use elide::entity::{Entity, LabelRef};
+use elide::entity::{Entity, Label, LabelRef};
 use elide::modality::image::{Image, ImageLocation};
 use elide::modality::text::{Text, TextLocation};
-use elide::primitive::{BoundingBox, Point};
+use elide::primitive::{BoundingBox, Confidence, Point};
 use elide::redaction::Attribution;
 use elide_runtime::certificate::{Disclosure, Finding};
 use elide_runtime::file::Document;
+use elide_runtime::provider::RequestContext;
 use elide_runtime::review::{Add, Edit, EditError, EditSet, Retag, Suppress};
 use elide_runtime::{AnonymizeRequest, AnonymizedDocument, PendingReport, Replay, Source};
 use elide_runtime_governance::policy::Policy;
+use elide_runtime_governance::recognition::{CustomMatcher, MatchOn, Recognition};
 use support::{
-    REVIEWER, RootPart, SAMPLE_NAME, analyze, anonymize, assert_err, body, engine, removing,
-    round_trip, scoped, suppress,
+    REVIEWER, RootPart, SAMPLE_NAME, analyze, analyze_with, anonymize, assert_err, body, engine,
+    removing, round_trip, scoped, suppress,
 };
 use uuid::Uuid;
 
@@ -192,6 +194,39 @@ async fn include_redacts_what_recognition_missed() {
     assert!(
         !out.contains("SECRET-9"),
         "an included entity is redacted like a detected one: {out}"
+    );
+}
+
+#[tokio::test]
+async fn an_add_under_a_label_no_policy_scopes_is_refused() {
+    // A policy acts only on the labels it scopes, so nothing could redact
+    // this addition: it would ship though the reviewer marked it to go.
+    // Anonymize refuses it rather than guess an operator.
+    let engine = engine();
+    let policies = [policy()];
+    let mut pending = analyze(&engine, doc(), &policies).await;
+    let mut edits = EditSet::default();
+    edits.edit(Edit::Add(Add::<Text> {
+        label: LabelRef::new("unresolved"),
+        location: span_of(b"SECRET-9"),
+        part: Vec::new(),
+        reason: None,
+    }));
+    edits
+        .apply(&mut pending.report, REVIEWER)
+        .expect("the add applies");
+
+    assert_err!(
+        engine
+            .anonymize(
+                doc(),
+                round_trip(&pending),
+                &AnonymizeRequest::new(&policies, REVIEWER)
+            )
+            .await,
+        ErrorKind::Configuration,
+        "`unresolved`, a label no policy scopes",
+        "an addition nothing can redact must be refused"
     );
 }
 
@@ -484,17 +519,21 @@ async fn unhandled_is_empty_when_the_policy_covered_everything() {
 
 #[tokio::test]
 async fn unhandled_names_a_detection_no_policy_acted_on() {
-    // A policy that scopes a label but carries no operator: the
-    // recognizers find the entity, and nothing picks an operator
-    // for it. That is the shape of a policy set that misses a
-    // modality — the detection survives into the output with no
-    // record of why.
-    let detect_only = Policy {
-        // No operator: the label is scoped and nothing acts on it.
-        fallback: None,
-        ..policy()
-    };
-    let pending = analyze(&engine(), doc(), &[detect_only]).await;
+    // The request introduces a label and a matcher for it, and no policy
+    // scopes it: the matcher finds the entity, and no policy can pick an
+    // operator for it, so it would survive into the output.
+    let request = RequestContext::new().with_recognition([Recognition {
+        custom: vec![Label::new("case_reference", "Case reference")],
+        matchers: vec![CustomMatcher {
+            label: LabelRef::new("case_reference"),
+            name: "case-reference".into(),
+            confidence: Confidence::clamped(0.9),
+            match_on: MatchOn::Pattern {
+                pattern: r"SECRET-\d".to_owned(),
+            },
+        }],
+    }]);
+    let pending = analyze_with(&engine(), doc(), &[policy()], &request).await;
 
     let unhandled = pending.unhandled();
     assert!(
@@ -516,16 +555,16 @@ async fn unhandled_names_a_detection_no_policy_acted_on() {
         "named by modality: {unhandled:?}",
     );
     assert!(
-        unhandled.iter().any(|u| u.label == "email_address"),
-        "and by label: {unhandled:?}",
+        unhandled.iter().all(|u| u.label == "case_reference"),
+        "and by label, the scoped addresses being handled: {unhandled:?}",
     );
 }
 
 #[tokio::test]
 async fn unhandled_reaches_into_container_parts() {
-    // A DOCX's embedded image is exactly where a text-only policy
-    // leaves something behind, so reading the body alone would miss
-    // the case this method exists for.
+    // An entity no policy acted on can sit in a DOCX's embedded
+    // image as well as its body, so reading the body alone would
+    // miss it.
     use elide::PartId;
     use elide::audit::AuditHash;
     use elide::audit::recognition::{Pattern, PatternRule};

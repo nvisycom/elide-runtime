@@ -1,7 +1,9 @@
 use elide::entity::LabelRef;
 use elide::redaction::operators::{DateGranularity, DateStyle};
 use elide_runtime_governance::policy::{LabelEntry, LabelScope, Policy, PolicyRule, RuleDispatch};
-use elide_runtime_governance::redaction::{ClampBucket, ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::{
+    ClampBucket, Fallback, ModalityRedactions, TextRedaction,
+};
 use semver::Version;
 
 use super::super::{cited, derived_id, policy_id};
@@ -110,6 +112,7 @@ fn safe_harbor_policy(accounts: HipaaAccountNumbers) -> Policy {
     Policy::new(
         policy_id(&template_id(SAFE_HARBOR_ID, accounts)),
         "hipaa-safe-harbor",
+        Fallback::default(),
     )
     .with_description(
         "HIPAA Safe Harbor de-identification. Ages ≥ 90 collapse to a bucket, \
@@ -122,7 +125,6 @@ fn safe_harbor_policy(accounts: HipaaAccountNumbers) -> Policy {
     // only ever sees labels the table did not take, so no rule
     // ordering can turn a Clamp into a Remove.
     .with_rules(vec![safe_harbor_table_rule(accounts)])
-    .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove))
 }
 
 fn safe_harbor_scope(accounts: HipaaAccountNumbers) -> LabelScope {

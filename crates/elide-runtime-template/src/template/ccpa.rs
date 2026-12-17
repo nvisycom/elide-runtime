@@ -23,7 +23,7 @@
 
 use elide::entity::LabelRef;
 use elide_runtime_governance::policy::{LabelScope, Policy};
-use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::Fallback;
 use jiff::civil::Date;
 use semver::Version;
 
@@ -163,16 +163,19 @@ fn scope() -> LabelScope {
 }
 
 fn policy() -> Policy {
-    Policy::new(policy_id(ID), "ccpa-personal-information")
-        .with_description(
-            "Erase every §1798.140(v)(1) personal-information entity by default. \
+    // No rules: every label in scope gets the same treatment,
+    // which is exactly what the fallback expresses.
+    Policy::new(
+        policy_id(ID),
+        "ccpa-personal-information",
+        Fallback::default(),
+    )
+    .with_description(
+        "Erase every §1798.140(v)(1) personal-information entity by default. \
              Callers under a §1798.145 retention exception override the operator \
              to Pseudonymize on the returned rule.",
-        )
-        .with_scopes(vec![scope()])
-        // No rules: every label in scope gets the same treatment,
-        // which is exactly what the fallback expresses.
-        .with_fallback(ModalityRedactions::text_and_cells(TextRedaction::Remove))
+    )
+    .with_scopes(vec![scope()])
 }
 
 #[cfg(test)]

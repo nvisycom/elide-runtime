@@ -8,6 +8,7 @@ use elide::ErrorKind;
 use elide::entity::LabelRef;
 use elide::primitive::LanguageTag;
 use elide_runtime_governance::policy::{LabelScope, Policy};
+use elide_runtime_governance::redaction::Fallback;
 use elide_runtime_provider::deployment::component::{Availability, Enrichers, Recognizers};
 use elide_runtime_provider::deployment::{Deployment, Lingua};
 use elide_runtime_provider::{DocumentContext, Pass, Provider};
@@ -15,10 +16,9 @@ use elide_runtime_provider::{DocumentContext, Pass, Provider};
 /// A policy naming one label, so compilation gets past the "nothing to detect"
 /// check and reaches the enricher wiring.
 fn a_policy() -> Policy {
-    Policy::new(uuid::Uuid::now_v7(), "detect-email").with_scopes(vec![LabelScope::new(
-        "contact",
-        vec![LabelRef::new("email_address")],
-    )])
+    Policy::new(uuid::Uuid::now_v7(), "detect-email", Fallback::default()).with_scopes(vec![
+        LabelScope::new("contact", vec![LabelRef::new("email_address")]),
+    ])
 }
 
 /// Compiling an analyzer is what consults the lingua config, so these resolve a

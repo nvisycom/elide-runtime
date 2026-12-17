@@ -1,5 +1,5 @@
 use elide_runtime_governance::policy::{LabelScope, Policy};
-use elide_runtime_governance::redaction::{ModalityRedactions, TextRedaction};
+use elide_runtime_governance::redaction::{Fallback, TextRedaction};
 use semver::Version;
 
 use super::super::policy_id;
@@ -32,9 +32,11 @@ pub(super) fn template(scope: GdprSensitiveScope) -> Template {
 }
 
 fn policy(scope: GdprSensitiveScope) -> Policy {
+    // No rules: the whole scope gets one treatment.
     Policy::new(
         policy_id(&template_id(PSEUDONYMIZE_ID, scope)),
         "gdpr-article-9-pseudonymize",
+        Fallback::default().with_text_and_cells(TextRedaction::Pseudonymize),
     )
     .with_description(
         "Pseudonymize every Article 9(1) special-category entity (identity-preserving \
@@ -42,10 +44,6 @@ fn policy(scope: GdprSensitiveScope) -> Policy {
              out-of-band; the template does not verify or record the basis.",
     )
     .with_scopes(vec![label_scope(scope)])
-    // No rules: the whole scope gets one treatment.
-    .with_fallback(ModalityRedactions::text_and_cells(
-        TextRedaction::Pseudonymize,
-    ))
 }
 
 fn label_scope(scope: GdprSensitiveScope) -> LabelScope {

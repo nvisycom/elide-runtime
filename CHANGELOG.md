@@ -113,8 +113,9 @@ does today rather than how it got here.
   fallback for what no rule claimed, naming an operator for every
   modality, so nothing a policy scopes passes unredacted unless a rule
   keeps it. A request carries at least one policy. A reviewer's
-  addition is redacted like a detection, and anonymize refuses one
-  under a label no policy scopes, which nothing could redact.
+  addition or relabel is redacted like a detection, and anonymize
+  refuses one under a label no policy scopes, which nothing could
+  redact: keeping an entity is what a suppression says.
 - **`RequestContext`** says what the caller asserts about this
   document and this run at analyze — languages and jurisdictions, how
   the bytes decode, what becomes of its hidden content, which

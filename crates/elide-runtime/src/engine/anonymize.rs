@@ -10,6 +10,7 @@ use std::collections::HashSet;
 
 use bytes::Bytes;
 use elide::audit::AuditKindTag;
+use elide::audit::review::ManualIntent;
 use elide::codec::Document as CodecDocument;
 use elide::report::{AppliedReport, Report};
 use elide::{Error, ErrorKind, Result};
@@ -145,9 +146,9 @@ impl Engine {
     ///
     /// Returns [`Configuration`] for a request naming no one in [`by`], a
     /// policy that cannot compile or names a keyed operator with no [`key`], a
-    /// pending report that was never analyzed, a reviewer's addition under a
-    /// label no policy scopes, or a document that is not the one analyzed
-    /// (other bytes, or the same read as another format);
+    /// pending report that was never analyzed, an entity a reviewer added or
+    /// relabelled under a label no policy scopes, or a document that is not
+    /// the one analyzed (other bytes, or the same read as another format);
     /// [`MalformedInput`] for a document the codec cannot decode; and
     /// [`Redaction`] when the redacted document cannot be encoded.
     ///
@@ -202,7 +203,7 @@ impl Engine {
             &pending.replay.recognition,
             document.correlation_id,
         )?;
-        refuse_unscoped_additions(&pending.report, request.policies)?;
+        refuse_unscoped_reviewer_labels(&pending.report, request.policies)?;
         // The review decides which flagged hidden content goes; the
         // provider redacts by that decision.
         let removed = removals(&pending.report, pass.catalog());
@@ -237,13 +238,18 @@ impl Engine {
     }
 }
 
-/// Refuse a reviewer's addition in `report` under a label none of `policies`
-/// scopes.
+/// Refuse an entity in `report` a reviewer added or relabelled under a label
+/// none of `policies` scopes.
 ///
-/// A policy acts only on the labels it scopes, so such an addition would reach
-/// no rule or fallback and ship unredacted, though a reviewer marked it to go.
-/// One the reviewer has since suppressed is left alone either way.
-fn refuse_unscoped_additions(report: &Report, policies: &[Policy]) -> Result<()> {
+/// A policy acts only on the labels it scopes, so such an entity would reach no
+/// rule or fallback and ship unredacted: an addition a reviewer marked to go,
+/// or a detection a relabel would quietly un-redact. Keeping an entity is what
+/// a suppression says, so one the reviewer suppressed is left alone. A
+/// detection under a label the request introduced but no policy scopes is not
+/// a reviewer's choice; [`PendingReport::unhandled`] lists it.
+///
+/// [`PendingReport::unhandled`]: crate::PendingReport::unhandled
+fn refuse_unscoped_reviewer_labels(report: &Report, policies: &[Policy]) -> Result<()> {
     let scoped: HashSet<_> = policies.iter().flat_map(Policy::label_scope).collect();
     let unscoped = report
         .parts()
@@ -252,9 +258,10 @@ fn refuse_unscoped_additions(report: &Report, policies: &[Policy]) -> Result<()>
         .find(|entity| {
             !entity.is_suppressed()
                 && !scoped.contains(entity.label())
-                && entity
-                    .detections()
-                    .any(|event| event.tag() == AuditKindTag::Included)
+                && entity.line().any(|event| {
+                    event.tag() == AuditKindTag::Included
+                        || matches!(event.intent(), Some(ManualIntent::Relabel { .. }))
+                })
         });
     let Some(entity) = unscoped else {
         return Ok(());
@@ -262,8 +269,9 @@ fn refuse_unscoped_additions(report: &Report, policies: &[Policy]) -> Result<()>
     Err(Error::new(
         ErrorKind::Configuration,
         format!(
-            "anonymize: a reviewer added entity `{}` as `{}`, a label no policy scopes, \
-             so nothing can redact it: scope the label in a policy, or retag the addition",
+            "anonymize: a reviewer labelled entity `{}` as `{}`, a label no policy scopes, \
+             so nothing can redact it: scope the label in a policy, relabel it, or \
+             suppress it to keep it",
             entity.id(),
             entity.label(),
         ),

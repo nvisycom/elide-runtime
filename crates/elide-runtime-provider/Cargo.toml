@@ -49,19 +49,10 @@ google-document-ai = [
     "dep:elide-google-document-ai",
 ]
 
-[package.metadata.cargo-machete]
-# Depended on for its features, not its API: enabling
-# `openai-gpt`/`anthropic-claude`/`google-gemini` is what makes the
-# matching `Provider` variants exist, and this crate names those
-# through the `elide` facade. Dropping the dependency removes the
-# variants and fails to compile, so it is used — just not imported.
-ignored = ["elide-llm"]
-
 [dependencies]
 # Elide
 elide = { workspace = true, features = ["tabular", "image", "audio", "pattern", "ner", "ocr", "stt", "llm", "llm-rig", "lingua", "operator-fake", "schema", "operator-sha2", "operator-hmac", "operator-aes", "operator-datetime", "ratelimit"] }
 
-elide-llm = { workspace = true, features = ["rig", "openai-gpt", "anthropic-claude", "google-gemini"] }
 elide-pdf = { workspace = true, features = ["schema"] }
 
 # Elide Runtime

@@ -63,6 +63,16 @@ fn doc() -> Document {
 async fn review_and_apply(
     review: impl FnOnce(&PendingReport, &mut EditSet),
 ) -> (String, AnonymizedDocument) {
+    let out = anonymize_reviewed(review)
+        .await
+        .expect("anonymize succeeds");
+    (body(&out), out)
+}
+
+/// [`review_and_apply`], returning what anonymize answers, refusal included.
+async fn anonymize_reviewed(
+    review: impl FnOnce(&PendingReport, &mut EditSet),
+) -> elide::Result<AnonymizedDocument> {
     let engine = engine();
     let policies = [policy()];
     let mut pending = analyze(&engine, doc(), &policies).await;
@@ -77,8 +87,13 @@ async fn review_and_apply(
         .expect("edits apply to this report");
 
     let posted_back = round_trip(&pending);
-    let out = anonymize(&engine, doc(), posted_back, &policies, REVIEWER).await;
-    (body(&out), out)
+    engine
+        .anonymize(
+            doc(),
+            posted_back,
+            &AnonymizeRequest::new(&policies, REVIEWER),
+        )
+        .await
 }
 
 /// Every finding `anonymized`'s certificate discloses because no rule of the
@@ -202,28 +217,16 @@ async fn an_add_under_a_label_no_policy_scopes_is_refused() {
     // A policy acts only on the labels it scopes, so nothing could redact
     // this addition: it would ship though the reviewer marked it to go.
     // Anonymize refuses it rather than guess an operator.
-    let engine = engine();
-    let policies = [policy()];
-    let mut pending = analyze(&engine, doc(), &policies).await;
-    let mut edits = EditSet::default();
-    edits.edit(Edit::Add(Add::<Text> {
-        label: LabelRef::new("unresolved"),
-        location: span_of(b"SECRET-9"),
-        part: Vec::new(),
-        reason: None,
-    }));
-    edits
-        .apply(&mut pending.report, REVIEWER)
-        .expect("the add applies");
-
     assert_err!(
-        engine
-            .anonymize(
-                doc(),
-                round_trip(&pending),
-                &AnonymizeRequest::new(&policies, REVIEWER)
-            )
-            .await,
+        anonymize_reviewed(|_, edits| {
+            edits.edit(Edit::Add(Add::<Text> {
+                label: LabelRef::new("unresolved"),
+                location: span_of(b"SECRET-9"),
+                part: Vec::new(),
+                reason: None,
+            }));
+        })
+        .await,
         ErrorKind::Configuration,
         "`unresolved`, a label no policy scopes",
         "an addition nothing can redact must be refused"
@@ -297,8 +300,8 @@ async fn several_edits_compose_in_one_pass() {
         }));
         edits.edit(Edit::Retag(Retag::<Text> {
             id: ids[1],
-            label: Some(LabelRef::new("not_covered_by_policy")),
-            location: None,
+            label: None,
+            location: Some(span_of(b"bob")),
             reason: None,
         }));
         edits.edit(Edit::Add(Add::<Text> {
@@ -312,8 +315,8 @@ async fn several_edits_compose_in_one_pass() {
 
     assert!(out.contains("alice@example.com"), "suppressed: {out}");
     assert!(
-        out.contains("bob@example.com"),
-        "retagged out of the policy's scope, so left alone: {out}",
+        out.contains(" or @example.com."),
+        "relocated to the name alone, so only it goes: {out}",
     );
     assert!(!out.contains("SECRET-9"), "included and redacted: {out}");
 }
@@ -482,26 +485,48 @@ async fn an_add_edit_redacts_what_recognition_missed() {
 }
 
 #[tokio::test]
-async fn a_retag_edit_moves_the_entity_out_of_policy_scope() {
-    // Retagging into a label the policy does not cover leaves the
-    // entity alone — exactly as if it had been detected that way.
-    // Proves the retag actually reaches the report rather than
-    // being carried and ignored.
+async fn a_retag_out_of_every_scope_is_refused() {
+    // Retagged into a label no policy scopes, a detection would reach no
+    // rule or fallback and ship unredacted: a relabel would quietly do
+    // what only a suppression should. Anonymize refuses it, which also
+    // proves the retag reaches the report rather than being carried and
+    // ignored.
+    assert_err!(
+        anonymize_reviewed(|pending, edits| {
+            edits.edit(Edit::Retag(Retag::<Text> {
+                id: ordered(pending)[0],
+                label: Some(LabelRef::new("not_covered_by_policy")),
+                location: None,
+                reason: Some("wrong label".to_owned()),
+            }));
+        })
+        .await,
+        ErrorKind::Configuration,
+        "`not_covered_by_policy`, a label no policy scopes",
+        "a relabel nothing can redact must be refused"
+    );
+}
+
+#[tokio::test]
+async fn a_retag_out_of_every_scope_is_kept_once_suppressed() {
+    // Keeping an entity is what a suppression says, so the relabel no
+    // longer matters and the entity is left alone.
     let (out, _) = review_and_apply(|pending, edits| {
         let id = ordered(pending)[0];
         edits.edit(Edit::Retag(Retag::<Text> {
             id,
             label: Some(LabelRef::new("not_covered_by_policy")),
             location: None,
-            reason: Some("wrong label".to_owned()),
+            reason: None,
+        }));
+        edits.edit(Edit::<Text>::Suppress(Suppress {
+            id,
+            reason: Some("not personal data".to_owned()),
         }));
     })
     .await;
 
-    assert!(
-        out.contains("alice@example.com"),
-        "retagged out of the policy's scope, so nothing redacts it: {out}",
-    );
+    assert!(out.contains("alice@example.com"), "kept: {out}");
 }
 
 #[tokio::test]

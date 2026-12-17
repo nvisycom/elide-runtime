@@ -43,7 +43,6 @@ elide = { git = "https://github.com/nvisycom/elide", branch = "main", default-fe
 elide-audio = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
 elide-core = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
 elide-image = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
-elide-llm = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
 elide-ner = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
 elide-pdf = { git = "https://github.com/nvisycom/elide", branch = "main", default-features = false }
 

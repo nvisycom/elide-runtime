@@ -50,7 +50,7 @@ constraint-dependencies = [
 elide-core = { path = "../elide-core", editable = true }
 
 [build-system]
-requires = ["uv_build>=0.12.4,<0.14"]
+requires = ["uv_build>=0.12.4,<0.15"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]

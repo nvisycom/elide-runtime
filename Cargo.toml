@@ -101,7 +101,7 @@ jiff = { version = "1.0", features = ["serde"] }
 semver = { version = "1.0", features = ["serde"] }
 
 # Test utilities
-testcontainers = { version = "0.28", default-features = false, features = [] }
+testcontainers = { version = "0.29", default-features = false, features = [] }
 criterion = { version = "0.8", features = [] }
 
 # Async runtime and parallelism

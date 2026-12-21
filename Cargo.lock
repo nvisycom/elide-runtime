@@ -1631,9 +1631,9 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "deepgram"
-version = "0.15.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "042794ab239d44f28daa36c2df78d9cfa15866077a8bfc06e3e288a0451b4907"
+checksum = "c9b5770d997b083c1c14b27e10bd7e55c15346ff6cfd6b1b8dd8d106acc66e54"
 dependencies = [
  "anyhow",
  "bytes",

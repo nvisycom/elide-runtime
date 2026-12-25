@@ -37,6 +37,13 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      # Everything else is a breaking bump (for a 0.x crate, a minor one):
+      # one PR for all of them, rather than one per crate.
+      rust-breaking:
+        patterns:
+          - "*"
+        update-types:
+          - "major"
 
   # GitHub Actions
   - package-ecosystem: "github-actions"
@@ -92,14 +99,23 @@ updates:
         patterns:
           - "pydantic"
           - "pydantic-settings"
-      # Test and lint tooling: a breaking bump here cannot break a service.
+      # Build, test and lint tooling: a breaking bump here cannot break a
+      # service.
       dev-dependencies:
         patterns:
           - "pytest"
           - "ruff"
+          - "uv-build"
       python-dependencies:
         patterns:
           - "*"
         update-types:
           - "minor"
           - "patch"
+      # Everything else is a breaking bump: one PR for all of them, across
+      # every directory, rather than one per package and directory.
+      python-breaking:
+        patterns:
+          - "*"
+        update-types:
+          - "major"

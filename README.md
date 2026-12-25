@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-text-dark.svg" />
-  <img src=".github/assets/logo-text.svg" alt="Nvisy Runtime" width="613" height="76" />
+  <img src=".github/assets/logo-text.svg" alt="Nvisy Runtime" width="447" height="96" />
 </picture>
 
 **Multimodal redaction pipeline as a stateless Rust library.**

@@ -164,6 +164,7 @@ pub fn builtin_catalog() -> &'static LabelCatalog {
 mod tests {
     use elide::entity::{Label, LabelRef};
     use elide::primitive::Confidence;
+    use elide::redaction::operators::{DateGranularity, DateSyntax};
     use hipstr::HipStr;
     use uuid::Uuid;
 
@@ -479,6 +480,36 @@ mod tests {
         assert_eq!(err.kind(), ErrorKind::Configuration);
         let message = err.to_string();
         assert!(message.contains("clamp.ceiling"), "{message}");
+        assert!(message.contains(&POLICY_A.to_string()), "{message}");
+    }
+
+    /// A date generalization reads a value in one of its syntaxes, so one
+    /// listing none would decline, and so erase, every date: it is refused.
+    #[test]
+    fn a_date_generalization_needs_a_syntax() {
+        let generalize = |syntaxes| TextRedaction::GeneralizeDate {
+            granularity: DateGranularity::Year,
+            syntaxes,
+            fallback: None,
+        };
+        let policy = |redaction: TextRedaction| Policy {
+            fallback: Fallback {
+                text: redaction.clone(),
+                tabular: TabularRedaction::Cell { spec: redaction },
+                ..Fallback::default()
+            },
+            ..policy_scoping(vec![LabelRef::new("date_of_birth")])
+        };
+
+        let iso = policy(generalize(vec![DateSyntax::Iso8601]));
+        compile_catalog(std::slice::from_ref(&iso), &[]).expect("a syntax compiles");
+
+        let none = policy(generalize(Vec::new()));
+        let err =
+            compile_catalog(std::slice::from_ref(&none), &[]).expect_err("no syntax is refused");
+        assert_eq!(err.kind(), ErrorKind::Configuration);
+        let message = err.to_string();
+        assert!(message.contains("generalize_date.syntaxes"), "{message}");
         assert!(message.contains(&POLICY_A.to_string()), "{message}");
     }
 }

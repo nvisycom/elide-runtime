@@ -54,7 +54,7 @@
 use std::collections::HashMap;
 
 use elide::primitive::LanguageTag;
-use elide::redaction::operators::{DateGranularity, DateStyle, Sha2Algorithm};
+use elide::redaction::operators::{DateGranularity, DateSyntax, Sha2Algorithm};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -386,9 +386,10 @@ pub enum TextRedaction {
         /// Coarseness of the output, by default `year`.
         #[serde(default)]
         granularity: DateGranularity,
-        /// Which input convention to accept, by default `iso`.
-        #[serde(default)]
-        style: DateStyle,
+        /// The conventions a value is read in, tried in order, and written
+        /// back in; by default ISO 8601 alone.
+        #[serde(default = "default_date_syntaxes")]
+        syntaxes: Vec<DateSyntax>,
         /// Operator for a value that isn't a parseable date; `None` removes it,
         /// elide's default.
         #[schemars(
@@ -398,6 +399,10 @@ pub enum TextRedaction {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fallback: Option<TerminalFallback>,
     },
+}
+
+fn default_date_syntaxes() -> Vec<DateSyntax> {
+    vec![DateSyntax::Iso8601]
 }
 
 fn default_replace_template() -> String {
@@ -414,9 +419,10 @@ fn is_zero(n: &usize) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use elide::redaction::operators::DateSyntax;
     use serde_json::json;
 
-    use super::ClampBucket;
+    use super::{ClampBucket, TextRedaction};
 
     fn read(value: serde_json::Value) -> Result<ClampBucket, String> {
         serde_json::from_value(value).map_err(|err| err.to_string())
@@ -449,5 +455,30 @@ mod tests {
     #[test]
     fn a_localized_bucket_refuses_a_malformed_tag() {
         read(json!({ "en": "90 or older", "not a tag": "x" })).expect_err("refused");
+    }
+
+    fn syntaxes(value: serde_json::Value) -> Result<Vec<DateSyntax>, String> {
+        match serde_json::from_value(value).map_err(|err| err.to_string())? {
+            TextRedaction::GeneralizeDate { syntaxes, .. } => Ok(syntaxes),
+            other => panic!("read as {other:?}"),
+        }
+    }
+
+    /// A date generalization reads ISO 8601 unless told otherwise, reads the
+    /// syntaxes it is given in their order, and refuses the `style` it once
+    /// took rather than ignoring it.
+    #[test]
+    fn a_date_generalization_reads_its_syntaxes() {
+        assert_eq!(
+            syntaxes(json!({ "kind": "generalize_date" })),
+            Ok(vec![DateSyntax::Iso8601])
+        );
+        assert_eq!(
+            syntaxes(json!({ "kind": "generalize_date", "syntaxes": ["month_first", "iso8601"] })),
+            Ok(vec![DateSyntax::MonthFirst, DateSyntax::Iso8601])
+        );
+        let err =
+            syntaxes(json!({ "kind": "generalize_date", "style": "us" })).expect_err("refused");
+        assert!(err.contains("style"), "{err}");
     }
 }

@@ -222,10 +222,11 @@ where
         }
         TextRedaction::GeneralizeDate {
             granularity,
-            style,
+            syntaxes,
             fallback,
         } => {
-            let generalize = GeneralizeDate::new(*granularity).with_style(*style);
+            let generalize =
+                GeneralizeDate::new(*granularity).with_syntaxes(syntaxes.iter().copied());
             box_with_optional_fallback(generalize, fallback.as_ref())
         }
         TextRedaction::Fake {

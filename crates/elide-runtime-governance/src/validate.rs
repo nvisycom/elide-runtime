@@ -179,36 +179,45 @@ fn refused(matcher: &CustomMatcher, why: &str) -> Error {
 }
 
 /// Reject an operator that cannot be built as declared: a clamp side whose
-/// threshold and bucket are not set together.
+/// threshold and bucket are not set together, or a date generalization that
+/// reads no syntax and so would decline every value.
 fn check_redactions(redactions: &ModalityRedactions, policy: &Policy) -> Result<()> {
     let cell = match &redactions.tabular {
         Some(TabularRedaction::Cell { spec }) => Some(spec),
         _ => None,
     };
+    let refused = |why: String| {
+        Err(Error::new(
+            ErrorKind::Configuration,
+            format!("policy `{}`: {why}", policy.id),
+        ))
+    };
     for redaction in redactions.text.iter().chain(cell) {
-        if let TextRedaction::Clamp {
-            ceiling,
-            ceiling_bucket,
-            floor,
-            floor_bucket,
-            ..
-        } = redaction
-        {
-            for (side, threshold, bucket) in [
-                ("ceiling", ceiling.is_some(), ceiling_bucket.is_some()),
-                ("floor", floor.is_some(), floor_bucket.is_some()),
-            ] {
-                if threshold != bucket {
-                    return Err(Error::new(
-                        ErrorKind::Configuration,
-                        format!(
-                            "policy `{}`: `clamp.{side}` and `clamp.{side}_bucket` must be set \
-                             together",
-                            policy.id,
-                        ),
-                    ));
+        match redaction {
+            TextRedaction::Clamp {
+                ceiling,
+                ceiling_bucket,
+                floor,
+                floor_bucket,
+                ..
+            } => {
+                for (side, threshold, bucket) in [
+                    ("ceiling", ceiling.is_some(), ceiling_bucket.is_some()),
+                    ("floor", floor.is_some(), floor_bucket.is_some()),
+                ] {
+                    if threshold != bucket {
+                        return refused(format!(
+                            "`clamp.{side}` and `clamp.{side}_bucket` must be set together"
+                        ));
+                    }
                 }
             }
+            TextRedaction::GeneralizeDate { syntaxes, .. } if syntaxes.is_empty() => {
+                return refused(
+                    "`generalize_date.syntaxes` is empty, so no date would be read".to_owned(),
+                );
+            }
+            _ => {}
         }
     }
     Ok(())

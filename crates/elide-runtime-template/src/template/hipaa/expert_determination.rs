@@ -1,5 +1,5 @@
 use elide::entity::LabelRef;
-use elide::redaction::operators::{DateGranularity, DateStyle};
+use elide::redaction::operators::{DateGranularity, DateSyntax};
 use elide_runtime_governance::policy::{LabelEntry, LabelScope, Policy, PolicyRule, RuleDispatch};
 use elide_runtime_governance::redaction::{
     ClampBucket, Fallback, ModalityRedactions, TextRedaction,
@@ -121,7 +121,7 @@ fn ed_table_rule(accounts: HipaaAccountNumbers) -> PolicyRule {
                     label: LabelRef::from_static("date_of_birth"),
                     action: ModalityRedactions::text_and_cells(TextRedaction::GeneralizeDate {
                         granularity: DateGranularity::Year,
-                        style: DateStyle::Iso,
+                        syntaxes: vec![DateSyntax::Iso8601],
                         fallback: None,
                     }),
                 },
@@ -129,7 +129,7 @@ fn ed_table_rule(accounts: HipaaAccountNumbers) -> PolicyRule {
                     label: LabelRef::from_static("individual_date"),
                     action: ModalityRedactions::text_and_cells(TextRedaction::GeneralizeDate {
                         granularity: DateGranularity::Year,
-                        style: DateStyle::Iso,
+                        syntaxes: vec![DateSyntax::Iso8601],
                         fallback: None,
                     }),
                 },
